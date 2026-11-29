@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/.github/">
+    <File Path=".github/pull_request_template.md" />
+  </Folder>
+  <Project Path="BOOKLAT/BOOKLAT.csproj" />
+</Solution>
