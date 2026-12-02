@@ -1,13 +1,16 @@
-﻿using BOOKLAT.Models;
+﻿using System.IO;
+using BOOKLAT.Models;
 using Microsoft.EntityFrameworkCore;
 using Section = BOOKLAT.Models.Section;
-using static System.Collections.Specialized.BitVector32;
-using static System.Net.WebRequestMethods;
 
 namespace BOOKLAT.Database;
 
 public class BooklatDbContext : DbContext
 {
+    public BooklatDbContext()
+    {
+    }
+
     public BooklatDbContext(DbContextOptions<BooklatDbContext> options)
         : base(options)
     {
@@ -24,6 +27,20 @@ public class BooklatDbContext : DbContext
     public DbSet<BorrowQueue> BorrowQueues => Set<BorrowQueue>();
     public DbSet<BorrowTransaction> BorrowTransactions => Set<BorrowTransaction>();
     public DbSet<Fine> Fines => Set<Fine>();
+
+    private static string BuildConnectionString()
+    {
+        var dbPath = Path.Combine(AppContext.BaseDirectory, "BooklatDb.mdf");
+        return $"Server=(localdb)\\MSSQLLocalDB;AttachDbFilename={dbPath};Database=BooklatLocalDb;Trusted_Connection=True;TrustServerCertificate=True";
+    }
+
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+    {
+        if (!optionsBuilder.IsConfigured)
+        {
+            optionsBuilder.UseSqlServer(BuildConnectionString());
+        }
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
