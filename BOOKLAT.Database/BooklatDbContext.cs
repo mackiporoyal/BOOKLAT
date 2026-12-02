@@ -1,4 +1,6 @@
 ﻿using System.IO;
+using System.Security.Cryptography;
+using System.Text;
 using BOOKLAT.Models;
 using Microsoft.EntityFrameworkCore;
 using Section = BOOKLAT.Models.Section;
@@ -38,10 +40,109 @@ public class BooklatDbContext : DbContext
     {
         if (!optionsBuilder.IsConfigured)
         {
-            optionsBuilder.UseSqlServer(BuildConnectionString());
+            optionsBuilder
+                .UseSqlServer(BuildConnectionString())
+                .UseSeeding((context, _) =>
+                {
+                    SeedSections(context);
+                    SeedCategories(context);
+                    SeedDefaultStaff(context);
+                });
         }
     }
 
+    private static void SeedSections(DbContext context)
+    {
+        var db = (BooklatDbContext)context;
+
+        string[] defaultSections = ["Reference", "Circulation", "Filipiniana", "Reserved"];
+
+        foreach (var sectionName in defaultSections)
+        {
+            if (!db.Sections.Any(s => s.SectionName == sectionName))
+            {
+                db.Sections.Add(new Section
+                {
+                    SectionName = sectionName
+                });
+            }
+        }
+
+        db.SaveChanges();
+    }
+
+    private static void SeedCategories(DbContext context)
+    {
+        var db = (BooklatDbContext)context;
+
+        (string Id, string CategoryName)[] locCategories =
+        [
+            ("A", "General Works"),
+            ("B", "Philosophy, Psychology, Religion"),
+            ("C", "Auxiliary Sciences of History"),
+            ("D", "World History"),
+            ("E", "History of the Americas"),
+            ("F", "Local History of the Americas"),
+            ("G", "Geography, Anthropology, Recreation"),
+            ("H", "Social Sciences"),
+            ("J", "Political Science"),
+            ("K", "Law"),
+            ("L", "Education"),
+            ("M", "Music"),
+            ("N", "Fine Arts"),
+            ("P", "Language and Literature"),
+            ("Q", "Science"),
+            ("R", "Medicine"),
+            ("S", "Agriculture"),
+            ("T", "Technology"),
+            ("U", "Military Science"),
+            ("V", "Naval Science"),
+            ("Z", "Bibliography, Library Science, Information Resources")
+        ];
+
+        foreach (var (id, categoryName) in locCategories)
+        {
+            if (!db.Categories.Any(c => c.Id == id))
+            {
+                db.Categories.Add(new Category
+                {
+                    Id = id,
+                    CategoryName = categoryName
+                });
+            }
+        }
+
+        db.SaveChanges();
+    }
+
+    private static void SeedDefaultStaff(DbContext context)
+    {
+        var db = (BooklatDbContext)context;
+
+        const string defaultUsername = "admin";
+
+        if (!db.Staffs.Any(st => st.Username == defaultUsername))
+        {
+            db.Staffs.Add(new Staff
+            {
+                Username = defaultUsername,
+                PasswordHash = ComputeSha256Hash("Admin@123"),
+                FirstName = "System",
+                LastName = "Administrator",
+                Email = "admin@booklat.local",
+                Role = "Librarian",
+                IsActive = true
+            });
+
+            db.SaveChanges();
+        }
+    }
+
+    private static string ComputeSha256Hash(string rawData)
+    {
+        byte[] bytes = SHA256.HashData(Encoding.UTF8.GetBytes(rawData));
+        return Convert.ToHexString(bytes).ToLowerInvariant();
+    }
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
