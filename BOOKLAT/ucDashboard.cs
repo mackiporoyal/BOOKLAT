@@ -11,32 +11,31 @@ namespace BOOKLAT.UI
 {
     public partial class ucDashboard : UserControl
     {
-        private static readonly Color CardBg = Color.FromArgb(255, 255, 255);
-        private static readonly Color SubtleBg = Color.FromArgb(248, 250, 252);
-        private static readonly Color SoftBorder = Color.FromArgb(203, 213, 225);
-        private static readonly Color InkDark = Color.FromArgb(30, 41, 59);
-        private static readonly Color InkMuted = Color.FromArgb(100, 116, 139);
+        private static readonly Color CardSurface = Color.FromArgb(255, 253, 249);
+        private static readonly Color CoverFill = Color.FromArgb(232, 237, 246);
+        private static readonly Color NavyPrimary = Color.FromArgb(16, 35, 72);
+        private static readonly Color GoldBadge = Color.FromArgb(245, 184, 0);
+        private static readonly Color DividerWarm = Color.FromArgb(229, 224, 214);
+        private static readonly Color TextMuted = Color.FromArgb(95, 108, 128);
+        private static readonly Color RankGhost = Color.FromArgb(196, 206, 224);
+        private static readonly Color RankSecondary = Color.FromArgb(132, 148, 178);
 
-        private List<(string Title, string AuthorCall, string LoansLabel, string? CoverPath)> _currentTitles = new();
-        private bool _isRenderingTitles;
+        private List<(string Title, string LoansLabel, string? CoverPath)> _topTitles = new();
+        private List<(string Title, string Meta, string? CoverPath)> _recentBooks = new();
 
         public ucDashboard()
         {
             InitializeComponent();
-            flpMostBorrowed.SizeChanged += flpMostBorrowed_SizeChanged;
+            pnlTopListHost.SizeChanged += (_, _) =>
+            {
+                if (_topTitles.Count > 0)
+                    RenderMostBorrowedTitles(_topTitles);
+            };
         }
 
         private void ucDashboard_Load(object sender, EventArgs e)
         {
             displayLibraryStats();
-        }
-
-        private void flpMostBorrowed_SizeChanged(object? sender, EventArgs e)
-        {
-            if (!_isRenderingTitles && _currentTitles.Count > 0)
-            {
-                RenderMostBorrowedTitles(_currentTitles);
-            }
         }
 
         public void displayLibraryStats()
@@ -47,153 +46,289 @@ namespace BOOKLAT.UI
             lblStatThesesValue.Text = "0";
             lblStatStudentsValue.Text = "0";
 
-            var sampleTopTitles = new List<(string Title, string AuthorCall, string LoansLabel, string? CoverPath)>
+            var sampleTopTitles = new List<(string Title, string LoansLabel, string? CoverPath)>
             {
-                ("Book Title 1", "Author • Call No.", "0 loans", null),
-                ("Book Title 2", "Author • Call No.", "0 loans", null),
-                ("Book Title 3", "Author • Call No.", "0 loans", null),
-                ("Book Title 4", "Author • Call No.", "0 loans", null),
-                ("Book Title 5", "Author • Call No.", "0 loans", null)
+                ("Book Title 1", "0 loans", null),
+                ("Book Title 2", "0 loans", null),
+                ("Book Title 3", "0 loans", null),
+                ("Book Title 4", "0 loans", null),
+                ("Book Title 5", "0 loans", null)
+            };
+
+            var sampleRecentBooks = new List<(string Title, string Meta, string? CoverPath)>
+            {
+                ("Recent Book 1", "Circulation", null),
+                ("Recent Book 2", "Filipiniana", null),
+                ("Recent Book 3", "Reference", null)
             };
 
             RenderMostBorrowedTitles(sampleTopTitles);
+            RenderRecentBooks(sampleRecentBooks);
         }
 
-        public void RenderMostBorrowedTitles(IEnumerable<(string Title, string AuthorCall, string LoansLabel, string? CoverPath)> titles)
+        public void RenderMostBorrowedTitles(IEnumerable<(string Title, string LoansLabel, string? CoverPath)> titles)
         {
-            _currentTitles = titles.Take(5).ToList();
-            _isRenderingTitles = true;
+            _topTitles = titles.Take(5).ToList();
+            pnlTopListHost.SuspendLayout();
+            pnlTopListHost.Controls.Clear();
 
-            try
+            if (_topTitles.Count == 0)
             {
-                flpMostBorrowed.SuspendLayout();
-                flpMostBorrowed.Controls.Clear();
-
-                if (_currentTitles.Count == 0)
+                pnlTopListHost.Controls.Add(new Label
                 {
-                    flpMostBorrowed.Controls.Add(new Label
+                    Text = "No borrowed title records yet.",
+                    ForeColor = TextMuted,
+                    AutoSize = true,
+                    Location = new Point(0, 8)
+                });
+                pnlTopListHost.ResumeLayout(true);
+                return;
+            }
+
+            int hostWidth = Math.Max(360, pnlTopListHost.ClientSize.Width);
+            int y = 0;
+
+            var first = _topTitles[0];
+            const int heroRowHeight = 148;
+            Panel heroRow = new Panel
+            {
+                BackColor = CardSurface,
+                Location = new Point(0, y),
+                Size = new Size(hostWidth, heroRowHeight)
+            };
+
+            PictureBox pbHeroCover = new PictureBox
+            {
+                Location = new Point(0, 0),
+                Size = new Size(92, 128),
+                SizeMode = PictureBoxSizeMode.Zoom,
+                BackColor = CoverFill,
+                Image = BuildCoverImage(first.CoverPath, "Cover #1", 92, 128)
+            };
+
+            Label lblTopBadge = new Label
+            {
+                Text = "Most borrowed",
+                AutoSize = true,
+                BackColor = GoldBadge,
+                ForeColor = NavyPrimary,
+                Font = new Font("Segoe UI", 7.5F, FontStyle.Bold),
+                Padding = new Padding(7, 2, 7, 2),
+                Location = new Point(112, 16)
+            };
+
+            Label lblHeroRank = new Label
+            {
+                Text = "1",
+                Font = new Font("Georgia", 28F, FontStyle.Bold),
+                ForeColor = RankGhost,
+                Size = new Size(48, 48),
+                Location = new Point(hostWidth - 52, 34),
+                TextAlign = ContentAlignment.MiddleRight
+            };
+
+            Label lblHeroTitle = new Label
+            {
+                Text = first.Title,
+                Font = new Font("Georgia", 13.5F, FontStyle.Bold),
+                ForeColor = NavyPrimary,
+                Location = new Point(112, 46),
+                Size = new Size(Math.Max(160, hostWidth - 172), 26),
+                AutoEllipsis = true
+            };
+
+            Label lblHeroLoans = new Label
+            {
+                Text = first.LoansLabel,
+                Font = new Font("Segoe UI", 8.5F),
+                ForeColor = TextMuted,
+                AutoSize = true,
+                Location = new Point(112, 78)
+            };
+
+            Panel heroDivider = new Panel
+            {
+                BackColor = DividerWarm,
+                Location = new Point(0, heroRowHeight - 1),
+                Size = new Size(hostWidth, 1)
+            };
+
+            heroRow.Controls.Add(pbHeroCover);
+            heroRow.Controls.Add(lblTopBadge);
+            heroRow.Controls.Add(lblHeroTitle);
+            heroRow.Controls.Add(lblHeroLoans);
+            heroRow.Controls.Add(lblHeroRank);
+            heroRow.Controls.Add(heroDivider);
+            pnlTopListHost.Controls.Add(heroRow);
+
+            y += heroRowHeight;
+
+            const int compactRowHeight = 66;
+            for (int i = 1; i < _topTitles.Count; i++)
+            {
+                var item = _topTitles[i];
+                int rank = i + 1;
+                bool isLast = i == _topTitles.Count - 1;
+
+                Panel row = new Panel
+                {
+                    BackColor = CardSurface,
+                    Location = new Point(0, y),
+                    Size = new Size(hostWidth, compactRowHeight)
+                };
+
+                Label lblRank = new Label
+                {
+                    Text = rank.ToString(),
+                    Font = new Font("Georgia", 12F, FontStyle.Bold),
+                    ForeColor = RankSecondary,
+                    Size = new Size(26, 44),
+                    Location = new Point(0, 11),
+                    TextAlign = ContentAlignment.MiddleLeft
+                };
+
+                PictureBox pbThumb = new PictureBox
+                {
+                    Location = new Point(36, 11),
+                    Size = new Size(34, 44),
+                    SizeMode = PictureBoxSizeMode.Zoom,
+                    BackColor = CoverFill,
+                    Image = BuildCoverImage(item.CoverPath, string.Empty, 34, 44)
+                };
+
+                Label lblLoans = new Label
+                {
+                    Text = item.LoansLabel,
+                    Font = new Font("Segoe UI", 8.5F),
+                    ForeColor = TextMuted,
+                    Size = new Size(78, 44),
+                    Location = new Point(hostWidth - 82, 11),
+                    TextAlign = ContentAlignment.MiddleRight
+                };
+
+                Label lblTitle = new Label
+                {
+                    Text = item.Title,
+                    Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
+                    ForeColor = NavyPrimary,
+                    Location = new Point(84, 11),
+                    Size = new Size(Math.Max(140, hostWidth - 174), 44),
+                    TextAlign = ContentAlignment.MiddleLeft,
+                    AutoEllipsis = true
+                };
+
+                row.Controls.Add(lblRank);
+                row.Controls.Add(pbThumb);
+                row.Controls.Add(lblTitle);
+                row.Controls.Add(lblLoans);
+
+                if (!isLast)
+                {
+                    row.Controls.Add(new Panel
                     {
-                        Text = "No borrowed title items yet.",
-                        ForeColor = InkMuted,
-                        AutoSize = true,
-                        Padding = new Padding(8)
+                        BackColor = DividerWarm,
+                        Location = new Point(0, compactRowHeight - 1),
+                        Size = new Size(hostWidth, 1)
                     });
-                    return;
                 }
 
-                int columns = _currentTitles.Count;
-                const int gap = 10;
-
-                int innerWidth = Math.Max(250, flpMostBorrowed.ClientSize.Width - flpMostBorrowed.Padding.Horizontal);
-                int innerHeight = Math.Max(190, flpMostBorrowed.ClientSize.Height - flpMostBorrowed.Padding.Vertical);
-
-                int cardWidth = Math.Max(140, (innerWidth - gap * (columns - 1)) / columns);
-                int cardHeight = innerHeight;
-
-                const int badgeHeight = 20;
-                const int titleHeight = 20;
-                const int verticalSpacing = 6;
-                const int topBottomPadding = 8;
-
-                int availableCoverAreaHeight = Math.Max(110, cardHeight - (topBottomPadding * 2) - titleHeight - badgeHeight - (verticalSpacing * 2));
-                int availableCoverAreaWidth = Math.Max(84, cardWidth - 16);
-
-                const double bookAspect = 3.0 / 4.0;
-                int coverHeight = availableCoverAreaHeight;
-                int coverWidth = (int)Math.Round(coverHeight * bookAspect);
-
-                if (coverWidth > availableCoverAreaWidth)
-                {
-                    coverWidth = availableCoverAreaWidth;
-                    coverHeight = (int)Math.Round(coverWidth / bookAspect);
-                }
-
-                int rank = 1;
-                foreach (var item in _currentTitles)
-                {
-                    bool isLast = rank == columns;
-
-                    Panel card = new Panel
-                    {
-                        BackColor = CardBg,
-                        BorderStyle = BorderStyle.FixedSingle,
-                        Size = new Size(cardWidth, cardHeight),
-                        Margin = new Padding(0, 0, isLast ? 0 : gap, 0)
-                    };
-
-                    Label lblRank = new Label
-                    {
-                        Text = $"#{rank}",
-                        BackColor = SubtleBg,
-                        BorderStyle = BorderStyle.FixedSingle,
-                        ForeColor = InkMuted,
-                        Font = new Font(Font.FontFamily, 7.5F, FontStyle.Bold),
-                        Size = new Size(28, 20),
-                        Location = new Point(topBottomPadding, topBottomPadding),
-                        TextAlign = ContentAlignment.MiddleCenter
-                    };
-
-                    int coverLeft = (cardWidth - coverWidth) / 2;
-                    int coverTop = topBottomPadding + Math.Max(0, (availableCoverAreaHeight - coverHeight) / 2);
-
-                    PictureBox pbCover = new PictureBox
-                    {
-                        Size = new Size(coverWidth, coverHeight),
-                        Location = new Point(coverLeft, coverTop),
-                        SizeMode = PictureBoxSizeMode.Zoom,
-                        BackColor = SubtleBg,
-                        BorderStyle = BorderStyle.FixedSingle,
-                        Image = LoadBookCover(item.CoverPath, rank, coverWidth, coverHeight)
-                    };
-
-                    int titleTop = topBottomPadding + availableCoverAreaHeight + verticalSpacing;
-                    Label lblTitle = new Label
-                    {
-                        Text = item.Title,
-                        ForeColor = InkDark,
-                        Font = new Font(Font.FontFamily, 8.5F, FontStyle.Bold),
-                        Location = new Point(8, titleTop),
-                        Size = new Size(cardWidth - 16, titleHeight),
-                        TextAlign = ContentAlignment.MiddleCenter,
-                        AutoEllipsis = true
-                    };
-
-                    int badgeWidth = Math.Min(96, cardWidth - 20);
-                    int badgeTop = titleTop + titleHeight + verticalSpacing;
-
-                    Label lblLoans = new Label
-                    {
-                        Text = item.LoansLabel,
-                        BackColor = SubtleBg,
-                        BorderStyle = BorderStyle.FixedSingle,
-                        ForeColor = InkMuted,
-                        Font = new Font(Font.FontFamily, 7.5F),
-                        Location = new Point((cardWidth - badgeWidth) / 2, badgeTop),
-                        Size = new Size(badgeWidth, badgeHeight),
-                        TextAlign = ContentAlignment.MiddleCenter
-                    };
-
-                    card.Controls.Add(lblRank);
-                    card.Controls.Add(pbCover);
-                    card.Controls.Add(lblTitle);
-                    card.Controls.Add(lblLoans);
-                    lblRank.BringToFront();
-
-                    flpMostBorrowed.Controls.Add(card);
-                    rank++;
-                }
+                pnlTopListHost.Controls.Add(row);
+                y += compactRowHeight;
             }
-            finally
-            {
-                flpMostBorrowed.ResumeLayout(true);
-                _isRenderingTitles = false;
-            }
+
+            pnlTopListHost.ResumeLayout(true);
         }
 
-        private static Image LoadBookCover(string? coverPath, int rank, int targetWidth, int targetHeight)
+        public void RenderRecentBooks(IEnumerable<(string Title, string Meta, string? CoverPath)> recentBooks)
         {
-            targetWidth = Math.Max(1, targetWidth);
-            targetHeight = Math.Max(1, targetHeight);
+            _recentBooks = recentBooks.Take(3).ToList();
+            pnlRecentListHost.SuspendLayout();
+            pnlRecentListHost.Controls.Clear();
+
+            if (_recentBooks.Count == 0)
+            {
+                pnlRecentListHost.Controls.Add(new Label
+                {
+                    Text = "No recently added books.",
+                    ForeColor = TextMuted,
+                    AutoSize = true,
+                    Location = new Point(0, 8)
+                });
+                pnlRecentListHost.ResumeLayout(true);
+                return;
+            }
+
+            int hostWidth = Math.Max(220, pnlRecentListHost.ClientSize.Width);
+            const int rowHeight = 68;
+
+            for (int i = 0; i < _recentBooks.Count; i++)
+            {
+                var book = _recentBooks[i];
+                bool isLast = i == _recentBooks.Count - 1;
+
+                Panel row = new Panel
+                {
+                    BackColor = CardSurface,
+                    Location = new Point(0, i * rowHeight),
+                    Size = new Size(hostWidth, rowHeight)
+                };
+
+                PictureBox pbCover = new PictureBox
+                {
+                    Location = new Point(0, 13),
+                    Size = new Size(32, 42),
+                    SizeMode = PictureBoxSizeMode.Zoom,
+                    BackColor = CoverFill,
+                    Image = BuildCoverImage(book.CoverPath, string.Empty, 32, 42)
+                };
+
+                Label lblTitle = new Label
+                {
+                    Text = book.Title,
+                    Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+                    ForeColor = NavyPrimary,
+                    Location = new Point(42, 10),
+                    Size = new Size(Math.Max(140, hostWidth - 44), 20),
+                    TextAlign = ContentAlignment.MiddleLeft,
+                    AutoEllipsis = true
+                };
+
+                Label lblMeta = new Label
+                {
+                    Text = book.Meta,
+                    Font = new Font("Segoe UI", 8F),
+                    ForeColor = TextMuted,
+                    Location = new Point(42, 34),
+                    Size = new Size(Math.Max(140, hostWidth - 44), 18),
+                    TextAlign = ContentAlignment.MiddleLeft,
+                    AutoEllipsis = true
+                };
+
+                row.Controls.Add(pbCover);
+                row.Controls.Add(lblTitle);
+                row.Controls.Add(lblMeta);
+
+                if (!isLast)
+                {
+                    row.Controls.Add(new Panel
+                    {
+                        BackColor = DividerWarm,
+                        Location = new Point(0, rowHeight - 1),
+                        Size = new Size(hostWidth, 1)
+                    });
+                }
+
+                pnlRecentListHost.Controls.Add(row);
+            }
+
+            pnlRecentListHost.ResumeLayout(true);
+        }
+
+        private static Image BuildCoverImage(string? coverPath, string fallbackLabel, int width, int height)
+        {
+            var bmp = new Bitmap(Math.Max(1, width), Math.Max(1, height));
+            using var g = Graphics.FromImage(bmp);
+            g.Clear(CoverFill);
 
             if (!string.IsNullOrWhiteSpace(coverPath) && File.Exists(coverPath))
             {
@@ -202,65 +337,64 @@ namespace BOOKLAT.UI
                     using var fs = new FileStream(coverPath, FileMode.Open, FileAccess.Read);
                     using var src = Image.FromStream(fs);
 
-                    double scale = Math.Min((double)targetWidth / src.Width, (double)targetHeight / src.Height);
+                    double scale = Math.Min((double)width / src.Width, (double)height / src.Height);
                     int drawW = Math.Max(1, (int)Math.Round(src.Width * scale));
                     int drawH = Math.Max(1, (int)Math.Round(src.Height * scale));
-                    int drawX = (targetWidth - drawW) / 2;
-                    int drawY = (targetHeight - drawH) / 2;
+                    int drawX = (width - drawW) / 2;
+                    int drawY = (height - drawH) / 2;
 
-                    var canvas = new Bitmap(targetWidth, targetHeight);
-                    using var g = Graphics.FromImage(canvas);
-                    g.Clear(SubtleBg);
                     g.InterpolationMode = InterpolationMode.HighQualityBicubic;
                     g.DrawImage(src, new Rectangle(drawX, drawY, drawW, drawH));
-                    return canvas;
                 }
                 catch
                 {
-
+                    // Fall back to cover fill
                 }
             }
+            else if (!string.IsNullOrWhiteSpace(fallbackLabel))
+            {
+                using var font = new Font("Segoe UI", 8F, FontStyle.Bold);
+                using var brush = new SolidBrush(NavyPrimary);
+                using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                g.DrawString(fallbackLabel, font, brush, new RectangleF(0, 0, width, height), sf);
+            }
 
-            var bmp = new Bitmap(targetWidth, targetHeight);
-            using var gWire = Graphics.FromImage(bmp);
-            gWire.Clear(SubtleBg);
-            using var pen = new Pen(SoftBorder, 1F);
-            gWire.DrawRectangle(pen, 0, 0, bmp.Width - 1, bmp.Height - 1);
-            gWire.DrawLine(pen, 0, 0, bmp.Width - 1, bmp.Height - 1);
-            gWire.DrawLine(pen, bmp.Width - 1, 0, 0, bmp.Height - 1);
-            using var font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
-            using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-            using var brush = new SolidBrush(InkMuted);
-            gWire.DrawString($"Cover #{rank}", font, brush, new RectangleF(0, 0, bmp.Width, bmp.Height), sf);
+            using var pen = new Pen(NavyPrimary, 1.25F);
+            g.DrawRectangle(pen, 0, 0, width - 1, height - 1);
             return bmp;
         }
 
-        private void btnHeroBrowse_Click(object sender, EventArgs e)
+        private void btnCheckEligibility_Click(object? sender, EventArgs e)
         {
-            if (FindForm() is frmMain main)
-                main.openBrowse();
-        }
+            string borrowerId = txtEligibilityId.Text.Trim();
+            string message = string.IsNullOrWhiteSpace(borrowerId)
+                ? "Eligibility check placeholder: enter a borrower ID to verify borrowing eligibility."
+                : $"Eligibility check placeholder for Borrower ID: {borrowerId}";
 
-        private void btnHeroEligibility_Click(object sender, EventArgs e)
-        {
-            // TODO: Open frmEligibility modal dialog when ready
             MessageBox.Show(
                 this,
-                "Check Eligibility pop-up placeholder.",
-                "Check Eligibility",
+                message,
+                "Check eligibility",
                 MessageBoxButtons.OK,
-                MessageBoxIcon.None);
+                MessageBoxIcon.Information);
         }
 
-        private void lnkViewAll_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
+        private void btnQuickBrowse_Click(object? sender, EventArgs e)
         {
             if (FindForm() is frmMain main)
                 main.openBrowse();
         }
 
-        private void flpMostBorrowed_Paint(object sender, PaintEventArgs e)
+        private void btnQuickReturn_Click(object? sender, EventArgs e)
         {
+            if (FindForm() is frmMain main)
+                main.openReturn();
+        }
 
+        private void lnkViewAll_LinkClicked(object? sender, LinkLabelLinkClickedEventArgs e)
+        {
+            if (FindForm() is frmMain main)
+                main.openBrowse();
         }
     }
 }

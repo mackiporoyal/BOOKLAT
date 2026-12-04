@@ -7,10 +7,9 @@ namespace BOOKLAT.UI
 {
     public partial class frmMain : Form
     {
-        private static readonly Color ActiveNavFill = Color.FromArgb(241, 245, 249);
-        private static readonly Color InactiveNavFill = Color.FromArgb(255, 255, 255);
-        private static readonly Color ActiveBorder = Color.FromArgb(30, 41, 59);
-        private static readonly Color InactiveBorder = Color.FromArgb(203, 213, 225);
+        private static readonly Color NavySidebar = Color.FromArgb(16, 35, 72);
+        private static readonly Color NavyHover = Color.FromArgb(42, 65, 112);
+        private static readonly Color CreamActive = Color.FromArgb(250, 246, 238);
 
         private ucDashboard? _dashboardView;
         private ucBrowse? _browseView;
@@ -43,7 +42,7 @@ namespace BOOKLAT.UI
 
         private void UpdateDateTimeLabel()
         {
-            lblDateTime.Text = DateTime.Now.ToString("ddd, MMM d, yyyy • hh:mm:ss tt");
+            lblDateTime.Text = DateTime.Now.ToString("ddd, MMM d, yyyy • hh:mm tt");
         }
 
         public void loadView(UserControl view)
@@ -63,13 +62,14 @@ namespace BOOKLAT.UI
             foreach (Button btn in navButtons)
             {
                 bool isActive = ReferenceEquals(btn, activeButton);
-                btn.BackColor = isActive ? ActiveNavFill : InactiveNavFill;
-                btn.Font = new Font(btn.Font.FontFamily, 9F, isActive ? FontStyle.Bold : FontStyle.Regular);
-                btn.FlatAppearance.BorderSize = isActive ? 2 : 1;
-                btn.FlatAppearance.BorderColor = isActive ? ActiveBorder : InactiveBorder;
+                btn.BackColor = isActive ? CreamActive : NavySidebar;
+                btn.ForeColor = isActive ? NavySidebar : Color.White;
+                btn.Font = new Font(btn.Font.FontFamily, 9.5F, isActive ? FontStyle.Bold : FontStyle.Regular);
+                btn.FlatAppearance.MouseOverBackColor = isActive ? CreamActive : NavyHover;
+                btn.FlatAppearance.MouseDownBackColor = isActive ? CreamActive : NavyHover;
             }
 
-            pnlTopNav.Focus();
+            pnlSidebar.Focus();
         }
 
         public void openDashboard()

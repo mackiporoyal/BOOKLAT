@@ -7,15 +7,8 @@ namespace BOOKLAT.UI
 {
     partial class ucDashboard
     {
-        /// <summary> 
-        /// Required designer variable.
-        /// </summary>
         private System.ComponentModel.IContainer components = null;
 
-        /// <summary> 
-        /// Clean up any resources being used.
-        /// </summary>
-        /// <param name="disposing">true if managed resources should be disposed; otherwise, false.</param>
         protected override void Dispose(bool disposing)
         {
             if (disposing && (components != null))
@@ -25,30 +18,24 @@ namespace BOOKLAT.UI
             base.Dispose(disposing);
         }
 
-        #region Component Designer generated code
+        #region Windows Form Designer generated code
 
-        /// <summary> 
-        /// Required method for Designer support - do not modify 
-        /// the contents of this method with the code editor.
-        /// </summary>
         private void InitializeComponent()
         {
-            Color wireBg = Color.FromArgb(244, 246, 249);
-            Color wireSurface = Color.FromArgb(255, 255, 255);
-            Color wireSubtle = Color.FromArgb(248, 250, 252);
-            Color wireBorder = Color.FromArgb(203, 213, 225);
-            Color wireInk = Color.FromArgb(30, 41, 59);
-            Color wireMuted = Color.FromArgb(100, 116, 139);
+            Color creamCanvas = Color.FromArgb(250, 246, 238);
+            Color cardSurface = Color.FromArgb(255, 253, 249);
+            Color navyPrimary = Color.FromArgb(16, 35, 72);
+            Color goldAccent = Color.FromArgb(245, 184, 0);
+            Color borderWarm = Color.FromArgb(224, 219, 208);
+            Color textMuted = Color.FromArgb(95, 108, 128);
 
-            pnlHero = new Panel();
-            lblHeroTag = new Label();
-            lblHeroTitle = new Label();
-            lblHeroSub = new Label();
-            btnHeroBrowse = new Button();
-            btnHeroEligibility = new Button();
+            lblSectionKicker = new Label();
+            lblWelcomeTitle = new Label();
+            pnlEligibilityInput = new Panel();
+            txtEligibilityId = new TextBox();
+            btnCheckEligibility = new Button();
 
-            lblOverviewLabel = new Label();
-
+            pnlStatsStrip = new TableLayoutPanel();
             pnlStatBooks = new Panel();
             lblStatBooksTitle = new Label();
             lblStatBooksValue = new Label();
@@ -72,308 +59,374 @@ namespace BOOKLAT.UI
             pnlMostBorrowed = new Panel();
             lblMostBorrowedTitle = new Label();
             lnkViewAll = new LinkLabel();
-            flpMostBorrowed = new FlowLayoutPanel();
+            pnlTopListHost = new Panel();
 
-            pnlHero.SuspendLayout();
+            pnlQuickActions = new Panel();
+            lblQuickActionsTitle = new Label();
+            lblQuickActionsSub = new Label();
+            btnQuickBrowse = new Button();
+            btnQuickReturn = new Button();
+
+            pnlRecentAdditions = new Panel();
+            lblRecentAdditionsTitle = new Label();
+            pnlRecentListHost = new Panel();
+
+            pnlEligibilityInput.SuspendLayout();
+            pnlStatsStrip.SuspendLayout();
             pnlStatBooks.SuspendLayout();
             pnlStatBorrowed.SuspendLayout();
             pnlStatTheses.SuspendLayout();
             pnlStatStudents.SuspendLayout();
             pnlMostBorrowed.SuspendLayout();
+            pnlQuickActions.SuspendLayout();
+            pnlRecentAdditions.SuspendLayout();
             SuspendLayout();
 
             // 
-            // pnlHero
+            // lblSectionKicker
             // 
-            pnlHero.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            pnlHero.BackColor = wireSurface;
-            pnlHero.BorderStyle = BorderStyle.FixedSingle;
-            pnlHero.Controls.Add(btnHeroEligibility);
-            pnlHero.Controls.Add(btnHeroBrowse);
-            pnlHero.Controls.Add(lblHeroSub);
-            pnlHero.Controls.Add(lblHeroTitle);
-            pnlHero.Controls.Add(lblHeroTag);
-            pnlHero.Location = new Point(28, 20);
-            pnlHero.Name = "pnlHero";
-            pnlHero.Size = new Size(1164, 176);
-            pnlHero.TabIndex = 0;
+            lblSectionKicker.AutoSize = true;
+            lblSectionKicker.Font = new Font("Segoe UI", 8.5F);
+            lblSectionKicker.ForeColor = textMuted;
+            lblSectionKicker.Location = new Point(28, 22);
+            lblSectionKicker.Name = "lblSectionKicker";
+            lblSectionKicker.TabIndex = 0;
+            lblSectionKicker.Text = "Library overview";
 
             // 
-            // lblHeroTag
+            // lblWelcomeTitle
             // 
-            lblHeroTag.AutoSize = true;
-            lblHeroTag.BackColor = wireSubtle;
-            lblHeroTag.BorderStyle = BorderStyle.FixedSingle;
-            lblHeroTag.Font = new Font("Segoe UI", 8F, FontStyle.Bold);
-            lblHeroTag.ForeColor = wireMuted;
-            lblHeroTag.Location = new Point(28, 18);
-            lblHeroTag.Name = "lblHeroTag";
-            lblHeroTag.Padding = new Padding(6, 2, 6, 2);
-            lblHeroTag.TabIndex = 0;
-            lblHeroTag.Text = "ICT Department • STI College Balagtas";
+            lblWelcomeTitle.AutoSize = true;
+            lblWelcomeTitle.Font = new Font("Georgia", 21F, FontStyle.Bold);
+            lblWelcomeTitle.ForeColor = navyPrimary;
+            lblWelcomeTitle.Location = new Point(26, 40);
+            lblWelcomeTitle.Name = "lblWelcomeTitle";
+            lblWelcomeTitle.TabIndex = 1;
+            lblWelcomeTitle.Text = "Welcome to BOOKLAT";
 
             // 
-            // lblHeroTitle
+            // pnlEligibilityInput
             // 
-            lblHeroTitle.AutoSize = true;
-            lblHeroTitle.Font = new Font("Segoe UI", 20F, FontStyle.Bold);
-            lblHeroTitle.ForeColor = wireInk;
-            lblHeroTitle.Location = new Point(26, 46);
-            lblHeroTitle.Name = "lblHeroTitle";
-            lblHeroTitle.TabIndex = 1;
-            lblHeroTitle.Text = "Welcome to BOOKLAT";
+            pnlEligibilityInput.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            pnlEligibilityInput.BackColor = cardSurface;
+            pnlEligibilityInput.Controls.Add(txtEligibilityId);
+            pnlEligibilityInput.Location = new Point(544, 34);
+            pnlEligibilityInput.Name = "pnlEligibilityInput";
+            pnlEligibilityInput.Size = new Size(340, 38);
+            pnlEligibilityInput.TabIndex = 2;
+            pnlEligibilityInput.Paint += NavyBorder_Paint;
 
             // 
-            // lblHeroSub
+            // txtEligibilityId
             // 
-            lblHeroSub.AutoSize = true;
-            lblHeroSub.Font = new Font("Segoe UI", 9.5F);
-            lblHeroSub.ForeColor = wireMuted;
-            lblHeroSub.Location = new Point(28, 88);
-            lblHeroSub.Name = "lblHeroSub";
-            lblHeroSub.TabIndex = 2;
-            lblHeroSub.Text = "Explore physical collections, check borrower eligibility, and browse digital thesis archives.";
+            txtEligibilityId.BackColor = cardSurface;
+            txtEligibilityId.BorderStyle = BorderStyle.None;
+            txtEligibilityId.Font = new Font("Segoe UI", 9.5F);
+            txtEligibilityId.ForeColor = navyPrimary;
+            txtEligibilityId.Location = new Point(12, 10);
+            txtEligibilityId.Name = "txtEligibilityId";
+            txtEligibilityId.PlaceholderText = "Enter borrower ID to check eligibility";
+            txtEligibilityId.Size = new Size(316, 17);
+            txtEligibilityId.TabIndex = 0;
 
             // 
-            // btnHeroBrowse
+            // btnCheckEligibility
             // 
-            btnHeroBrowse.BackColor = wireSubtle;
-            btnHeroBrowse.FlatAppearance.BorderColor = wireBorder;
-            btnHeroBrowse.FlatStyle = FlatStyle.Flat;
-            btnHeroBrowse.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            btnHeroBrowse.ForeColor = wireInk;
-            btnHeroBrowse.Location = new Point(28, 124);
-            btnHeroBrowse.Name = "btnHeroBrowse";
-            btnHeroBrowse.Size = new Size(136, 34);
-            btnHeroBrowse.TabIndex = 3;
-            btnHeroBrowse.Text = "Browse Catalog";
-            btnHeroBrowse.Click += btnHeroBrowse_Click;
+            btnCheckEligibility.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnCheckEligibility.BackColor = cardSurface;
+            btnCheckEligibility.FlatAppearance.BorderColor = navyPrimary;
+            btnCheckEligibility.FlatAppearance.BorderSize = 1;
+            btnCheckEligibility.FlatStyle = FlatStyle.Flat;
+            btnCheckEligibility.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            btnCheckEligibility.ForeColor = navyPrimary;
+            btnCheckEligibility.Location = new Point(894, 34);
+            btnCheckEligibility.Name = "btnCheckEligibility";
+            btnCheckEligibility.Size = new Size(134, 38);
+            btnCheckEligibility.TabIndex = 3;
+            btnCheckEligibility.Text = "Check eligibility";
+            btnCheckEligibility.UseVisualStyleBackColor = false;
+            btnCheckEligibility.Click += btnCheckEligibility_Click;
 
             // 
-            // btnHeroEligibility
+            // pnlStatsStrip
             // 
-            btnHeroEligibility.BackColor = wireSurface;
-            btnHeroEligibility.FlatAppearance.BorderColor = wireBorder;
-            btnHeroEligibility.FlatStyle = FlatStyle.Flat;
-            btnHeroEligibility.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            btnHeroEligibility.ForeColor = wireInk;
-            btnHeroEligibility.Location = new Point(174, 124);
-            btnHeroEligibility.Name = "btnHeroEligibility";
-            btnHeroEligibility.Size = new Size(146, 34);
-            btnHeroEligibility.TabIndex = 4;
-            btnHeroEligibility.Text = "Check Eligibility";
-            btnHeroEligibility.Click += btnHeroEligibility_Click;
-
-            // 
-            // lblOverviewLabel
-            // 
-            lblOverviewLabel.AutoSize = true;
-            lblOverviewLabel.Font = new Font("Segoe UI", 8F, FontStyle.Bold);
-            lblOverviewLabel.ForeColor = wireMuted;
-            lblOverviewLabel.Location = new Point(28, 210);
-            lblOverviewLabel.Name = "lblOverviewLabel";
-            lblOverviewLabel.TabIndex = 1;
-            lblOverviewLabel.Text = "LIBRARY STATISTICS OVERVIEW";
+            pnlStatsStrip.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            pnlStatsStrip.BackColor = borderWarm;
+            pnlStatsStrip.ColumnCount = 4;
+            pnlStatsStrip.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25F));
+            pnlStatsStrip.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25F));
+            pnlStatsStrip.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25F));
+            pnlStatsStrip.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25F));
+            pnlStatsStrip.Controls.Add(pnlStatBooks, 0, 0);
+            pnlStatsStrip.Controls.Add(pnlStatBorrowed, 1, 0);
+            pnlStatsStrip.Controls.Add(pnlStatTheses, 2, 0);
+            pnlStatsStrip.Controls.Add(pnlStatStudents, 3, 0);
+            pnlStatsStrip.Location = new Point(28, 94);
+            pnlStatsStrip.Name = "pnlStatsStrip";
+            pnlStatsStrip.Padding = new Padding(1);
+            pnlStatsStrip.RowCount = 1;
+            pnlStatsStrip.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            pnlStatsStrip.Size = new Size(1000, 106);
+            pnlStatsStrip.TabIndex = 4;
 
             // 
             // pnlStatBooks
             // 
-            pnlStatBooks.BackColor = wireSurface;
-            pnlStatBooks.BorderStyle = BorderStyle.FixedSingle;
+            pnlStatBooks.BackColor = cardSurface;
             pnlStatBooks.Controls.Add(lblStatBooksHint);
             pnlStatBooks.Controls.Add(lblStatBooksValue);
             pnlStatBooks.Controls.Add(lblStatBooksTitle);
-            pnlStatBooks.Location = new Point(28, 232);
+            pnlStatBooks.Dock = DockStyle.Fill;
+            pnlStatBooks.Margin = new Padding(0, 0, 1, 0);
             pnlStatBooks.Name = "pnlStatBooks";
-            pnlStatBooks.Size = new Size(276, 116);
-            pnlStatBooks.TabIndex = 2;
 
             lblStatBooksTitle.AutoSize = true;
-            lblStatBooksTitle.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
-            lblStatBooksTitle.ForeColor = wireMuted;
-            lblStatBooksTitle.Location = new Point(16, 14);
-            lblStatBooksTitle.Name = "lblStatBooksTitle";
-            lblStatBooksTitle.Text = "Total Books";
+            lblStatBooksTitle.Font = new Font("Segoe UI", 8.5F);
+            lblStatBooksTitle.ForeColor = textMuted;
+            lblStatBooksTitle.Location = new Point(18, 14);
+            lblStatBooksTitle.Text = "Total books";
 
             lblStatBooksValue.AutoSize = true;
-            lblStatBooksValue.Font = new Font("Segoe UI", 20F, FontStyle.Bold);
-            lblStatBooksValue.ForeColor = wireInk;
-            lblStatBooksValue.Location = new Point(16, 40);
-            lblStatBooksValue.Name = "lblStatBooksValue";
+            lblStatBooksValue.Font = new Font("Georgia", 20F, FontStyle.Bold);
+            lblStatBooksValue.ForeColor = navyPrimary;
+            lblStatBooksValue.Location = new Point(16, 36);
             lblStatBooksValue.Text = "0";
 
             lblStatBooksHint.AutoSize = true;
             lblStatBooksHint.Font = new Font("Segoe UI", 8F);
-            lblStatBooksHint.ForeColor = wireMuted;
-            lblStatBooksHint.Location = new Point(16, 86);
-            lblStatBooksHint.Name = "lblStatBooksHint";
+            lblStatBooksHint.ForeColor = textMuted;
+            lblStatBooksHint.Location = new Point(18, 76);
             lblStatBooksHint.Text = "Cataloged copies";
 
             // 
             // pnlStatBorrowed
             // 
-            pnlStatBorrowed.BackColor = wireSurface;
-            pnlStatBorrowed.BorderStyle = BorderStyle.FixedSingle;
+            pnlStatBorrowed.BackColor = cardSurface;
             pnlStatBorrowed.Controls.Add(lblStatBorrowedHint);
             pnlStatBorrowed.Controls.Add(lblStatBorrowedValue);
             pnlStatBorrowed.Controls.Add(lblStatBorrowedTitle);
-            pnlStatBorrowed.Location = new Point(324, 232);
+            pnlStatBorrowed.Dock = DockStyle.Fill;
+            pnlStatBorrowed.Margin = new Padding(0, 0, 1, 0);
             pnlStatBorrowed.Name = "pnlStatBorrowed";
-            pnlStatBorrowed.Size = new Size(276, 116);
-            pnlStatBorrowed.TabIndex = 3;
 
             lblStatBorrowedTitle.AutoSize = true;
-            lblStatBorrowedTitle.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
-            lblStatBorrowedTitle.ForeColor = wireMuted;
-            lblStatBorrowedTitle.Location = new Point(16, 14);
-            lblStatBorrowedTitle.Name = "lblStatBorrowedTitle";
-            lblStatBorrowedTitle.Text = "Currently Borrowed";
+            lblStatBorrowedTitle.Font = new Font("Segoe UI", 8.5F);
+            lblStatBorrowedTitle.ForeColor = textMuted;
+            lblStatBorrowedTitle.Location = new Point(18, 14);
+            lblStatBorrowedTitle.Text = "Currently borrowed";
 
             lblStatBorrowedValue.AutoSize = true;
-            lblStatBorrowedValue.Font = new Font("Segoe UI", 20F, FontStyle.Bold);
-            lblStatBorrowedValue.ForeColor = wireInk;
-            lblStatBorrowedValue.Location = new Point(16, 40);
-            lblStatBorrowedValue.Name = "lblStatBorrowedValue";
+            lblStatBorrowedValue.Font = new Font("Georgia", 20F, FontStyle.Bold);
+            lblStatBorrowedValue.ForeColor = navyPrimary;
+            lblStatBorrowedValue.Location = new Point(16, 36);
             lblStatBorrowedValue.Text = "0";
 
             lblStatBorrowedHint.AutoSize = true;
             lblStatBorrowedHint.Font = new Font("Segoe UI", 8F);
-            lblStatBorrowedHint.ForeColor = wireMuted;
-            lblStatBorrowedHint.Location = new Point(16, 86);
-            lblStatBorrowedHint.Name = "lblStatBorrowedHint";
+            lblStatBorrowedHint.ForeColor = textMuted;
+            lblStatBorrowedHint.Location = new Point(18, 76);
             lblStatBorrowedHint.Text = "Active loans";
 
             // 
             // pnlStatTheses
             // 
-            pnlStatTheses.BackColor = wireSurface;
-            pnlStatTheses.BorderStyle = BorderStyle.FixedSingle;
+            pnlStatTheses.BackColor = cardSurface;
             pnlStatTheses.Controls.Add(lblStatThesesHint);
             pnlStatTheses.Controls.Add(lblStatThesesValue);
             pnlStatTheses.Controls.Add(lblStatThesesTitle);
-            pnlStatTheses.Location = new Point(620, 232);
+            pnlStatTheses.Dock = DockStyle.Fill;
+            pnlStatTheses.Margin = new Padding(0, 0, 1, 0);
             pnlStatTheses.Name = "pnlStatTheses";
-            pnlStatTheses.Size = new Size(276, 116);
-            pnlStatTheses.TabIndex = 4;
 
             lblStatThesesTitle.AutoSize = true;
-            lblStatThesesTitle.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
-            lblStatThesesTitle.ForeColor = wireMuted;
-            lblStatThesesTitle.Location = new Point(16, 14);
-            lblStatThesesTitle.Name = "lblStatThesesTitle";
-            lblStatThesesTitle.Text = "Thesis Papers";
+            lblStatThesesTitle.Font = new Font("Segoe UI", 8.5F);
+            lblStatThesesTitle.ForeColor = textMuted;
+            lblStatThesesTitle.Location = new Point(18, 14);
+            lblStatThesesTitle.Text = "Thesis papers";
 
             lblStatThesesValue.AutoSize = true;
-            lblStatThesesValue.Font = new Font("Segoe UI", 20F, FontStyle.Bold);
-            lblStatThesesValue.ForeColor = wireInk;
-            lblStatThesesValue.Location = new Point(16, 40);
-            lblStatThesesValue.Name = "lblStatThesesValue";
+            lblStatThesesValue.Font = new Font("Georgia", 20F, FontStyle.Bold);
+            lblStatThesesValue.ForeColor = navyPrimary;
+            lblStatThesesValue.Location = new Point(16, 36);
             lblStatThesesValue.Text = "0";
 
             lblStatThesesHint.AutoSize = true;
             lblStatThesesHint.Font = new Font("Segoe UI", 8F);
-            lblStatThesesHint.ForeColor = wireMuted;
-            lblStatThesesHint.Location = new Point(16, 86);
-            lblStatThesesHint.Name = "lblStatThesesHint";
+            lblStatThesesHint.ForeColor = textMuted;
+            lblStatThesesHint.Location = new Point(18, 76);
             lblStatThesesHint.Text = "Archive studies";
 
             // 
             // pnlStatStudents
             // 
-            pnlStatStudents.BackColor = wireSurface;
-            pnlStatStudents.BorderStyle = BorderStyle.FixedSingle;
+            pnlStatStudents.BackColor = cardSurface;
             pnlStatStudents.Controls.Add(lblStatStudentsHint);
             pnlStatStudents.Controls.Add(lblStatStudentsValue);
             pnlStatStudents.Controls.Add(lblStatStudentsTitle);
-            pnlStatStudents.Location = new Point(916, 232);
+            pnlStatStudents.Dock = DockStyle.Fill;
+            pnlStatStudents.Margin = new Padding(0);
             pnlStatStudents.Name = "pnlStatStudents";
-            pnlStatStudents.Size = new Size(276, 116);
-            pnlStatStudents.TabIndex = 5;
 
             lblStatStudentsTitle.AutoSize = true;
-            lblStatStudentsTitle.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
-            lblStatStudentsTitle.ForeColor = wireMuted;
-            lblStatStudentsTitle.Location = new Point(16, 14);
-            lblStatStudentsTitle.Name = "lblStatStudentsTitle";
-            lblStatStudentsTitle.Text = "Active Students";
+            lblStatStudentsTitle.Font = new Font("Segoe UI", 8.5F);
+            lblStatStudentsTitle.ForeColor = textMuted;
+            lblStatStudentsTitle.Location = new Point(18, 14);
+            lblStatStudentsTitle.Text = "Active students";
 
             lblStatStudentsValue.AutoSize = true;
-            lblStatStudentsValue.Font = new Font("Segoe UI", 20F, FontStyle.Bold);
-            lblStatStudentsValue.ForeColor = wireInk;
-            lblStatStudentsValue.Location = new Point(16, 40);
-            lblStatStudentsValue.Name = "lblStatStudentsValue";
+            lblStatStudentsValue.Font = new Font("Georgia", 20F, FontStyle.Bold);
+            lblStatStudentsValue.ForeColor = navyPrimary;
+            lblStatStudentsValue.Location = new Point(16, 36);
             lblStatStudentsValue.Text = "0";
 
             lblStatStudentsHint.AutoSize = true;
             lblStatStudentsHint.Font = new Font("Segoe UI", 8F);
-            lblStatStudentsHint.ForeColor = wireMuted;
-            lblStatStudentsHint.Location = new Point(16, 86);
-            lblStatStudentsHint.Name = "lblStatStudentsHint";
+            lblStatStudentsHint.ForeColor = textMuted;
+            lblStatStudentsHint.Location = new Point(18, 76);
             lblStatStudentsHint.Text = "Registered users";
 
             // 
             // pnlMostBorrowed
             // 
             pnlMostBorrowed.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            pnlMostBorrowed.BackColor = wireSurface;
-            pnlMostBorrowed.BorderStyle = BorderStyle.FixedSingle;
-            pnlMostBorrowed.Controls.Add(flpMostBorrowed);
+            pnlMostBorrowed.BackColor = cardSurface;
+            pnlMostBorrowed.Controls.Add(pnlTopListHost);
             pnlMostBorrowed.Controls.Add(lnkViewAll);
             pnlMostBorrowed.Controls.Add(lblMostBorrowedTitle);
-            pnlMostBorrowed.Location = new Point(28, 366);
+            pnlMostBorrowed.Location = new Point(28, 224);
             pnlMostBorrowed.Name = "pnlMostBorrowed";
-            pnlMostBorrowed.Size = new Size(1164, 318);
-            pnlMostBorrowed.TabIndex = 6;
+            pnlMostBorrowed.Size = new Size(654, 492);
+            pnlMostBorrowed.TabIndex = 5;
+            pnlMostBorrowed.Paint += WarmBorder_Paint;
 
             lblMostBorrowedTitle.AutoSize = true;
-            lblMostBorrowedTitle.Font = new Font("Segoe UI", 11.5F, FontStyle.Bold);
-            lblMostBorrowedTitle.ForeColor = wireInk;
-            lblMostBorrowedTitle.Location = new Point(18, 14);
+            lblMostBorrowedTitle.Font = new Font("Georgia", 12.5F, FontStyle.Bold);
+            lblMostBorrowedTitle.ForeColor = navyPrimary;
+            lblMostBorrowedTitle.Location = new Point(22, 18);
             lblMostBorrowedTitle.Name = "lblMostBorrowedTitle";
-            lblMostBorrowedTitle.Text = "Most Borrowed Titles (Top 5)";
+            lblMostBorrowedTitle.Text = "Most borrowed";
 
             lnkViewAll.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             lnkViewAll.AutoSize = true;
             lnkViewAll.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
-            lnkViewAll.ForeColor = wireMuted;
-            lnkViewAll.LinkBehavior = LinkBehavior.NeverUnderline;
-            lnkViewAll.Location = new Point(1086, 18);
+            lnkViewAll.LinkBehavior = LinkBehavior.AlwaysUnderline;
+            lnkViewAll.LinkColor = navyPrimary;
+            lnkViewAll.Location = new Point(584, 22);
             lnkViewAll.Name = "lnkViewAll";
-            lnkViewAll.Text = "View All";
+            lnkViewAll.Text = "View all";
             lnkViewAll.LinkClicked += lnkViewAll_LinkClicked;
 
-            flpMostBorrowed.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            flpMostBorrowed.AutoScroll = false;
-            flpMostBorrowed.BackColor = wireSubtle;
-            flpMostBorrowed.BorderStyle = BorderStyle.FixedSingle;
-            flpMostBorrowed.FlowDirection = FlowDirection.LeftToRight;
-            flpMostBorrowed.Location = new Point(16, 46);
-            flpMostBorrowed.Name = "flpMostBorrowed";
-            flpMostBorrowed.Padding = new Padding(8);
-            flpMostBorrowed.Size = new Size(1132, 256);
-            flpMostBorrowed.TabIndex = 2;
-            flpMostBorrowed.WrapContents = false;
+            pnlTopListHost.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            pnlTopListHost.BackColor = cardSurface;
+            pnlTopListHost.Location = new Point(22, 54);
+            pnlTopListHost.Name = "pnlTopListHost";
+            pnlTopListHost.Size = new Size(610, 420);
+            pnlTopListHost.TabIndex = 2;
+
+            // 
+            // pnlQuickActions
+            // 
+            pnlQuickActions.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            pnlQuickActions.BackColor = navyPrimary;
+            pnlQuickActions.Controls.Add(btnQuickReturn);
+            pnlQuickActions.Controls.Add(btnQuickBrowse);
+            pnlQuickActions.Controls.Add(lblQuickActionsSub);
+            pnlQuickActions.Controls.Add(lblQuickActionsTitle);
+            pnlQuickActions.Location = new Point(704, 224);
+            pnlQuickActions.Name = "pnlQuickActions";
+            pnlQuickActions.Size = new Size(324, 214);
+            pnlQuickActions.TabIndex = 6;
+
+            lblQuickActionsTitle.AutoSize = true;
+            lblQuickActionsTitle.Font = new Font("Georgia", 12.5F, FontStyle.Bold);
+            lblQuickActionsTitle.ForeColor = Color.White;
+            lblQuickActionsTitle.Location = new Point(22, 20);
+            lblQuickActionsTitle.Name = "lblQuickActionsTitle";
+            lblQuickActionsTitle.Text = "Quick actions";
+
+            lblQuickActionsSub.Font = new Font("Segoe UI", 8.5F);
+            lblQuickActionsSub.ForeColor = Color.FromArgb(203, 213, 225);
+            lblQuickActionsSub.Location = new Point(22, 48);
+            lblQuickActionsSub.Name = "lblQuickActionsSub";
+            lblQuickActionsSub.Size = new Size(280, 36);
+            lblQuickActionsSub.Text = "Explore physical collections and browse digital thesis archives.";
+
+            btnQuickBrowse.BackColor = goldAccent;
+            btnQuickBrowse.FlatAppearance.BorderSize = 0;
+            btnQuickBrowse.FlatStyle = FlatStyle.Flat;
+            btnQuickBrowse.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            btnQuickBrowse.ForeColor = navyPrimary;
+            btnQuickBrowse.Location = new Point(22, 98);
+            btnQuickBrowse.Name = "btnQuickBrowse";
+            btnQuickBrowse.Size = new Size(280, 38);
+            btnQuickBrowse.TabIndex = 2;
+            btnQuickBrowse.Text = "Browse catalog";
+            btnQuickBrowse.UseVisualStyleBackColor = false;
+            btnQuickBrowse.Click += btnQuickBrowse_Click;
+
+            btnQuickReturn.BackColor = navyPrimary;
+            btnQuickReturn.FlatAppearance.BorderColor = Color.FromArgb(148, 163, 184);
+            btnQuickReturn.FlatAppearance.BorderSize = 1;
+            btnQuickReturn.FlatStyle = FlatStyle.Flat;
+            btnQuickReturn.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            btnQuickReturn.ForeColor = Color.White;
+            btnQuickReturn.Location = new Point(22, 146);
+            btnQuickReturn.Name = "btnQuickReturn";
+            btnQuickReturn.Size = new Size(280, 38);
+            btnQuickReturn.TabIndex = 3;
+            btnQuickReturn.Text = "Return a book";
+            btnQuickReturn.UseVisualStyleBackColor = false;
+            btnQuickReturn.Click += btnQuickReturn_Click;
+
+            // 
+            // pnlRecentAdditions
+            // 
+            pnlRecentAdditions.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            pnlRecentAdditions.BackColor = cardSurface;
+            pnlRecentAdditions.Controls.Add(pnlRecentListHost);
+            pnlRecentAdditions.Controls.Add(lblRecentAdditionsTitle);
+            pnlRecentAdditions.Location = new Point(704, 456);
+            pnlRecentAdditions.Name = "pnlRecentAdditions";
+            pnlRecentAdditions.Size = new Size(324, 260);
+            pnlRecentAdditions.TabIndex = 7;
+            pnlRecentAdditions.Paint += WarmBorder_Paint;
+
+            lblRecentAdditionsTitle.AutoSize = true;
+            lblRecentAdditionsTitle.Font = new Font("Georgia", 12F, FontStyle.Bold);
+            lblRecentAdditionsTitle.ForeColor = navyPrimary;
+            lblRecentAdditionsTitle.Location = new Point(22, 20);
+            lblRecentAdditionsTitle.Name = "lblRecentAdditionsTitle";
+            lblRecentAdditionsTitle.Text = "Recent additions";
+
+            pnlRecentListHost.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            pnlRecentListHost.BackColor = cardSurface;
+            pnlRecentListHost.Location = new Point(22, 54);
+            pnlRecentListHost.Name = "pnlRecentListHost";
+            pnlRecentListHost.Size = new Size(280, 188);
+            pnlRecentListHost.TabIndex = 1;
 
             // 
             // ucDashboard
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
-            BackColor = wireBg;
+            BackColor = creamCanvas;
+            Controls.Add(pnlRecentAdditions);
+            Controls.Add(pnlQuickActions);
             Controls.Add(pnlMostBorrowed);
-            Controls.Add(pnlStatStudents);
-            Controls.Add(pnlStatTheses);
-            Controls.Add(pnlStatBorrowed);
-            Controls.Add(pnlStatBooks);
-            Controls.Add(lblOverviewLabel);
-            Controls.Add(pnlHero);
-            ForeColor = wireInk;
+            Controls.Add(pnlStatsStrip);
+            Controls.Add(btnCheckEligibility);
+            Controls.Add(pnlEligibilityInput);
+            Controls.Add(lblWelcomeTitle);
+            Controls.Add(lblSectionKicker);
+            ForeColor = navyPrimary;
             Name = "ucDashboard";
-            Size = new Size(1220, 706);
+            Size = new Size(1056, 750);
             Load += ucDashboard_Load;
 
-            pnlHero.ResumeLayout(false);
-            pnlHero.PerformLayout();
+            pnlEligibilityInput.ResumeLayout(false);
+            pnlEligibilityInput.PerformLayout();
+            pnlStatsStrip.ResumeLayout(false);
             pnlStatBooks.ResumeLayout(false);
             pnlStatBooks.PerformLayout();
             pnlStatBorrowed.ResumeLayout(false);
@@ -384,19 +437,40 @@ namespace BOOKLAT.UI
             pnlStatStudents.PerformLayout();
             pnlMostBorrowed.ResumeLayout(false);
             pnlMostBorrowed.PerformLayout();
+            pnlQuickActions.ResumeLayout(false);
+            pnlQuickActions.PerformLayout();
+            pnlRecentAdditions.ResumeLayout(false);
+            pnlRecentAdditions.PerformLayout();
             ResumeLayout(false);
             PerformLayout();
         }
 
+        private void NavyBorder_Paint(object sender, PaintEventArgs e)
+        {
+            if (sender is Control c)
+            {
+                using Pen pen = new Pen(Color.FromArgb(16, 35, 72), 1.5F);
+                e.Graphics.DrawRectangle(pen, 0, 0, c.Width - 1, c.Height - 1);
+            }
+        }
+
+        private void WarmBorder_Paint(object sender, PaintEventArgs e)
+        {
+            if (sender is Control c)
+            {
+                using Pen pen = new Pen(Color.FromArgb(224, 219, 208), 1F);
+                e.Graphics.DrawRectangle(pen, 0, 0, c.Width - 1, c.Height - 1);
+            }
+        }
+
         #endregion
 
-        private Panel pnlHero;
-        private Label lblHeroTag;
-        private Label lblHeroTitle;
-        private Label lblHeroSub;
-        private Button btnHeroBrowse;
-        private Button btnHeroEligibility;
-        private Label lblOverviewLabel;
+        private Label lblSectionKicker;
+        private Label lblWelcomeTitle;
+        private Panel pnlEligibilityInput;
+        private TextBox txtEligibilityId;
+        private Button btnCheckEligibility;
+        private TableLayoutPanel pnlStatsStrip;
         private Panel pnlStatBooks;
         private Label lblStatBooksTitle;
         private Label lblStatBooksValue;
@@ -416,6 +490,14 @@ namespace BOOKLAT.UI
         private Panel pnlMostBorrowed;
         private Label lblMostBorrowedTitle;
         private LinkLabel lnkViewAll;
-        private FlowLayoutPanel flpMostBorrowed;
+        private Panel pnlTopListHost;
+        private Panel pnlQuickActions;
+        private Label lblQuickActionsTitle;
+        private Label lblQuickActionsSub;
+        private Button btnQuickBrowse;
+        private Button btnQuickReturn;
+        private Panel pnlRecentAdditions;
+        private Label lblRecentAdditionsTitle;
+        private Panel pnlRecentListHost;
     }
 }

@@ -1,4 +1,4 @@
-﻿    #nullable disable
+﻿#nullable disable
 using System;
 using System.Drawing;
 using System.Windows.Forms;
@@ -24,163 +24,239 @@ namespace BOOKLAT.UI
         {
             components = new System.ComponentModel.Container();
 
-            pnlTopNav = new Panel();
+            Color navySidebar = Color.FromArgb(16, 35, 72);
+            Color navyDivider = Color.FromArgb(42, 65, 112);
+            Color goldBadgeBg = Color.FromArgb(245, 184, 0);
+            Color creamCanvas = Color.FromArgb(250, 246, 238);
+            Color mutedOnNavy = Color.FromArgb(198, 210, 232);
+
+            pnlSidebar = new Panel();
             lblBrandTitle = new Label();
-            lblCampusBadge = new Label();
             lblBrandSub = new Label();
+            lblCampusBadge = new Label();
             btnDashboard = new Button();
             btnBrowse = new Button();
             btnScan = new Button();
             btnReturn = new Button();
             btnManage = new Button();
+            pnlSidebarFooter = new Panel();
+            lblFooterDivider = new Label();
             lblDateTime = new Label();
+            lblDepartment = new Label();
             pnlContent = new Panel();
             tmrClock = new System.Windows.Forms.Timer(components);
 
-            pnlTopNav.SuspendLayout();
+            pnlSidebar.SuspendLayout();
+            pnlSidebarFooter.SuspendLayout();
             SuspendLayout();
 
             // 
-            // pnlTopNav
+            // pnlSidebar
             // 
-            pnlTopNav.BackColor = SystemColors.Window;
-            pnlTopNav.BorderStyle = BorderStyle.FixedSingle;
-            pnlTopNav.Controls.Add(lblDateTime);
-            pnlTopNav.Controls.Add(btnManage);
-            pnlTopNav.Controls.Add(btnReturn);
-            pnlTopNav.Controls.Add(btnScan);
-            pnlTopNav.Controls.Add(btnBrowse);
-            pnlTopNav.Controls.Add(btnDashboard);
-            pnlTopNav.Controls.Add(lblBrandSub);
-            pnlTopNav.Controls.Add(lblCampusBadge);
-            pnlTopNav.Controls.Add(lblBrandTitle);
-            pnlTopNav.Dock = DockStyle.Top;
-            pnlTopNav.Location = new Point(0, 0);
-            pnlTopNav.Name = "pnlTopNav";
-            pnlTopNav.Size = new Size(1220, 64);
-            pnlTopNav.TabIndex = 0;
+            pnlSidebar.BackColor = navySidebar;
+            pnlSidebar.Controls.Add(pnlSidebarFooter);
+            pnlSidebar.Controls.Add(btnManage);
+            pnlSidebar.Controls.Add(btnReturn);
+            pnlSidebar.Controls.Add(btnScan);
+            pnlSidebar.Controls.Add(btnBrowse);
+            pnlSidebar.Controls.Add(btnDashboard);
+            pnlSidebar.Controls.Add(lblCampusBadge);
+            pnlSidebar.Controls.Add(lblBrandSub);
+            pnlSidebar.Controls.Add(lblBrandTitle);
+            pnlSidebar.Dock = DockStyle.Left;
+            pnlSidebar.Location = new Point(0, 0);
+            pnlSidebar.Name = "pnlSidebar";
+            pnlSidebar.Size = new Size(224, 780);
+            pnlSidebar.TabIndex = 0;
 
             // 
             // lblBrandTitle
             // 
             lblBrandTitle.AutoSize = true;
-            lblBrandTitle.Font = new Font("Segoe UI", 13F, FontStyle.Bold);
-            lblBrandTitle.Location = new Point(24, 12);
+            lblBrandTitle.Font = new Font("Georgia", 16.5F, FontStyle.Bold);
+            lblBrandTitle.ForeColor = Color.White;
+            lblBrandTitle.Location = new Point(18, 22);
             lblBrandTitle.Name = "lblBrandTitle";
             lblBrandTitle.TabIndex = 0;
             lblBrandTitle.Text = "BOOKLAT";
-
-            // 
-            // lblCampusBadge
-            // 
-            lblCampusBadge.AutoSize = true;
-            lblCampusBadge.BackColor = SystemColors.Control;
-            lblCampusBadge.BorderStyle = BorderStyle.FixedSingle;
-            lblCampusBadge.Font = new Font("Segoe UI", 7.5F, FontStyle.Bold);
-            lblCampusBadge.Location = new Point(124, 16);
-            lblCampusBadge.Name = "lblCampusBadge";
-            lblCampusBadge.Padding = new Padding(6, 2, 6, 2);
-            lblCampusBadge.TabIndex = 1;
-            lblCampusBadge.Text = "STI BALAGTAS";
 
             // 
             // lblBrandSub
             // 
             lblBrandSub.AutoSize = true;
             lblBrandSub.Font = new Font("Segoe UI", 8F);
-            lblBrandSub.Location = new Point(24, 38);
+            lblBrandSub.ForeColor = mutedOnNavy;
+            lblBrandSub.Location = new Point(20, 52);
             lblBrandSub.Name = "lblBrandSub";
-            lblBrandSub.TabIndex = 2;
+            lblBrandSub.TabIndex = 1;
             lblBrandSub.Text = "Library Cataloging & Archive System";
+
+            // 
+            // lblCampusBadge
+            // 
+            lblCampusBadge.AutoSize = true;
+            lblCampusBadge.BackColor = goldBadgeBg;
+            lblCampusBadge.Font = new Font("Segoe UI", 7.25F, FontStyle.Bold);
+            lblCampusBadge.ForeColor = navySidebar;
+            lblCampusBadge.Location = new Point(20, 74);
+            lblCampusBadge.Name = "lblCampusBadge";
+            lblCampusBadge.Padding = new Padding(7, 2, 7, 2);
+            lblCampusBadge.TabIndex = 2;
+            lblCampusBadge.Text = "STI BALAGTAS";
 
             // 
             // btnDashboard
             // 
-            btnDashboard.BackColor = SystemColors.Control;
+            btnDashboard.BackColor = creamCanvas;
+            btnDashboard.FlatAppearance.BorderSize = 0;
+            btnDashboard.FlatAppearance.MouseDownBackColor = creamCanvas;
+            btnDashboard.FlatAppearance.MouseOverBackColor = creamCanvas;
             btnDashboard.FlatStyle = FlatStyle.Flat;
-            btnDashboard.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            btnDashboard.Location = new Point(360, 15);
+            btnDashboard.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
+            btnDashboard.ForeColor = navySidebar;
+            btnDashboard.Location = new Point(18, 122);
             btnDashboard.Name = "btnDashboard";
-            btnDashboard.Size = new Size(102, 34);
+            btnDashboard.Padding = new Padding(12, 0, 0, 0);
+            btnDashboard.Size = new Size(188, 38);
             btnDashboard.TabIndex = 3;
             btnDashboard.Text = "Dashboard";
+            btnDashboard.TextAlign = ContentAlignment.MiddleLeft;
+            btnDashboard.UseVisualStyleBackColor = false;
             btnDashboard.Click += btnDashboard_Click;
 
             // 
             // btnBrowse
             // 
-            btnBrowse.BackColor = SystemColors.Window;
+            btnBrowse.BackColor = navySidebar;
+            btnBrowse.FlatAppearance.BorderSize = 0;
+            btnBrowse.FlatAppearance.MouseDownBackColor = navyDivider;
+            btnBrowse.FlatAppearance.MouseOverBackColor = navyDivider;
             btnBrowse.FlatStyle = FlatStyle.Flat;
-            btnBrowse.Font = new Font("Segoe UI", 9F);
-            btnBrowse.Location = new Point(468, 15);
+            btnBrowse.Font = new Font("Segoe UI", 9.5F);
+            btnBrowse.ForeColor = Color.White;
+            btnBrowse.Location = new Point(18, 164);
             btnBrowse.Name = "btnBrowse";
-            btnBrowse.Size = new Size(84, 34);
+            btnBrowse.Padding = new Padding(12, 0, 0, 0);
+            btnBrowse.Size = new Size(188, 38);
             btnBrowse.TabIndex = 4;
-            btnBrowse.Text = "Browse";
+            btnBrowse.Text = "Browse catalog";
+            btnBrowse.TextAlign = ContentAlignment.MiddleLeft;
+            btnBrowse.UseVisualStyleBackColor = false;
             btnBrowse.Click += btnBrowse_Click;
 
             // 
             // btnScan
             // 
-            btnScan.BackColor = SystemColors.Window;
+            btnScan.BackColor = navySidebar;
+            btnScan.FlatAppearance.BorderSize = 0;
+            btnScan.FlatAppearance.MouseDownBackColor = navyDivider;
+            btnScan.FlatAppearance.MouseOverBackColor = navyDivider;
             btnScan.FlatStyle = FlatStyle.Flat;
-            btnScan.Font = new Font("Segoe UI", 9F);
-            btnScan.Location = new Point(558, 15);
+            btnScan.Font = new Font("Segoe UI", 9.5F);
+            btnScan.ForeColor = Color.White;
+            btnScan.Location = new Point(18, 206);
             btnScan.Name = "btnScan";
-            btnScan.Size = new Size(102, 34);
+            btnScan.Padding = new Padding(12, 0, 0, 0);
+            btnScan.Size = new Size(188, 38);
             btnScan.TabIndex = 5;
             btnScan.Text = "Scan ISBN";
+            btnScan.TextAlign = ContentAlignment.MiddleLeft;
+            btnScan.UseVisualStyleBackColor = false;
             btnScan.Click += btnScan_Click;
 
             // 
             // btnReturn
             // 
-            btnReturn.BackColor = SystemColors.Window;
+            btnReturn.BackColor = navySidebar;
+            btnReturn.FlatAppearance.BorderSize = 0;
+            btnReturn.FlatAppearance.MouseDownBackColor = navyDivider;
+            btnReturn.FlatAppearance.MouseOverBackColor = navyDivider;
             btnReturn.FlatStyle = FlatStyle.Flat;
-            btnReturn.Font = new Font("Segoe UI", 9F);
-            btnReturn.Location = new Point(666, 15);
+            btnReturn.Font = new Font("Segoe UI", 9.5F);
+            btnReturn.ForeColor = Color.White;
+            btnReturn.Location = new Point(18, 248);
             btnReturn.Name = "btnReturn";
-            btnReturn.Size = new Size(106, 34);
+            btnReturn.Padding = new Padding(12, 0, 0, 0);
+            btnReturn.Size = new Size(188, 38);
             btnReturn.TabIndex = 6;
-            btnReturn.Text = "Return Book";
+            btnReturn.Text = "Return book";
+            btnReturn.TextAlign = ContentAlignment.MiddleLeft;
+            btnReturn.UseVisualStyleBackColor = false;
             btnReturn.Click += btnReturn_Click;
 
             // 
             // btnManage
             // 
-            btnManage.BackColor = SystemColors.Window;
+            btnManage.BackColor = navySidebar;
+            btnManage.FlatAppearance.BorderSize = 0;
+            btnManage.FlatAppearance.MouseDownBackColor = navyDivider;
+            btnManage.FlatAppearance.MouseOverBackColor = navyDivider;
             btnManage.FlatStyle = FlatStyle.Flat;
-            btnManage.Font = new Font("Segoe UI", 9F);
-            btnManage.Location = new Point(778, 15);
+            btnManage.Font = new Font("Segoe UI", 9.5F);
+            btnManage.ForeColor = Color.White;
+            btnManage.Location = new Point(18, 290);
             btnManage.Name = "btnManage";
-            btnManage.Size = new Size(92, 34);
+            btnManage.Padding = new Padding(12, 0, 0, 0);
+            btnManage.Size = new Size(188, 38);
             btnManage.TabIndex = 7;
             btnManage.Text = "Manage";
+            btnManage.TextAlign = ContentAlignment.MiddleLeft;
+            btnManage.UseVisualStyleBackColor = false;
             btnManage.Click += btnManage_Click;
+
+            // 
+            // pnlSidebarFooter
+            // 
+            pnlSidebarFooter.BackColor = navySidebar;
+            pnlSidebarFooter.Controls.Add(lblDepartment);
+            pnlSidebarFooter.Controls.Add(lblDateTime);
+            pnlSidebarFooter.Controls.Add(lblFooterDivider);
+            pnlSidebarFooter.Dock = DockStyle.Bottom;
+            pnlSidebarFooter.Location = new Point(0, 704);
+            pnlSidebarFooter.Name = "pnlSidebarFooter";
+            pnlSidebarFooter.Size = new Size(224, 76);
+            pnlSidebarFooter.TabIndex = 8;
+
+            // 
+            // lblFooterDivider
+            // 
+            lblFooterDivider.BackColor = navyDivider;
+            lblFooterDivider.Location = new Point(18, 8);
+            lblFooterDivider.Name = "lblFooterDivider";
+            lblFooterDivider.Size = new Size(188, 1);
+            lblFooterDivider.TabIndex = 0;
 
             // 
             // lblDateTime
             // 
-            lblDateTime.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             lblDateTime.AutoSize = true;
-            lblDateTime.BackColor = SystemColors.Control;
-            lblDateTime.BorderStyle = BorderStyle.FixedSingle;
-            lblDateTime.Font = new Font("Segoe UI", 8F, FontStyle.Bold);
-            lblDateTime.Location = new Point(986, 19);
+            lblDateTime.Font = new Font("Segoe UI", 8.25F, FontStyle.Bold);
+            lblDateTime.ForeColor = Color.White;
+            lblDateTime.Location = new Point(18, 20);
             lblDateTime.Name = "lblDateTime";
-            lblDateTime.Padding = new Padding(10, 5, 10, 5);
-            lblDateTime.TabIndex = 8;
-            lblDateTime.Text = "[Date & Time]";
+            lblDateTime.TabIndex = 1;
+            lblDateTime.Text = "Thu, Dec 3, 2026";
+
+            // 
+            // lblDepartment
+            // 
+            lblDepartment.AutoSize = true;
+            lblDepartment.Font = new Font("Segoe UI", 8F);
+            lblDepartment.ForeColor = mutedOnNavy;
+            lblDepartment.Location = new Point(18, 40);
+            lblDepartment.Name = "lblDepartment";
+            lblDepartment.TabIndex = 2;
+            lblDepartment.Text = "ICT Department";
 
             // 
             // pnlContent
             // 
             pnlContent.AutoScroll = true;
-            pnlContent.BackColor = SystemColors.ControlLight;
+            pnlContent.BackColor = creamCanvas;
             pnlContent.Dock = DockStyle.Fill;
-            pnlContent.Location = new Point(0, 64);
+            pnlContent.Location = new Point(224, 0);
             pnlContent.Name = "pnlContent";
-            pnlContent.Size = new Size(1220, 676);
+            pnlContent.Size = new Size(1056, 780);
             pnlContent.TabIndex = 1;
 
             // 
@@ -194,33 +270,38 @@ namespace BOOKLAT.UI
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
-            BackColor = SystemColors.ControlLight;
-            ClientSize = new Size(1220, 740);
+            BackColor = creamCanvas;
+            ClientSize = new Size(1280, 780);
             Controls.Add(pnlContent);
-            Controls.Add(pnlTopNav);
-            MinimumSize = new Size(1024, 680);
+            Controls.Add(pnlSidebar);
+            MinimumSize = new Size(1100, 700);
             Name = "frmMain";
             Text = "BOOKLAT — Library Management, Cataloging & Archive System";
             Load += frmMain_Load;
             FormClosed += frmMain_FormClosed;
 
-            pnlTopNav.ResumeLayout(false);
-            pnlTopNav.PerformLayout();
+            pnlSidebar.ResumeLayout(false);
+            pnlSidebar.PerformLayout();
+            pnlSidebarFooter.ResumeLayout(false);
+            pnlSidebarFooter.PerformLayout();
             ResumeLayout(false);
         }
 
         #endregion
 
-        private Panel pnlTopNav;
+        private Panel pnlSidebar;
         private Label lblBrandTitle;
-        private Label lblCampusBadge;
         private Label lblBrandSub;
+        private Label lblCampusBadge;
         private Button btnDashboard;
         private Button btnBrowse;
         private Button btnScan;
         private Button btnReturn;
         private Button btnManage;
+        private Panel pnlSidebarFooter;
+        private Label lblFooterDivider;
         private Label lblDateTime;
+        private Label lblDepartment;
         private Panel pnlContent;
         private System.Windows.Forms.Timer tmrClock;
     }
