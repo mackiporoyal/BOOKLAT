@@ -1,16 +1,30 @@
-﻿namespace BOOKLAT.Models;
+﻿#nullable enable
+using System.Collections.Generic;
 
-public class BookCopy
+namespace BOOKLAT.Models
 {
-    public string AccessionNumber { get; set; } = string.Empty;
-    public string Isbn { get; set; } = string.Empty;
-    public int SectionId { get; set; }
-    public string AcquisitionSource { get; set; } = string.Empty;
-    public decimal Cost { get; set; }
-    public string Remarks { get; set; } = string.Empty;
-    public string Status { get; set; } = "Available";
+    public static class BookCopyStatuses
+    {
+        public const string Available = "Available";
+        public const string Borrowed = "Borrowed";
+        public const string ReturnPending = "ReturnPending";
+        public const string Damaged = "Damaged";
+        public const string Lost = "Lost";
+        public const string Archived = "Archived";
+    }
 
-    public BookMaster BookMaster { get; set; } = null!;
-    public Section Section { get; set; } = null!;
-    public ICollection<BorrowTransaction> BorrowTransactions { get; set; } = new List<BorrowTransaction>();
+    public class BookCopy
+    {
+        public string AccessionNumber { get; set; } = string.Empty;
+        public string Isbn { get; set; } = string.Empty;
+        public int SectionId { get; set; }
+        public string Status { get; set; } = BookCopyStatuses.Available;
+        public string AcquisitionSource { get; set; } = string.Empty;
+        public decimal Cost { get; set; }
+        public string Remarks { get; set; } = string.Empty;
+
+        public BookMaster? BookMaster { get; set; }
+        public Section? Section { get; set; }
+        public ICollection<BorrowTransaction> BorrowTransactions { get; set; } = new List<BorrowTransaction>();
+    }
 }

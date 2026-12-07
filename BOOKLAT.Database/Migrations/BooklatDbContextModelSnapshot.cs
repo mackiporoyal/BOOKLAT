@@ -76,13 +76,16 @@ namespace BOOKLAT.Database.Migrations
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
 
                     b.HasKey("AccessionNumber");
 
                     b.HasIndex("Isbn");
 
                     b.HasIndex("SectionId");
+
+                    b.HasIndex("Status");
 
                     b.ToTable("BookCopies");
                 });
@@ -200,8 +203,30 @@ namespace BOOKLAT.Database.Migrations
                     b.Property<int>("ProcessedByStaffId")
                         .HasColumnType("int");
 
+                    b.Property<string>("RejectReason")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<string>("ReturnNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("ReturnRequestedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime?>("ReturnedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ReviewedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
 
                     b.HasKey("Id");
 
@@ -210,6 +235,10 @@ namespace BOOKLAT.Database.Migrations
                     b.HasIndex("BorrowerId");
 
                     b.HasIndex("ProcessedByStaffId");
+
+                    b.HasIndex("ReviewedByStaffId");
+
+                    b.HasIndex("Status");
 
                     b.ToTable("BorrowTransactions");
                 });

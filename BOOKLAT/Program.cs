@@ -1,20 +1,25 @@
+using System;
+using System.Threading.Tasks;
 using BOOKLAT.Database;
 using Microsoft.EntityFrameworkCore;
 
-namespace BOOKLAT;
-
-internal static class Program
+namespace BOOKLAT
 {
-    [STAThread]
-    static void Main()
+    internal static class Program
     {
-        AppDomain.CurrentDomain.SetData("DataDirectory", AppContext.BaseDirectory);
+        [STAThread]
+        static async Task Main()
+        {
+            ApplicationConfiguration.Initialize();
 
-        ApplicationConfiguration.Initialize();
+            var options = new DbContextOptionsBuilder<BooklatDbContext>()
+                .UseSqlServer(BooklatDbContext.DefaultLocalDbConnectionString)
+                .Options;
 
-        using var db = new BooklatDbContext();
-        db.Database.Migrate();
+            await using var db = new BooklatDbContext(options);
+            await BooklatDbSeeder.SeedAsync(db);
 
-        Application.Run(new Form1());
+            Application.Run(new Form1());
+        }
     }
 }
