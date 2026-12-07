@@ -10,6 +10,27 @@ namespace BOOKLAT.Database
 {
     public static class BooklatDbSeeder
     {
+        private static readonly TimeZoneInfo ManilaTimeZone = ResolveManilaTimeZone();
+
+        private static DateTime GetManilaNow() =>
+            TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, ManilaTimeZone);
+
+        private static TimeZoneInfo ResolveManilaTimeZone()
+        {
+            foreach (var id in new[] { "Asia/Manila", "Singapore Standard Time" })
+            {
+                try
+                {
+                    return TimeZoneInfo.FindSystemTimeZoneById(id);
+                }
+                catch (TimeZoneNotFoundException)
+                {
+                }
+            }
+
+            return TimeZoneInfo.Utc;
+        }
+
         public static async Task SeedAsync(BooklatDbContext db, CancellationToken ct = default)
         {
             if (db == null) throw new ArgumentNullException(nameof(db));
@@ -19,7 +40,7 @@ namespace BOOKLAT.Database
             if (await db.BookMasters.AnyAsync(ct))
                 return;
 
-            DateTime seedNow = new DateTime(2026, 12, 7, 9, 0, 0, DateTimeKind.Utc);
+            DateTime seedNow = GetManilaNow();
 
             // 1. Library Sections
             var circulation = new Section { SectionName = "Circulation" };
