@@ -1,6 +1,7 @@
 ﻿#nullable enable
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Windows.Forms;
 using BOOKLAT.UI.Styling;
 
@@ -17,10 +18,14 @@ namespace BOOKLAT.UI.Navigation
 
     public sealed class SideNavController
     {
+        private static readonly Color ActiveFillColor = Color.FromArgb(248, 246, 240);
+        private static readonly Color InactiveTextColor = Color.FromArgb(232, 236, 244);
+        private static readonly Color HoverNavyColor = Color.FromArgb(28, 52, 92);
+
         private readonly Panel _contentHost;
         private readonly Dictionary<NavDestination, Button> _navButtons = new();
-        private readonly Dictionary<NavDestination, Func<Control>> _viewFactories = new();
-        private readonly Dictionary<NavDestination, Control> _cachedViews = new();
+        private readonly Dictionary<NavDestination, Func<UserControl>> _factories = new();
+        private readonly Dictionary<NavDestination, UserControl> _cachedViews = new();
 
         public NavDestination? CurrentDestination { get; private set; }
 
@@ -29,26 +34,22 @@ namespace BOOKLAT.UI.Navigation
             _contentHost = contentHost ?? throw new ArgumentNullException(nameof(contentHost));
         }
 
-        public void Register(NavDestination destination, Button navButton, Func<Control> viewFactory)
+        public void Register(NavDestination destination, Button navButton, Func<UserControl> viewFactory)
         {
-            if (navButton == null) throw new ArgumentNullException(nameof(navButton));
-            if (viewFactory == null) throw new ArgumentNullException(nameof(viewFactory));
-
-            _navButtons[destination] = navButton;
-            _viewFactories[destination] = viewFactory;
-
-            BooklatTheme.ApplyButtonStyle(navButton, ButtonRole.Ghost);
-            navButton.Tag = destination;
-            navButton.Click -= OnNavButtonClick;
-            navButton.Click += OnNavButtonClick;
+            _navButtons[destination] = navButton ?? throw new ArgumentNullException(nameof(navButton));
+            _factories[destination] = viewFactory ?? throw new ArgumentNullException(nameof(viewFactory));
+            PrepareButton(navButton);
+            StyleInactive(navButton);
         }
 
         public void NavigateTo(NavDestination destination)
         {
-            if (!_viewFactories.TryGetValue(destination, out Func<Control>? factory))
+            if (!_factories.TryGetValue(destination, out Func<UserControl>? factory))
+            {
                 return;
+            }
 
-            if (!_cachedViews.TryGetValue(destination, out Control? view))
+            if (!_cachedViews.TryGetValue(destination, out UserControl? view))
             {
                 view = factory();
                 view.Dock = DockStyle.Fill;
@@ -56,31 +57,72 @@ namespace BOOKLAT.UI.Navigation
             }
 
             _contentHost.SuspendLayout();
-            _contentHost.Controls.Clear();
-            _contentHost.Controls.Add(view);
-            _contentHost.ResumeLayout(performLayout: true);
+            foreach (Control existing in _contentHost.Controls)
+            {
+                if (!ReferenceEquals(existing, view))
+                {
+                    existing.Visible = false;
+                }
+            }
+
+            if (!view.Visible)
+            {
+                view.Visible = true;
+            }
+
+            if (!_contentHost.Controls.Contains(view))
+            {
+                _contentHost.Controls.Add(view);
+            }
+
+            view.BringToFront();
+            _contentHost.ResumeLayout(true);
 
             CurrentDestination = destination;
-            HighlightActiveButton(destination);
+            UpdateButtonStates(destination);
         }
 
-        private void OnNavButtonClick(object? sender, EventArgs e)
+        private void UpdateButtonStates(NavDestination activeDestination)
         {
-            if (sender is Button btn && btn.Tag is NavDestination destination)
+            foreach (var kvp in _navButtons)
             {
-                NavigateTo(destination);
+                if (kvp.Key == activeDestination)
+                {
+                    StyleActive(kvp.Value);
+                }
+                else
+                {
+                    StyleInactive(kvp.Value);
+                }
             }
         }
 
-        private void HighlightActiveButton(NavDestination activeDestination)
+        private static void PrepareButton(Button button)
         {
-            foreach (var pair in _navButtons)
-            {
-                bool isActive = pair.Key == activeDestination;
-                BooklatTheme.ApplyButtonStyle(
-                    pair.Value,
-                    isActive ? ButtonRole.Primary : ButtonRole.Ghost);
-            }
+            button.FlatStyle = FlatStyle.Flat;
+            button.FlatAppearance.BorderSize = 0;
+            button.TextAlign = ContentAlignment.MiddleLeft;
+            button.Padding = new Padding(18, 0, 12, 0);
+        }
+
+        private static void StyleActive(Button button)
+        {
+            button.BackColor = ActiveFillColor;
+            button.ForeColor = BooklatTheme.Primary;
+            button.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+            button.FlatAppearance.BorderSize = 0;
+            button.FlatAppearance.MouseOverBackColor = ActiveFillColor;
+            button.FlatAppearance.MouseDownBackColor = ActiveFillColor;
+        }
+
+        private static void StyleInactive(Button button)
+        {
+            button.BackColor = BooklatTheme.Primary;
+            button.ForeColor = InactiveTextColor;
+            button.Font = new Font("Segoe UI", 10F, FontStyle.Regular);
+            button.FlatAppearance.BorderSize = 0;
+            button.FlatAppearance.MouseOverBackColor = HoverNavyColor;
+            button.FlatAppearance.MouseDownBackColor = HoverNavyColor;
         }
     }
 }
