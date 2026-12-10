@@ -21,12 +21,6 @@ namespace BOOKLAT.UI
             _scanner.CodeDetected += Scanner_CodeDetected;
             _scanner.StatusChanged += Scanner_StatusChanged;
 
-            if (Controls.Find("btnToggleCamera", true).FirstOrDefault() is Button toggleBtn)
-            {
-                toggleBtn.Click -= btnToggleCamera_Click;
-                toggleBtn.Click += btnToggleCamera_Click;
-            }
-
             VisibleChanged += ucScan_VisibleChanged;
             Disposed += ucScan_Disposed;
             SyncCameraButtonText();
@@ -63,28 +57,21 @@ namespace BOOKLAT.UI
             _scanner.Dispose();
         }
 
-private void Scanner_FrameCaptured(object? sender, Bitmap newFrame)
-{
-    BeginInvokeIfNeeded(() =>
-    {
-        if (IsDisposed || Disposing || !_scanner.IsRunning)
+        private void Scanner_FrameCaptured(object? sender, Bitmap newFrame)
         {
-            newFrame.Dispose();
-            return;
-        }
+            BeginInvokeIfNeeded(() =>
+            {
+                if (IsDisposed || Disposing || !_scanner.IsRunning)
+                {
+                    newFrame.Dispose();
+                    return;
+                }
 
-        if (Controls.Find("pbScannerViewport", true).FirstOrDefault() is PictureBox viewport)
-        {
-            Image? oldImage = viewport.Image;
-            viewport.Image = newFrame;
-            oldImage?.Dispose();
+                Image? oldImage = pbScannerViewport.Image;
+                pbScannerViewport.Image = newFrame;
+                oldImage?.Dispose();
+            });
         }
-        else
-        {
-            newFrame.Dispose();
-        }
-    });
-}
 
         private void Scanner_CodeDetected(object? sender, string code)
         {
@@ -118,6 +105,7 @@ private void Scanner_FrameCaptured(object? sender, Bitmap newFrame)
                 SyncCameraButtonText();
             });
         }
+
         private void BeginInvokeIfNeeded(Action action)
         {
             if (IsDisposed || Disposing || !IsHandleCreated)
@@ -146,17 +134,19 @@ private void Scanner_FrameCaptured(object? sender, Bitmap newFrame)
             if (_scanner.IsRunning)
             {
                 StopWebcamScanner();
-                lblScannerStatus.Text = "●  CAMERA PAUSED";
-                lblScannerStatus.ForeColor = BooklatTheme.TextSecondary;
-                lblBannerHeadline.Text = "Camera paused";
-                lblBannerSub.Text = "Click \"On camera\" or \"Type ISBN instead\" to resume or enter an ISBN manually.";
+                SetBannerState(
+                    "●  CAMERA PAUSED",
+                    BooklatTheme.TextSecondary,
+                    "Camera paused",
+                    "Click \"On camera\" or \"Type ISBN instead\" to resume or enter an ISBN manually.");
             }
             else
             {
-                lblScannerStatus.Text = "●  STARTING CAMERA";
-                lblScannerStatus.ForeColor = BooklatTheme.Primary;
-                lblBannerHeadline.Text = "Hold the ISBN barcode to the webcam";
-                lblBannerSub.Text = "Starting webcam feed...";
+                SetBannerState(
+                    "●  STARTING CAMERA",
+                    BooklatTheme.Primary,
+                    "Hold the ISBN barcode to the webcam",
+                    "Starting webcam feed...");
                 _scanner.ResetLastCode();
                 _scanner.Start();
             }
@@ -207,7 +197,13 @@ private void Scanner_FrameCaptured(object? sender, Bitmap newFrame)
 
         private void btnViewFullDetails_Click(object? sender, EventArgs e)
         {
-            ApplyParsedScan(txtManualIsbn.Visible ? txtManualIsbn.Text : lblLastScannedValue.Text);
+            string code = pnlManualIsbnBox.Visible ? txtManualIsbn.Text : lblLastScannedValue.Text;
+            if (string.IsNullOrWhiteSpace(code) || code == "—")
+            {
+                return;
+            }
+
+            ApplyParsedScan(code);
         }
 
         private void ApplyParsedScan(string? rawInput)
@@ -278,6 +274,14 @@ private void Scanner_FrameCaptured(object? sender, Bitmap newFrame)
             }
         }
 
+        private void SetBannerState(string status, Color statusColor, string headline, string subtitle)
+        {
+            lblScannerStatus.Text = status;
+            lblScannerStatus.ForeColor = statusColor;
+            lblBannerHeadline.Text = headline;
+            lblBannerSub.Text = subtitle;
+        }
+
         private void SetManualEntryMode(bool isManual)
         {
             pnlManualIsbnBox.Visible = isManual;
@@ -289,10 +293,10 @@ private void Scanner_FrameCaptured(object? sender, Bitmap newFrame)
         {
             _scanner.Stop();
 
-            if (!IsDisposed && Controls.Find("pbScannerViewport", true).FirstOrDefault() is PictureBox viewport && viewport.Image != null)
+            if (!IsDisposed && pbScannerViewport.Image != null)
             {
-                Image? existing = viewport.Image;
-                viewport.Image = null;
+                Image? existing = pbScannerViewport.Image;
+                pbScannerViewport.Image = null;
                 existing.Dispose();
             }
         }
@@ -304,10 +308,7 @@ private void Scanner_FrameCaptured(object? sender, Bitmap newFrame)
                 return;
             }
 
-            if (Controls.Find("btnToggleCamera", true).FirstOrDefault() is Button toggleBtn)
-            {
-                toggleBtn.Text = _scanner.IsRunning ? "Off camera" : "On camera";
-            }
+            btnToggleCamera.Text = _scanner.IsRunning ? "Off camera" : "On camera";
         }
     }
 }

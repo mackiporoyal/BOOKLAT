@@ -86,10 +86,12 @@ namespace BOOKLAT.UI.Helpers
                 {
                     // Ignore timeout or cancellation during shutdown
                 }
-
-                _captureCts.Dispose();
-                _captureCts = null;
-                _captureTask = null;
+                finally
+                {
+                    _captureCts.Dispose();
+                    _captureCts = null;
+                    _captureTask = null;
+                }
             }
         }
 
@@ -108,6 +110,7 @@ namespace BOOKLAT.UI.Helpers
 
                 if (!capture.IsOpened())
                 {
+                    IsRunning = false;
                     StatusChanged?.Invoke(this, (
                         "●  NO CAMERA FOUND",
                         "No webcam detected. Use \"Type ISBN instead\" to enter an ISBN manually.",
@@ -159,8 +162,11 @@ namespace BOOKLAT.UI.Helpers
                             }
                         }
 
-                        Bitmap frameForUi = (Bitmap)bitmap.Clone();
-                        FrameCaptured?.Invoke(this, frameForUi);
+                        if (!token.IsCancellationRequested && IsRunning)
+                        {
+                            Bitmap frameForUi = (Bitmap)bitmap.Clone();
+                            FrameCaptured?.Invoke(this, frameForUi);
+                        }
                     }
                     finally
                     {
