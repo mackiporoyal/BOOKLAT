@@ -537,7 +537,7 @@ namespace BOOKLAT.UI
 
         private Panel MakeBookCard(BookDisplayItem book, Color coverColor, bool isSelected)
         {
-            const int cardWidth = 148;
+            const int cardWidth = 154;
             const int coverHeight = 205;
 
             Panel card = new Panel
@@ -572,7 +572,7 @@ namespace BOOKLAT.UI
                 Text = book.Title,
                 Font = new Font("Segoe UI", 10F, FontStyle.Bold),
                 ForeColor = Color.White,
-                Location = new Point(22, 32),
+                Location = new Point(22, 22),
                 Size = new Size(cardWidth - 32, 95),
                 BackColor = Color.Transparent,
                 Cursor = Cursors.Hand
@@ -596,8 +596,8 @@ namespace BOOKLAT.UI
                 Text = book.Title,
                 Font = new Font("Segoe UI", 8.75F, FontStyle.Bold),
                 ForeColor = BooklatTheme.Primary,
-                Location = new Point(0, coverHeight + 8),
-                Size = new Size(cardWidth, 18),
+                Location = new Point(0, coverHeight + 1),
+                Size = new Size(cardWidth, 24),
                 AutoEllipsis = true,
                 Cursor = Cursors.Hand
             });
