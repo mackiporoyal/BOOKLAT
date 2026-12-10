@@ -25,6 +25,10 @@ namespace BOOKLAT.UI
 
             lblBrandSub.UseMnemonic = false;
 
+            //use only for presentation purposes
+            //this.FormBorderStyle = FormBorderStyle.None;
+            //this.WindowState = FormWindowState.Maximized;
+            
             pnlSidebar.Dock = DockStyle.Left;
             pnlContent.Dock = DockStyle.Fill;
 
