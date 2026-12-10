@@ -21,8 +21,15 @@ namespace BOOKLAT.UI
             _scanner.CodeDetected += Scanner_CodeDetected;
             _scanner.StatusChanged += Scanner_StatusChanged;
 
+            if (Controls.Find("btnToggleCamera", true).FirstOrDefault() is Button toggleBtn)
+            {
+                toggleBtn.Click -= btnToggleCamera_Click;
+                toggleBtn.Click += btnToggleCamera_Click;
+            }
+
             VisibleChanged += ucScan_VisibleChanged;
             Disposed += ucScan_Disposed;
+            SyncCameraButtonText();
         }
 
         private void ucScan_Load(object? sender, EventArgs e)
@@ -30,6 +37,7 @@ namespace BOOKLAT.UI
             SetManualEntryMode(isManual: false);
             ResetBookDetailsDisplay();
             _scanner.Start();
+            SyncCameraButtonText();
         }
 
         private void ucScan_VisibleChanged(object? sender, EventArgs e)
@@ -45,6 +53,8 @@ namespace BOOKLAT.UI
             {
                 StopWebcamScanner();
             }
+
+            SyncCameraButtonText();
         }
 
         private void ucScan_Disposed(object? sender, EventArgs e)
@@ -53,28 +63,28 @@ namespace BOOKLAT.UI
             _scanner.Dispose();
         }
 
-        private void Scanner_FrameCaptured(object? sender, Bitmap newFrame)
+private void Scanner_FrameCaptured(object? sender, Bitmap newFrame)
+{
+    BeginInvokeIfNeeded(() =>
+    {
+        if (IsDisposed || Disposing || !_scanner.IsRunning)
         {
-            BeginInvokeIfNeeded(() =>
-            {
-                if (IsDisposed || Disposing)
-                {
-                    newFrame.Dispose();
-                    return;
-                }
-
-                if (Controls.Find("pbScannerViewport", true).FirstOrDefault() is PictureBox viewport)
-                {
-                    Image? oldImage = viewport.Image;
-                    viewport.Image = newFrame;
-                    oldImage?.Dispose();
-                }
-                else
-                {
-                    newFrame.Dispose();
-                }
-            });
+            newFrame.Dispose();
+            return;
         }
+
+        if (Controls.Find("pbScannerViewport", true).FirstOrDefault() is PictureBox viewport)
+        {
+            Image? oldImage = viewport.Image;
+            viewport.Image = newFrame;
+            oldImage?.Dispose();
+        }
+        else
+        {
+            newFrame.Dispose();
+        }
+    });
+}
 
         private void Scanner_CodeDetected(object? sender, string code)
         {
@@ -99,9 +109,15 @@ namespace BOOKLAT.UI
                 lblScannerStatus.Text = info.Status;
                 lblScannerStatus.ForeColor = info.IsError ? BooklatTheme.Danger : BooklatTheme.Primary;
                 lblBannerSub.Text = info.Message;
+
+                if (!info.IsError && _scanner.IsRunning)
+                {
+                    lblBannerHeadline.Text = "Hold the ISBN barcode to the webcam";
+                }
+
+                SyncCameraButtonText();
             });
         }
-
         private void BeginInvokeIfNeeded(Action action)
         {
             if (IsDisposed || Disposing || !IsHandleCreated)
@@ -133,13 +149,19 @@ namespace BOOKLAT.UI
                 lblScannerStatus.Text = "●  CAMERA PAUSED";
                 lblScannerStatus.ForeColor = BooklatTheme.TextSecondary;
                 lblBannerHeadline.Text = "Camera paused";
-                lblBannerSub.Text = "Click camera or \"Type ISBN instead\" to resume or enter an ISBN manually.";
+                lblBannerSub.Text = "Click \"On camera\" or \"Type ISBN instead\" to resume or enter an ISBN manually.";
             }
             else
             {
+                lblScannerStatus.Text = "●  STARTING CAMERA";
+                lblScannerStatus.ForeColor = BooklatTheme.Primary;
+                lblBannerHeadline.Text = "Hold the ISBN barcode to the webcam";
+                lblBannerSub.Text = "Starting webcam feed...";
                 _scanner.ResetLastCode();
                 _scanner.Start();
             }
+
+            SyncCameraButtonText();
         }
 
         private void btnTypeIsbn_Click(object? sender, EventArgs e)
@@ -157,6 +179,8 @@ namespace BOOKLAT.UI
                 _scanner.ResetLastCode();
                 _scanner.Start();
             }
+
+            SyncCameraButtonText();
         }
 
         private void txtManualIsbn_KeyDown(object? sender, KeyEventArgs e)
@@ -178,6 +202,7 @@ namespace BOOKLAT.UI
             lblScannerStatus.ForeColor = BooklatTheme.TextSecondary;
             ResetBookDetailsDisplay();
             SetManualEntryMode(isManual: false);
+            SyncCameraButtonText();
         }
 
         private void btnViewFullDetails_Click(object? sender, EventArgs e)
@@ -269,6 +294,19 @@ namespace BOOKLAT.UI
                 Image? existing = viewport.Image;
                 viewport.Image = null;
                 existing.Dispose();
+            }
+        }
+
+        private void SyncCameraButtonText()
+        {
+            if (IsDisposed || Disposing)
+            {
+                return;
+            }
+
+            if (Controls.Find("btnToggleCamera", true).FirstOrDefault() is Button toggleBtn)
+            {
+                toggleBtn.Text = _scanner.IsRunning ? "Off camera" : "On camera";
             }
         }
     }
