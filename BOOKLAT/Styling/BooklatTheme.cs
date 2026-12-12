@@ -30,6 +30,7 @@ namespace BOOKLAT.UI.Styling
         public static readonly Color PrimaryHover = Color.FromArgb(30, 54, 102);
         public static readonly Color AccentGold = Color.FromArgb(245, 184, 0);
         public static readonly Color BorderWarm = Color.FromArgb(224, 219, 208);
+        public static readonly Color FeatureBorder = Color.FromArgb(168, 178, 198);
         public static readonly Color TextSecondary = Color.FromArgb(95, 108, 128);
         public static readonly Color Danger = Color.FromArgb(185, 28, 28);
         public static readonly Color DangerHover = Color.FromArgb(153, 27, 27);
@@ -38,6 +39,8 @@ namespace BOOKLAT.UI.Styling
         public static readonly Font BodyFont = new Font("Segoe UI", 9.5F, FontStyle.Regular);
         public static readonly Font BoldFont = new Font("Segoe UI", 9.5F, FontStyle.Bold);
         public static readonly Font HeadingFont = new Font("Georgia", 14F, FontStyle.Bold);
+
+        private sealed record BorderSpec(Color Color, float Thickness);
 
         public static ButtonStyleSpec GetButtonStyle(ButtonRole role) => role switch
         {
@@ -135,21 +138,36 @@ namespace BOOKLAT.UI.Styling
 
         public static void ApplyWarmBorder(Panel? panel, float thickness = 1F)
         {
+            ApplyCustomBorder(panel, BorderWarm, thickness);
+        }
+
+        public static void ApplyFeatureBorder(Panel? panel, float thickness = 1F, Color? borderColor = null)
+        {
+            ApplyCustomBorder(panel, borderColor ?? FeatureBorder, thickness);
+        }
+
+        private static void ApplyCustomBorder(Panel? panel, Color color, float thickness)
+        {
             if (panel == null) throw new ArgumentNullException(nameof(panel));
 
             panel.BackColor = Surface;
-            panel.Tag = thickness;
-            panel.Paint -= WarmBorderPaintHandler;
-            panel.Paint += WarmBorderPaintHandler;
+            panel.Tag = new BorderSpec(color, thickness);
+            panel.Paint -= BorderPaintHandler;
+            panel.Paint += BorderPaintHandler;
             panel.Invalidate();
         }
 
-        private static void WarmBorderPaintHandler(object? sender, PaintEventArgs e)
+        private static void BorderPaintHandler(object? sender, PaintEventArgs e)
         {
             if (sender is not Control c) return;
 
-            float width = c.Tag is float f ? f : 1F;
-            using Pen pen = new Pen(BorderWarm, width);
+            BorderSpec spec = c.Tag is BorderSpec s
+                ? s
+                : c.Tag is float f
+                    ? new BorderSpec(BorderWarm, f)
+                    : new BorderSpec(BorderWarm, 1F);
+
+            using Pen pen = new Pen(spec.Color, spec.Thickness);
             e.Graphics.DrawRectangle(pen, 0.5F, 0.5F, Math.Max(1F, c.Width - 1F), Math.Max(1F, c.Height - 1F));
         }
     }
