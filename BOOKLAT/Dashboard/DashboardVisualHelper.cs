@@ -7,7 +7,7 @@ using System.Linq;
 using System.Windows.Forms;
 using BOOKLAT.UI.Styling;
 
-namespace BOOKLAT.UI.Helpers
+namespace BOOKLAT.UI.Dashboard
 {
     internal sealed class DashboardVisualHelper
     {

@@ -1,7 +1,8 @@
 ﻿#nullable enable
+using BOOKLAT;
 using System.Collections.Generic;
 
-namespace BOOKLAT.UI.Helpers
+namespace BOOKLAT.UI.Common
 {
     public static class SampleUiData
     {

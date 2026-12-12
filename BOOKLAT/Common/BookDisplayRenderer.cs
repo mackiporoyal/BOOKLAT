@@ -5,7 +5,7 @@ using System.Drawing;
 using System.Windows.Forms;
 using BOOKLAT.UI.Styling;
 
-namespace BOOKLAT.UI.Helpers
+namespace BOOKLAT.UI.Common
 {
     public sealed record BookDisplayItem(
         string Isbn,

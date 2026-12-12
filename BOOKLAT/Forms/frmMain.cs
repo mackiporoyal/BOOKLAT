@@ -3,6 +3,10 @@ using System;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
+using BOOKLAT.UI.Manage;
+using BOOKLAT.UI.Return;
+using BOOKLAT.UI.Scan;
+using BOOKLAT.UI.Dashboard;
 
 namespace BOOKLAT.UI
 {
@@ -12,6 +16,9 @@ namespace BOOKLAT.UI
         private static readonly Color NavActiveFore = Color.FromArgb(16, 35, 72);
         private static readonly Color NavIdleBack = Color.FromArgb(16, 35, 72);
         private static readonly Color NavIdleFore = Color.White;
+
+        private readonly Font _navRegularFont;
+        private readonly Font _navBoldFont;
 
         private ucDashboard? _dashboardView;
         private ucBrowse? _browseView;
@@ -23,12 +30,15 @@ namespace BOOKLAT.UI
         {
             InitializeComponent();
 
+            _navRegularFont = new Font(btnDashboard.Font, FontStyle.Regular);
+            _navBoldFont = new Font(btnDashboard.Font, FontStyle.Bold);
+
             lblBrandSub.UseMnemonic = false;
 
-            //use only for presentation purposes
-            //this.FormBorderStyle = FormBorderStyle.None;
-            //this.WindowState = FormWindowState.Maximized;
-            
+            // Use only for presentation purposes
+            // FormBorderStyle = FormBorderStyle.None;
+            // WindowState = FormWindowState.Maximized;
+
             pnlSidebar.Dock = DockStyle.Left;
             pnlContent.Dock = DockStyle.Fill;
 
@@ -63,7 +73,7 @@ namespace BOOKLAT.UI
                 bool isActive = ReferenceEquals(btn, activeButton);
                 btn.BackColor = isActive ? NavActiveBack : NavIdleBack;
                 btn.ForeColor = isActive ? NavActiveFore : NavIdleFore;
-                btn.Font = new Font(btn.Font.FontFamily, btn.Font.Size, isActive ? FontStyle.Bold : FontStyle.Regular);
+                btn.Font = isActive ? _navBoldFont : _navRegularFont;
                 btn.Refresh();
             }
         }
@@ -131,6 +141,8 @@ namespace BOOKLAT.UI
             _scanView?.Dispose();
             _returnView?.Dispose();
             _manageView?.Dispose();
+            _navRegularFont.Dispose();
+            _navBoldFont.Dispose();
             base.OnFormClosed(e);
         }
     }
