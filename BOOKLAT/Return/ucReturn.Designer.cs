@@ -22,705 +22,405 @@ namespace BOOKLAT.UI.Return
 
         private void InitializeComponent()
         {
+            tlpRoot = new TableLayoutPanel();
             pnlHeader = new Panel();
             lblEyebrow = new Label();
             lblPageTitle = new Label();
-
-            pnlFindLoansCard = new Panel();
-            lblFindLoansHeader = new Label();
+            tlpBody = new TableLayoutPanel();
+            tlpLeft = new TableLayoutPanel();
+            pnlFindCard = new Panel();
+            tlpFind = new TableLayoutPanel();
+            lblFindHeading = new Label();
             lblStudentNoCaption = new Label();
-            txtStudentNo = new TextBox();
             lblFilterCaption = new Label();
+            txtStudentNo = new TextBox();
             txtFilterQuery = new TextBox();
             btnLookup = new Button();
             lblStudentSummary = new Label();
-
-            pnlChooseBooksCard = new Panel();
-            lblChooseBooksHeader = new Label();
-
-            pnlBookRow1 = new Panel();
-            chkBook1 = new CheckBox();
-            lblBook1Title = new Label();
-            lblBook1Meta = new Label();
-            lblBook1Due = new Label();
-            lblBook1Status = new Label();
-            lblBook1Divider = new Label();
-
-            pnlBookRow2 = new Panel();
-            chkBook2 = new CheckBox();
-            lblBook2Title = new Label();
-            lblBook2Meta = new Label();
-            lblBook2Due = new Label();
-            lblBook2Status = new Label();
-            lblBook2Divider = new Label();
-
-            pnlBookRow3 = new Panel();
-            chkBook3 = new CheckBox();
-            lblBook3Title = new Label();
-            lblBook3Meta = new Label();
-            lblBook3Due = new Label();
-            lblBook3Status = new Label();
-
+            pnlChooseCard = new Panel();
+            tlpChoose = new TableLayoutPanel();
+            lblChooseHeading = new Label();
+            dgvLoans = new DataGridView();
+            colSelect = new DataGridViewCheckBoxColumn();
+            colBook = new DataGridViewTextBoxColumn();
+            colDue = new DataGridViewTextBoxColumn();
+            colState = new DataGridViewTextBoxColumn();
             lblNoteCaption = new Label();
             txtLibrarianNote = new TextBox();
             lblReturnInstruction = new Label();
             btnSubmitReturn = new Button();
+            pnlHistoryCard = new Panel();
+            tlpHistory = new TableLayoutPanel();
+            lblHistoryHeading = new Label();
+            dgvHistory = new DataGridView();
+            hColBook = new DataGridViewTextBoxColumn();
+            hColStatus = new DataGridViewTextBoxColumn();
+            hColDate = new DataGridViewTextBoxColumn();
 
-            pnlRequestStatusCard = new Panel();
-            lblRequestStatusHeader = new Label();
-            lblStep1 = new Label();
-            lblStep2 = new Label();
-            lblStep3 = new Label();
-
-            pnlWhatNextCard = new Panel();
-            lblWhatNextHeader = new Label();
-            lblWhatNext1Title = new Label();
-            lblWhatNext1Sub = new Label();
-            lblWhatNextDivider1 = new Label();
-            lblWhatNext2Title = new Label();
-            lblWhatNext2Sub = new Label();
-            lblWhatNextDivider2 = new Label();
-            lblWhatNext3Title = new Label();
-            lblWhatNext3Sub = new Label();
-
-            pnlMyRequestsCard = new Panel();
-            lblMyRequestsHeader = new Label();
-            lblReqHistory1Title = new Label();
-            lblReqHistory1Sub = new Label();
-            lblReqHistoryDivider1 = new Label();
-            lblReqHistory2Title = new Label();
-            lblReqHistory2Sub = new Label();
-            lblReqHistoryDivider2 = new Label();
-            lblReqHistory3Title = new Label();
-            lblReqHistory3Sub = new Label();
-
+            tlpRoot.SuspendLayout();
             pnlHeader.SuspendLayout();
-            pnlFindLoansCard.SuspendLayout();
-            pnlChooseBooksCard.SuspendLayout();
-            pnlBookRow1.SuspendLayout();
-            pnlBookRow2.SuspendLayout();
-            pnlBookRow3.SuspendLayout();
-            pnlRequestStatusCard.SuspendLayout();
-            pnlWhatNextCard.SuspendLayout();
-            pnlMyRequestsCard.SuspendLayout();
+            tlpBody.SuspendLayout();
+            tlpLeft.SuspendLayout();
+            pnlFindCard.SuspendLayout();
+            tlpFind.SuspendLayout();
+            pnlChooseCard.SuspendLayout();
+            tlpChoose.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)dgvLoans).BeginInit();
+            pnlHistoryCard.SuspendLayout();
+            tlpHistory.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)dgvHistory).BeginInit();
             SuspendLayout();
-
-            Color navy = Color.FromArgb(16, 35, 72);
-            Color cream = Color.FromArgb(250, 246, 238);
-            Color gold = Color.FromArgb(245, 184, 0);
-            Color muted = Color.FromArgb(95, 108, 128);
-            Color lineGray = Color.FromArgb(236, 232, 224);
-            Color greenText = Color.FromArgb(24, 128, 68);
-            Color redText = Color.FromArgb(182, 34, 24);
-            Font capFont = new Font("Segoe UI", 7.25F, FontStyle.Bold);
-
+            //
+            // tlpRoot : header | body
+            //
+            tlpRoot.ColumnCount = 1;
+            tlpRoot.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            tlpRoot.RowCount = 2;
+            tlpRoot.RowStyles.Add(new RowStyle(SizeType.Absolute, 84F));
+            tlpRoot.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            tlpRoot.Controls.Add(pnlHeader, 0, 0);
+            tlpRoot.Controls.Add(tlpBody, 0, 1);
+            tlpRoot.Dock = DockStyle.Fill;
+            tlpRoot.Name = "tlpRoot";
+            tlpRoot.Padding = new Padding(28, 14, 28, 16);
             //
             // pnlHeader
             //
-            pnlHeader.BackColor = cream;
             pnlHeader.Controls.Add(lblPageTitle);
             pnlHeader.Controls.Add(lblEyebrow);
-            pnlHeader.Dock = DockStyle.Top;
-            pnlHeader.Location = new Point(0, 0);
+            pnlHeader.Dock = DockStyle.Fill;
             pnlHeader.Name = "pnlHeader";
-            pnlHeader.Size = new Size(1060, 86);
-
+            //
             lblEyebrow.AutoSize = true;
-            lblEyebrow.Font = new Font("Segoe UI", 8.75F);
-            lblEyebrow.ForeColor = muted;
-            lblEyebrow.Location = new Point(36, 16);
+            lblEyebrow.Location = new Point(2, 0);
             lblEyebrow.Name = "lblEyebrow";
             lblEyebrow.Text = "Circulation desk";
-
+            //
             lblPageTitle.AutoSize = true;
-            lblPageTitle.Font = new Font("Georgia", 21F, FontStyle.Bold);
-            lblPageTitle.ForeColor = navy;
-            lblPageTitle.Location = new Point(34, 36);
+            lblPageTitle.Location = new Point(0, 22);
             lblPageTitle.Name = "lblPageTitle";
             lblPageTitle.Text = "Return book";
-
             //
-            // pnlFindLoansCard (1 · Find your loans)
+            // tlpBody : loans column | history column
             //
-            pnlFindLoansCard.BackColor = Color.White;
-            pnlFindLoansCard.Controls.Add(lblStudentSummary);
-            pnlFindLoansCard.Controls.Add(btnLookup);
-            pnlFindLoansCard.Controls.Add(txtFilterQuery);
-            pnlFindLoansCard.Controls.Add(lblFilterCaption);
-            pnlFindLoansCard.Controls.Add(txtStudentNo);
-            pnlFindLoansCard.Controls.Add(lblStudentNoCaption);
-            pnlFindLoansCard.Controls.Add(lblFindLoansHeader);
-            pnlFindLoansCard.Location = new Point(36, 94);
-            pnlFindLoansCard.Name = "pnlFindLoansCard";
-            pnlFindLoansCard.Size = new Size(654, 152);
-
-            lblFindLoansHeader.AutoSize = true;
-            lblFindLoansHeader.Font = new Font("Georgia", 13.5F, FontStyle.Bold);
-            lblFindLoansHeader.ForeColor = navy;
-            lblFindLoansHeader.Location = new Point(22, 18);
-            lblFindLoansHeader.Name = "lblFindLoansHeader";
-            lblFindLoansHeader.Text = "1 · Find your loans";
-
+            tlpBody.ColumnCount = 2;
+            tlpBody.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            tlpBody.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 380F));
+            tlpBody.RowCount = 1;
+            tlpBody.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            tlpBody.Controls.Add(tlpLeft, 0, 0);
+            tlpBody.Controls.Add(pnlHistoryCard, 1, 0);
+            tlpBody.Dock = DockStyle.Fill;
+            tlpBody.Name = "tlpBody";
+            //
+            // tlpLeft : find card | choose card
+            //
+            tlpLeft.ColumnCount = 1;
+            tlpLeft.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            tlpLeft.RowCount = 2;
+            tlpLeft.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            tlpLeft.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            tlpLeft.Controls.Add(pnlFindCard, 0, 0);
+            tlpLeft.Controls.Add(pnlChooseCard, 0, 1);
+            tlpLeft.Dock = DockStyle.Fill;
+            tlpLeft.Margin = new Padding(0, 0, 18, 0);
+            tlpLeft.Name = "tlpLeft";
+            //
+            // pnlFindCard
+            //
+            pnlFindCard.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            pnlFindCard.AutoSize = true;
+            pnlFindCard.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            pnlFindCard.Controls.Add(tlpFind);
+            pnlFindCard.Margin = new Padding(0, 0, 0, 14);
+            pnlFindCard.Name = "pnlFindCard";
+            pnlFindCard.Padding = new Padding(16);
+            //
+            // tlpFind : heading / captions / inputs / summary
+            //
+            tlpFind.AutoSize = true;
+            tlpFind.ColumnCount = 3;
+            tlpFind.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38F));
+            tlpFind.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 62F));
+            tlpFind.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140F));
+            tlpFind.RowCount = 4;
+            tlpFind.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            tlpFind.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            tlpFind.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            tlpFind.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            tlpFind.Controls.Add(lblFindHeading, 0, 0);
+            tlpFind.Controls.Add(lblStudentNoCaption, 0, 1);
+            tlpFind.Controls.Add(lblFilterCaption, 1, 1);
+            tlpFind.Controls.Add(txtStudentNo, 0, 2);
+            tlpFind.Controls.Add(txtFilterQuery, 1, 2);
+            tlpFind.Controls.Add(btnLookup, 2, 2);
+            tlpFind.Controls.Add(lblStudentSummary, 0, 3);
+            tlpFind.SetColumnSpan(lblFindHeading, 3);
+            tlpFind.SetColumnSpan(lblStudentSummary, 3);
+            tlpFind.Dock = DockStyle.Top;
+            tlpFind.Name = "tlpFind";
+            //
+            lblFindHeading.AutoSize = true;
+            lblFindHeading.Margin = new Padding(0, 0, 0, 8);
+            lblFindHeading.Name = "lblFindHeading";
+            lblFindHeading.Text = "Find your loans";
+            //
             lblStudentNoCaption.AutoSize = true;
-            lblStudentNoCaption.Font = capFont;
-            lblStudentNoCaption.ForeColor = muted;
-            lblStudentNoCaption.Location = new Point(22, 52);
+            lblStudentNoCaption.Margin = new Padding(0, 0, 0, 2);
             lblStudentNoCaption.Name = "lblStudentNoCaption";
             lblStudentNoCaption.Text = "STUDENT NO.";
-
-            txtStudentNo.BorderStyle = BorderStyle.FixedSingle;
-            txtStudentNo.Font = new Font("Segoe UI", 9.5F);
-            txtStudentNo.ForeColor = navy;
-            txtStudentNo.Location = new Point(22, 70);
-            txtStudentNo.Name = "txtStudentNo";
-            txtStudentNo.Size = new Size(164, 30);
-            txtStudentNo.Text = "2026-00123";
-
+            //
             lblFilterCaption.AutoSize = true;
-            lblFilterCaption.Font = capFont;
-            lblFilterCaption.ForeColor = muted;
-            lblFilterCaption.Location = new Point(198, 42);
-            lblFilterCaption.MaximumSize = new Size(190, 0);
+            lblFilterCaption.Margin = new Padding(0, 0, 0, 2);
             lblFilterCaption.Name = "lblFilterCaption";
-            lblFilterCaption.Text = "FILTER BY TITLE / ISBN (OPTIONAL)";
-
+            lblFilterCaption.Text = "FILTER (OPTIONAL)";
+            //
+            txtStudentNo.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+            txtStudentNo.BorderStyle = BorderStyle.FixedSingle;
+            txtStudentNo.Margin = new Padding(0, 0, 12, 0);
+            txtStudentNo.Name = "txtStudentNo";
+            txtStudentNo.PlaceholderText = "e.g., 2026-00123";
+            txtStudentNo.KeyDown += txtStudentNo_KeyDown;
+            //
+            txtFilterQuery.Anchor = AnchorStyles.Left | AnchorStyles.Right;
             txtFilterQuery.BorderStyle = BorderStyle.FixedSingle;
-            txtFilterQuery.Font = new Font("Segoe UI", 9.5F);
-            txtFilterQuery.ForeColor = navy;
-            txtFilterQuery.Location = new Point(198, 70);
+            txtFilterQuery.Margin = new Padding(0, 0, 12, 0);
             txtFilterQuery.Name = "txtFilterQuery";
-            txtFilterQuery.PlaceholderText = "Search your borrowed boo";
-            txtFilterQuery.Size = new Size(192, 30);
-
-            btnLookup.BackColor = navy;
-            btnLookup.Cursor = Cursors.Hand;
-            btnLookup.FlatAppearance.BorderSize = 0;
+            txtFilterQuery.PlaceholderText = "Title, ISBN or accession no.";
+            txtFilterQuery.TextChanged += txtFilterQuery_TextChanged;
+            //
+            btnLookup.Dock = DockStyle.Fill;
             btnLookup.FlatStyle = FlatStyle.Flat;
-            btnLookup.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            btnLookup.ForeColor = Color.White;
-            btnLookup.Location = new Point(402, 68);
+            btnLookup.Margin = new Padding(0);
+            btnLookup.MinimumSize = new Size(0, 38);
             btnLookup.Name = "btnLookup";
-            btnLookup.Size = new Size(230, 34);
             btnLookup.Text = "Look up";
             btnLookup.UseVisualStyleBackColor = false;
-
+            btnLookup.Click += btnLookup_Click;
+            //
             lblStudentSummary.AutoSize = true;
-            lblStudentSummary.Font = new Font("Segoe UI", 8.5F);
-            lblStudentSummary.ForeColor = muted;
-            lblStudentSummary.Location = new Point(22, 114);
+            lblStudentSummary.Margin = new Padding(0, 10, 0, 0);
             lblStudentSummary.Name = "lblStudentSummary";
-            lblStudentSummary.Text = "Juan Dela Cruz · 3 books currently borrowed";
-
+            lblStudentSummary.Text = "—";
             //
-            // pnlChooseBooksCard (2 · Choose the books you are returning)
+            // pnlChooseCard
             //
-            pnlChooseBooksCard.BackColor = Color.White;
-            pnlChooseBooksCard.Controls.Add(btnSubmitReturn);
-            pnlChooseBooksCard.Controls.Add(lblReturnInstruction);
-            pnlChooseBooksCard.Controls.Add(txtLibrarianNote);
-            pnlChooseBooksCard.Controls.Add(lblNoteCaption);
-            pnlChooseBooksCard.Controls.Add(pnlBookRow3);
-            pnlChooseBooksCard.Controls.Add(pnlBookRow2);
-            pnlChooseBooksCard.Controls.Add(pnlBookRow1);
-            pnlChooseBooksCard.Controls.Add(lblChooseBooksHeader);
-            pnlChooseBooksCard.Location = new Point(36, 264);
-            pnlChooseBooksCard.Name = "pnlChooseBooksCard";
-            pnlChooseBooksCard.Size = new Size(654, 424);
-
-            lblChooseBooksHeader.AutoSize = true;
-            lblChooseBooksHeader.Font = new Font("Georgia", 13.5F, FontStyle.Bold);
-            lblChooseBooksHeader.ForeColor = navy;
-            lblChooseBooksHeader.Location = new Point(22, 18);
-            lblChooseBooksHeader.Name = "lblChooseBooksHeader";
-            lblChooseBooksHeader.Text = "2 · Choose the books you are returning";
-
-            // Row 1: Physics for Scientists (Checked, 2 days overdue)
-            pnlBookRow1.BackColor = Color.White;
-            pnlBookRow1.Controls.Add(lblBook1Divider);
-            pnlBookRow1.Controls.Add(lblBook1Status);
-            pnlBookRow1.Controls.Add(lblBook1Due);
-            pnlBookRow1.Controls.Add(lblBook1Meta);
-            pnlBookRow1.Controls.Add(lblBook1Title);
-            pnlBookRow1.Controls.Add(chkBook1);
-            pnlBookRow1.Location = new Point(22, 52);
-            pnlBookRow1.Name = "pnlBookRow1";
-            pnlBookRow1.Size = new Size(610, 62);
-
-            chkBook1.AutoSize = true;
-            chkBook1.Checked = true;
-            chkBook1.Location = new Point(4, 14);
-            chkBook1.Name = "chkBook1";
-            chkBook1.Size = new Size(15, 14);
-
-            lblBook1Title.AutoSize = true;
-            lblBook1Title.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
-            lblBook1Title.ForeColor = navy;
-            lblBook1Title.Location = new Point(34, 6);
-            lblBook1Title.Name = "lblBook1Title";
-            lblBook1Title.Text = "Physics for Scientists";
-
-            lblBook1Meta.AutoSize = true;
-            lblBook1Meta.Font = new Font("Segoe UI", 8.25F);
-            lblBook1Meta.ForeColor = muted;
-            lblBook1Meta.Location = new Point(34, 27);
-            lblBook1Meta.Name = "lblBook1Meta";
-            lblBook1Meta.Text = "ACC-2026-0142 · Circulation";
-
-            lblBook1Due.AutoSize = true;
-            lblBook1Due.Font = new Font("Segoe UI", 8.25F);
-            lblBook1Due.ForeColor = muted;
-            lblBook1Due.Location = new Point(468, 12);
-            lblBook1Due.Name = "lblBook1Due";
-            lblBook1Due.Text = "Due Dec 5";
-
-            lblBook1Status.AutoSize = true;
-            lblBook1Status.Font = new Font("Segoe UI", 8.25F, FontStyle.Bold);
-            lblBook1Status.ForeColor = redText;
-            lblBook1Status.Location = new Point(526, 12);
-            lblBook1Status.Name = "lblBook1Status";
-            lblBook1Status.Text = "2 days overdue";
-
-            lblBook1Divider.BackColor = lineGray;
-            lblBook1Divider.Location = new Point(0, 58);
-            lblBook1Divider.Name = "lblBook1Divider";
-            lblBook1Divider.Size = new Size(610, 1);
-
-            // Row 2: Database Systems (Unchecked, On time)
-            pnlBookRow2.BackColor = Color.White;
-            pnlBookRow2.Controls.Add(lblBook2Divider);
-            pnlBookRow2.Controls.Add(lblBook2Status);
-            pnlBookRow2.Controls.Add(lblBook2Due);
-            pnlBookRow2.Controls.Add(lblBook2Meta);
-            pnlBookRow2.Controls.Add(lblBook2Title);
-            pnlBookRow2.Controls.Add(chkBook2);
-            pnlBookRow2.Location = new Point(22, 116);
-            pnlBookRow2.Name = "pnlBookRow2";
-            pnlBookRow2.Size = new Size(610, 62);
-
-            chkBook2.AutoSize = true;
-            chkBook2.Location = new Point(4, 14);
-            chkBook2.Name = "chkBook2";
-            chkBook2.Size = new Size(15, 14);
-
-            lblBook2Title.AutoSize = true;
-            lblBook2Title.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
-            lblBook2Title.ForeColor = navy;
-            lblBook2Title.Location = new Point(34, 6);
-            lblBook2Title.Name = "lblBook2Title";
-            lblBook2Title.Text = "Database Systems";
-
-            lblBook2Meta.AutoSize = true;
-            lblBook2Meta.Font = new Font("Segoe UI", 8.25F);
-            lblBook2Meta.ForeColor = muted;
-            lblBook2Meta.Location = new Point(34, 27);
-            lblBook2Meta.Name = "lblBook2Meta";
-            lblBook2Meta.Text = "ACC-2026-0088 · Circulation";
-
-            lblBook2Due.AutoSize = true;
-            lblBook2Due.Font = new Font("Segoe UI", 8.25F);
-            lblBook2Due.ForeColor = muted;
-            lblBook2Due.Location = new Point(512, 12);
-            lblBook2Due.Name = "lblBook2Due";
-            lblBook2Due.Text = "Due Dec 9";
-
-            lblBook2Status.AutoSize = true;
-            lblBook2Status.Font = new Font("Segoe UI", 8.25F, FontStyle.Bold);
-            lblBook2Status.ForeColor = greenText;
-            lblBook2Status.Location = new Point(570, 12);
-            lblBook2Status.Name = "lblBook2Status";
-            lblBook2Status.Text = "On time";
-
-            lblBook2Divider.BackColor = lineGray;
-            lblBook2Divider.Location = new Point(0, 58);
-            lblBook2Divider.Name = "lblBook2Divider";
-            lblBook2Divider.Size = new Size(610, 1);
-
-            // Row 3: Python Basics (Disabled/pending badge)
-            pnlBookRow3.BackColor = Color.White;
-            pnlBookRow3.Controls.Add(lblBook3Status);
-            pnlBookRow3.Controls.Add(lblBook3Due);
-            pnlBookRow3.Controls.Add(lblBook3Meta);
-            pnlBookRow3.Controls.Add(lblBook3Title);
-            pnlBookRow3.Controls.Add(chkBook3);
-            pnlBookRow3.Location = new Point(22, 180);
-            pnlBookRow3.Name = "pnlBookRow3";
-            pnlBookRow3.Size = new Size(610, 58);
-
-            chkBook3.AutoSize = true;
-            chkBook3.Enabled = false;
-            chkBook3.Location = new Point(4, 14);
-            chkBook3.Name = "chkBook3";
-            chkBook3.Size = new Size(15, 14);
-
-            lblBook3Title.AutoSize = true;
-            lblBook3Title.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
-            lblBook3Title.ForeColor = Color.FromArgb(145, 155, 170);
-            lblBook3Title.Location = new Point(34, 6);
-            lblBook3Title.Name = "lblBook3Title";
-            lblBook3Title.Text = "Python Basics";
-
-            lblBook3Meta.AutoSize = true;
-            lblBook3Meta.Font = new Font("Segoe UI", 8.25F);
-            lblBook3Meta.ForeColor = Color.FromArgb(165, 172, 184);
-            lblBook3Meta.Location = new Point(34, 27);
-            lblBook3Meta.Name = "lblBook3Meta";
-            lblBook3Meta.Text = "ACC-2026-0201 · Filipiniana";
-
-            lblBook3Due.AutoSize = true;
-            lblBook3Due.Font = new Font("Segoe UI", 8.25F);
-            lblBook3Due.ForeColor = Color.FromArgb(165, 172, 184);
-            lblBook3Due.Location = new Point(470, 12);
-            lblBook3Due.Name = "lblBook3Due";
-            lblBook3Due.Text = "Due Dec 6";
-
-            lblBook3Status.AutoSize = true;
-            lblBook3Status.BackColor = gold;
-            lblBook3Status.Font = new Font("Segoe UI", 7.75F, FontStyle.Bold);
-            lblBook3Status.ForeColor = navy;
-            lblBook3Status.Location = new Point(526, 10);
-            lblBook3Status.Name = "lblBook3Status";
-            lblBook3Status.Padding = new Padding(6, 2, 6, 2);
-            lblBook3Status.Text = "Return pending";
-
-            // Note & Submit
+            pnlChooseCard.Controls.Add(tlpChoose);
+            pnlChooseCard.Dock = DockStyle.Fill;
+            pnlChooseCard.Margin = new Padding(0);
+            pnlChooseCard.Name = "pnlChooseCard";
+            //
+            // tlpChoose : heading / loans grid / note caption / note / instruction / submit
+            //
+            tlpChoose.ColumnCount = 1;
+            tlpChoose.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            tlpChoose.RowCount = 6;
+            tlpChoose.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            tlpChoose.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            tlpChoose.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            tlpChoose.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            tlpChoose.RowStyles.Add(new RowStyle(SizeType.Absolute, 52F));
+            tlpChoose.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            tlpChoose.Controls.Add(lblChooseHeading, 0, 0);
+            tlpChoose.Controls.Add(dgvLoans, 0, 1);
+            tlpChoose.Controls.Add(lblNoteCaption, 0, 2);
+            tlpChoose.Controls.Add(txtLibrarianNote, 0, 3);
+            tlpChoose.Controls.Add(lblReturnInstruction, 0, 4);
+            tlpChoose.Controls.Add(btnSubmitReturn, 0, 5);
+            tlpChoose.Dock = DockStyle.Fill;
+            tlpChoose.Name = "tlpChoose";
+            tlpChoose.Padding = new Padding(16);
+            //
+            lblChooseHeading.AutoSize = true;
+            lblChooseHeading.Margin = new Padding(0, 0, 0, 8);
+            lblChooseHeading.Name = "lblChooseHeading";
+            lblChooseHeading.Text = "Choose the books you are returning";
+            //
+            // dgvLoans
+            //
+            dgvLoans.AllowUserToAddRows = false;
+            dgvLoans.AllowUserToDeleteRows = false;
+            dgvLoans.AllowUserToResizeRows = false;
+            dgvLoans.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            dgvLoans.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+            dgvLoans.Columns.AddRange(new DataGridViewColumn[] { colSelect, colBook, colDue, colState });
+            dgvLoans.Dock = DockStyle.Fill;
+            dgvLoans.Margin = new Padding(0, 0, 0, 10);
+            dgvLoans.MultiSelect = false;
+            dgvLoans.Name = "dgvLoans";
+            dgvLoans.RowHeadersVisible = false;
+            dgvLoans.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            dgvLoans.TabIndex = 2;
+            dgvLoans.CellClick += dgvLoans_CellClick;
+            dgvLoans.CellValueChanged += dgvLoans_CellValueChanged;
+            dgvLoans.CurrentCellDirtyStateChanged += dgvLoans_CurrentCellDirtyStateChanged;
+            //
+            colSelect.AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
+            colSelect.HeaderText = "";
+            colSelect.Name = "colSelect";
+            colSelect.Resizable = DataGridViewTriState.False;
+            colSelect.SortMode = DataGridViewColumnSortMode.NotSortable;
+            colSelect.Width = 52;
+            //
+            colBook.FillWeight = 52F;
+            colBook.HeaderText = "Book";
+            colBook.Name = "colBook";
+            colBook.ReadOnly = true;
+            colBook.SortMode = DataGridViewColumnSortMode.NotSortable;
+            //
+            colDue.FillWeight = 18F;
+            colDue.HeaderText = "Due";
+            colDue.Name = "colDue";
+            colDue.ReadOnly = true;
+            colDue.SortMode = DataGridViewColumnSortMode.NotSortable;
+            //
+            colState.FillWeight = 30F;
+            colState.HeaderText = "Status";
+            colState.Name = "colState";
+            colState.ReadOnly = true;
+            colState.SortMode = DataGridViewColumnSortMode.NotSortable;
+            //
             lblNoteCaption.AutoSize = true;
-            lblNoteCaption.Font = capFont;
-            lblNoteCaption.ForeColor = muted;
-            lblNoteCaption.Location = new Point(22, 248);
+            lblNoteCaption.Margin = new Padding(0, 0, 0, 2);
             lblNoteCaption.Name = "lblNoteCaption";
             lblNoteCaption.Text = "NOTE FOR THE LIBRARIAN";
-
+            //
             txtLibrarianNote.BorderStyle = BorderStyle.FixedSingle;
-            txtLibrarianNote.Font = new Font("Segoe UI", 9F);
-            txtLibrarianNote.ForeColor = navy;
-            txtLibrarianNote.Location = new Point(22, 266);
+            txtLibrarianNote.Dock = DockStyle.Fill;
+            txtLibrarianNote.Margin = new Padding(0);
             txtLibrarianNote.Name = "txtLibrarianNote";
             txtLibrarianNote.PlaceholderText = "Optional";
-            txtLibrarianNote.Size = new Size(610, 32);
-
-            lblReturnInstruction.AutoSize = true;
-            lblReturnInstruction.Font = new Font("Segoe UI", 8.25F);
-            lblReturnInstruction.ForeColor = muted;
-            lblReturnInstruction.Location = new Point(22, 306);
+            //
+            lblReturnInstruction.Dock = DockStyle.Fill;
+            lblReturnInstruction.Margin = new Padding(0, 8, 0, 0);
             lblReturnInstruction.Name = "lblReturnInstruction";
-            lblReturnInstruction.Text = "Bring the selected books to the circulation desk. Each book becomes its own return request and is only\r\nrecorded once a librarian accepts it.";
-
-            btnSubmitReturn.BackColor = navy;
-            btnSubmitReturn.Cursor = Cursors.Hand;
-            btnSubmitReturn.FlatAppearance.BorderSize = 0;
+            lblReturnInstruction.Text = "Bring the books to the circulation desk. A librarian checks each book's condition and applies any fine before it counts as returned.";
+            //
+            btnSubmitReturn.Anchor = AnchorStyles.Left;
             btnSubmitReturn.FlatStyle = FlatStyle.Flat;
-            btnSubmitReturn.Font = new Font("Segoe UI", 8.75F, FontStyle.Bold);
-            btnSubmitReturn.ForeColor = Color.White;
-            btnSubmitReturn.Location = new Point(22, 354);
+            btnSubmitReturn.Margin = new Padding(0, 4, 0, 0);
+            btnSubmitReturn.MinimumSize = new Size(300, 44);
             btnSubmitReturn.Name = "btnSubmitReturn";
-            btnSubmitReturn.Size = new Size(196, 38);
-            btnSubmitReturn.Text = "Submit return request (1 book)";
+            btnSubmitReturn.Text = "Submit return request";
             btnSubmitReturn.UseVisualStyleBackColor = false;
-
+            btnSubmitReturn.Click += btnSubmitReturn_Click;
             //
-            // pnlRequestStatusCard (Bottom Left: Request status)
+            // pnlHistoryCard
             //
-            pnlRequestStatusCard.BackColor = Color.White;
-            pnlRequestStatusCard.Controls.Add(lblStep3);
-            pnlRequestStatusCard.Controls.Add(lblStep2);
-            pnlRequestStatusCard.Controls.Add(lblStep1);
-            pnlRequestStatusCard.Controls.Add(lblRequestStatusHeader);
-            pnlRequestStatusCard.Location = new Point(36, 706);
-            pnlRequestStatusCard.Name = "pnlRequestStatusCard";
-            pnlRequestStatusCard.Size = new Size(654, 108);
-
-            lblRequestStatusHeader.AutoSize = true;
-            lblRequestStatusHeader.Font = new Font("Georgia", 13F, FontStyle.Bold);
-            lblRequestStatusHeader.ForeColor = navy;
-            lblRequestStatusHeader.Location = new Point(22, 18);
-            lblRequestStatusHeader.Name = "lblRequestStatusHeader";
-            lblRequestStatusHeader.Text = "Request status";
-
-            lblStep1.AutoSize = true;
-            lblStep1.BackColor = Color.FromArgb(242, 239, 233);
-            lblStep1.Font = new Font("Segoe UI", 8F, FontStyle.Bold);
-            lblStep1.ForeColor = navy;
-            lblStep1.Location = new Point(22, 54);
-            lblStep1.Name = "lblStep1";
-            lblStep1.Padding = new Padding(8, 4, 8, 4);
-            lblStep1.Text = "1 · Submitted";
-
-            lblStep2.AutoSize = true;
-            lblStep2.BackColor = gold;
-            lblStep2.Font = new Font("Segoe UI", 8F, FontStyle.Bold);
-            lblStep2.ForeColor = navy;
-            lblStep2.Location = new Point(196, 54);
-            lblStep2.Name = "lblStep2";
-            lblStep2.Padding = new Padding(8, 4, 8, 4);
-            lblStep2.Text = "2 · Pending admin approval";
-
-            lblStep3.AutoSize = true;
-            lblStep3.BackColor = Color.FromArgb(242, 239, 233);
-            lblStep3.Font = new Font("Segoe UI", 8F, FontStyle.Bold);
-            lblStep3.ForeColor = Color.FromArgb(145, 155, 170);
-            lblStep3.Location = new Point(372, 54);
-            lblStep3.Name = "lblStep3";
-            lblStep3.Padding = new Padding(8, 4, 8, 4);
-            lblStep3.Text = "3 · Returned";
-
+            pnlHistoryCard.Controls.Add(tlpHistory);
+            pnlHistoryCard.Dock = DockStyle.Fill;
+            pnlHistoryCard.Margin = new Padding(0);
+            pnlHistoryCard.Name = "pnlHistoryCard";
             //
-            // pnlWhatNextCard (Right Top: What happens next)
+            tlpHistory.ColumnCount = 1;
+            tlpHistory.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            tlpHistory.RowCount = 2;
+            tlpHistory.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            tlpHistory.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            tlpHistory.Controls.Add(lblHistoryHeading, 0, 0);
+            tlpHistory.Controls.Add(dgvHistory, 0, 1);
+            tlpHistory.Dock = DockStyle.Fill;
+            tlpHistory.Name = "tlpHistory";
+            tlpHistory.Padding = new Padding(16);
             //
-            pnlWhatNextCard.BackColor = Color.White;
-            pnlWhatNextCard.Controls.Add(lblWhatNext3Sub);
-            pnlWhatNextCard.Controls.Add(lblWhatNext3Title);
-            pnlWhatNextCard.Controls.Add(lblWhatNextDivider2);
-            pnlWhatNextCard.Controls.Add(lblWhatNext2Sub);
-            pnlWhatNextCard.Controls.Add(lblWhatNext2Title);
-            pnlWhatNextCard.Controls.Add(lblWhatNextDivider1);
-            pnlWhatNextCard.Controls.Add(lblWhatNext1Sub);
-            pnlWhatNextCard.Controls.Add(lblWhatNext1Title);
-            pnlWhatNextCard.Controls.Add(lblWhatNextHeader);
-            pnlWhatNextCard.Location = new Point(710, 94);
-            pnlWhatNextCard.Name = "pnlWhatNextCard";
-            pnlWhatNextCard.Size = new Size(314, 272);
-
-            lblWhatNextHeader.AutoSize = true;
-            lblWhatNextHeader.Font = new Font("Georgia", 13F, FontStyle.Bold);
-            lblWhatNextHeader.ForeColor = navy;
-            lblWhatNextHeader.Location = new Point(20, 20);
-            lblWhatNextHeader.Name = "lblWhatNextHeader";
-            lblWhatNextHeader.Text = "What happens next";
-
-            lblWhatNext1Title.AutoSize = true;
-            lblWhatNext1Title.Font = new Font("Segoe UI", 8.75F, FontStyle.Bold);
-            lblWhatNext1Title.ForeColor = navy;
-            lblWhatNext1Title.Location = new Point(20, 58);
-            lblWhatNext1Title.Name = "lblWhatNext1Title";
-            lblWhatNext1Title.Text = "The book stays on your record until it is accepted";
-
-            lblWhatNext1Sub.AutoSize = true;
-            lblWhatNext1Sub.Font = new Font("Segoe UI", 8F);
-            lblWhatNext1Sub.ForeColor = muted;
-            lblWhatNext1Sub.Location = new Point(20, 78);
-            lblWhatNext1Sub.Name = "lblWhatNext1Sub";
-            lblWhatNext1Sub.Text = "Status: Pending admin approval";
-
-            lblWhatNextDivider1.BackColor = lineGray;
-            lblWhatNextDivider1.Location = new Point(20, 104);
-            lblWhatNextDivider1.Name = "lblWhatNextDivider1";
-            lblWhatNextDivider1.Size = new Size(274, 1);
-
-            lblWhatNext2Title.AutoSize = true;
-            lblWhatNext2Title.Font = new Font("Segoe UI", 8.75F, FontStyle.Bold);
-            lblWhatNext2Title.ForeColor = navy;
-            lblWhatNext2Title.Location = new Point(20, 118);
-            lblWhatNext2Title.Name = "lblWhatNext2Title";
-            lblWhatNext2Title.Text = "A librarian checks the book's condition";
-
-            lblWhatNext2Sub.AutoSize = true;
-            lblWhatNext2Sub.Font = new Font("Segoe UI", 8F);
-            lblWhatNext2Sub.ForeColor = muted;
-            lblWhatNext2Sub.Location = new Point(20, 138);
-            lblWhatNext2Sub.Name = "lblWhatNext2Sub";
-            lblWhatNext2Sub.Text = "Good, damaged or lost";
-
-            lblWhatNextDivider2.BackColor = lineGray;
-            lblWhatNextDivider2.Location = new Point(20, 164);
-            lblWhatNextDivider2.Name = "lblWhatNextDivider2";
-            lblWhatNextDivider2.Size = new Size(274, 1);
-
-            lblWhatNext3Title.AutoSize = true;
-            lblWhatNext3Title.Font = new Font("Segoe UI", 8.75F, FontStyle.Bold);
-            lblWhatNext3Title.ForeColor = navy;
-            lblWhatNext3Title.Location = new Point(20, 178);
-            lblWhatNext3Title.MaximumSize = new Size(274, 0);
-            lblWhatNext3Title.Name = "lblWhatNext3Title";
-            lblWhatNext3Title.Text = "Fines and credit changes are applied on\r\nacceptance";
-
-            lblWhatNext3Sub.AutoSize = true;
-            lblWhatNext3Sub.Font = new Font("Segoe UI", 8F);
-            lblWhatNext3Sub.ForeColor = muted;
-            lblWhatNext3Sub.Location = new Point(20, 218);
-            lblWhatNext3Sub.Name = "lblWhatNext3Sub";
-            lblWhatNext3Sub.Text = "Late returns may cost credit points and a fine";
-
+            lblHistoryHeading.AutoSize = true;
+            lblHistoryHeading.Margin = new Padding(0, 0, 0, 8);
+            lblHistoryHeading.Name = "lblHistoryHeading";
+            lblHistoryHeading.Text = "My return requests";
             //
-            // pnlMyRequestsCard (Right Bottom: My return requests)
+            dgvHistory.AllowUserToAddRows = false;
+            dgvHistory.AllowUserToDeleteRows = false;
+            dgvHistory.AllowUserToResizeRows = false;
+            dgvHistory.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            dgvHistory.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+            dgvHistory.Columns.AddRange(new DataGridViewColumn[] { hColBook, hColStatus, hColDate });
+            dgvHistory.Dock = DockStyle.Fill;
+            dgvHistory.Margin = new Padding(0);
+            dgvHistory.MultiSelect = false;
+            dgvHistory.Name = "dgvHistory";
+            dgvHistory.ReadOnly = true;
+            dgvHistory.RowHeadersVisible = false;
+            dgvHistory.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            dgvHistory.TabIndex = 1;
             //
-            pnlMyRequestsCard.BackColor = Color.White;
-            pnlMyRequestsCard.Controls.Add(lblReqHistory3Sub);
-            pnlMyRequestsCard.Controls.Add(lblReqHistory3Title);
-            pnlMyRequestsCard.Controls.Add(lblReqHistoryDivider2);
-            pnlMyRequestsCard.Controls.Add(lblReqHistory2Sub);
-            pnlMyRequestsCard.Controls.Add(lblReqHistory2Title);
-            pnlMyRequestsCard.Controls.Add(lblReqHistoryDivider1);
-            pnlMyRequestsCard.Controls.Add(lblReqHistory1Sub);
-            pnlMyRequestsCard.Controls.Add(lblReqHistory1Title);
-            pnlMyRequestsCard.Controls.Add(lblMyRequestsHeader);
-            pnlMyRequestsCard.Location = new Point(710, 386);
-            pnlMyRequestsCard.Name = "pnlMyRequestsCard";
-            pnlMyRequestsCard.Size = new Size(314, 256);
-
-            lblMyRequestsHeader.AutoSize = true;
-            lblMyRequestsHeader.Font = new Font("Georgia", 13F, FontStyle.Bold);
-            lblMyRequestsHeader.ForeColor = navy;
-            lblMyRequestsHeader.Location = new Point(20, 20);
-            lblMyRequestsHeader.Name = "lblMyRequestsHeader";
-            lblMyRequestsHeader.Text = "My return requests";
-
-            lblReqHistory1Title.AutoSize = true;
-            lblReqHistory1Title.Font = new Font("Segoe UI", 8.75F, FontStyle.Bold);
-            lblReqHistory1Title.ForeColor = navy;
-            lblReqHistory1Title.Location = new Point(20, 58);
-            lblReqHistory1Title.Name = "lblReqHistory1Title";
-            lblReqHistory1Title.Text = "Database Systems";
-
-            lblReqHistory1Sub.AutoSize = true;
-            lblReqHistory1Sub.Font = new Font("Segoe UI", 8F);
-            lblReqHistory1Sub.ForeColor = greenText;
-            lblReqHistory1Sub.Location = new Point(20, 78);
-            lblReqHistory1Sub.Name = "lblReqHistory1Sub";
-            lblReqHistory1Sub.Text = "Returned · Dec 4";
-
-            lblReqHistoryDivider1.BackColor = lineGray;
-            lblReqHistoryDivider1.Location = new Point(20, 104);
-            lblReqHistoryDivider1.Name = "lblReqHistoryDivider1";
-            lblReqHistoryDivider1.Size = new Size(274, 1);
-
-            lblReqHistory2Title.AutoSize = true;
-            lblReqHistory2Title.Font = new Font("Segoe UI", 8.75F, FontStyle.Bold);
-            lblReqHistory2Title.ForeColor = navy;
-            lblReqHistory2Title.Location = new Point(20, 118);
-            lblReqHistory2Title.Name = "lblReqHistory2Title";
-            lblReqHistory2Title.Text = "Python Basics";
-
-            lblReqHistory2Sub.AutoSize = true;
-            lblReqHistory2Sub.Font = new Font("Segoe UI", 8F);
-            lblReqHistory2Sub.ForeColor = greenText;
-            lblReqHistory2Sub.Location = new Point(20, 138);
-            lblReqHistory2Sub.Name = "lblReqHistory2Sub";
-            lblReqHistory2Sub.Text = "Returned · Nov 28";
-
-            lblReqHistoryDivider2.BackColor = lineGray;
-            lblReqHistoryDivider2.Location = new Point(20, 164);
-            lblReqHistoryDivider2.Name = "lblReqHistoryDivider2";
-            lblReqHistoryDivider2.Size = new Size(274, 1);
-
-            lblReqHistory3Title.AutoSize = true;
-            lblReqHistory3Title.Font = new Font("Segoe UI", 8.75F, FontStyle.Bold);
-            lblReqHistory3Title.ForeColor = navy;
-            lblReqHistory3Title.Location = new Point(20, 178);
-            lblReqHistory3Title.Name = "lblReqHistory3Title";
-            lblReqHistory3Title.Text = "Astronomy";
-
-            lblReqHistory3Sub.AutoSize = true;
-            lblReqHistory3Sub.Font = new Font("Segoe UI", 8F);
-            lblReqHistory3Sub.ForeColor = redText;
-            lblReqHistory3Sub.Location = new Point(20, 198);
-            lblReqHistory3Sub.Name = "lblReqHistory3Sub";
-            lblReqHistory3Sub.Text = "Rejected · Book not received · Nov 20";
-
+            hColBook.FillWeight = 40F;
+            hColBook.HeaderText = "Book";
+            hColBook.Name = "hColBook";
+            hColBook.SortMode = DataGridViewColumnSortMode.NotSortable;
+            //
+            hColStatus.FillWeight = 36F;
+            hColStatus.HeaderText = "Status";
+            hColStatus.Name = "hColStatus";
+            hColStatus.SortMode = DataGridViewColumnSortMode.NotSortable;
+            //
+            hColDate.FillWeight = 24F;
+            hColDate.HeaderText = "Date";
+            hColDate.Name = "hColDate";
+            hColDate.SortMode = DataGridViewColumnSortMode.NotSortable;
             //
             // ucReturn
             //
-            AutoScaleDimensions = new SizeF(7F, 15F);
-            AutoScaleMode = AutoScaleMode.Font;
-            AutoScroll = true;
-            BackColor = cream;
-            Controls.Add(pnlMyRequestsCard);
-            Controls.Add(pnlWhatNextCard);
-            Controls.Add(pnlRequestStatusCard);
-            Controls.Add(pnlChooseBooksCard);
-            Controls.Add(pnlFindLoansCard);
-            Controls.Add(pnlHeader);
+            AutoScaleMode = AutoScaleMode.None;
+            Controls.Add(tlpRoot);
             Name = "ucReturn";
-            Size = new Size(1060, 840);
+            Size = new Size(1100, 760);
 
+            tlpRoot.ResumeLayout(false);
             pnlHeader.ResumeLayout(false);
             pnlHeader.PerformLayout();
-            pnlFindLoansCard.ResumeLayout(false);
-            pnlFindLoansCard.PerformLayout();
-            pnlChooseBooksCard.ResumeLayout(false);
-            pnlChooseBooksCard.PerformLayout();
-            pnlBookRow1.ResumeLayout(false);
-            pnlBookRow1.PerformLayout();
-            pnlBookRow2.ResumeLayout(false);
-            pnlBookRow2.PerformLayout();
-            pnlBookRow3.ResumeLayout(false);
-            pnlBookRow3.PerformLayout();
-            pnlRequestStatusCard.ResumeLayout(false);
-            pnlRequestStatusCard.PerformLayout();
-            pnlWhatNextCard.ResumeLayout(false);
-            pnlWhatNextCard.PerformLayout();
-            pnlMyRequestsCard.ResumeLayout(false);
-            pnlMyRequestsCard.PerformLayout();
+            tlpBody.ResumeLayout(false);
+            tlpLeft.ResumeLayout(false);
+            tlpLeft.PerformLayout();
+            pnlFindCard.ResumeLayout(false);
+            pnlFindCard.PerformLayout();
+            tlpFind.ResumeLayout(false);
+            tlpFind.PerformLayout();
+            pnlChooseCard.ResumeLayout(false);
+            tlpChoose.ResumeLayout(false);
+            tlpChoose.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)dgvLoans).EndInit();
+            pnlHistoryCard.ResumeLayout(false);
+            tlpHistory.ResumeLayout(false);
+            tlpHistory.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)dgvHistory).EndInit();
             ResumeLayout(false);
         }
 
         #endregion
 
+        private TableLayoutPanel tlpRoot;
         private Panel pnlHeader;
         private Label lblEyebrow;
         private Label lblPageTitle;
-
-        private Panel pnlFindLoansCard;
-        private Label lblFindLoansHeader;
+        private TableLayoutPanel tlpBody;
+        private TableLayoutPanel tlpLeft;
+        private Panel pnlFindCard;
+        private TableLayoutPanel tlpFind;
+        private Label lblFindHeading;
         private Label lblStudentNoCaption;
-        private TextBox txtStudentNo;
         private Label lblFilterCaption;
+        private TextBox txtStudentNo;
         private TextBox txtFilterQuery;
         private Button btnLookup;
         private Label lblStudentSummary;
-
-        private Panel pnlChooseBooksCard;
-        private Label lblChooseBooksHeader;
-        private Panel pnlBookRow1;
-        private CheckBox chkBook1;
-        private Label lblBook1Title;
-        private Label lblBook1Meta;
-        private Label lblBook1Due;
-        private Label lblBook1Status;
-        private Label lblBook1Divider;
-        private Panel pnlBookRow2;
-        private CheckBox chkBook2;
-        private Label lblBook2Title;
-        private Label lblBook2Meta;
-        private Label lblBook2Due;
-        private Label lblBook2Status;
-        private Label lblBook2Divider;
-        private Panel pnlBookRow3;
-        private CheckBox chkBook3;
-        private Label lblBook3Title;
-        private Label lblBook3Meta;
-        private Label lblBook3Due;
-        private Label lblBook3Status;
+        private Panel pnlChooseCard;
+        private TableLayoutPanel tlpChoose;
+        private Label lblChooseHeading;
+        private DataGridView dgvLoans;
+        private DataGridViewCheckBoxColumn colSelect;
+        private DataGridViewTextBoxColumn colBook;
+        private DataGridViewTextBoxColumn colDue;
+        private DataGridViewTextBoxColumn colState;
         private Label lblNoteCaption;
         private TextBox txtLibrarianNote;
         private Label lblReturnInstruction;
         private Button btnSubmitReturn;
-
-        private Panel pnlRequestStatusCard;
-        private Label lblRequestStatusHeader;
-        private Label lblStep1;
-        private Label lblStep2;
-        private Label lblStep3;
-
-        private Panel pnlWhatNextCard;
-        private Label lblWhatNextHeader;
-        private Label lblWhatNext1Title;
-        private Label lblWhatNext1Sub;
-        private Label lblWhatNextDivider1;
-        private Label lblWhatNext2Title;
-        private Label lblWhatNext2Sub;
-        private Label lblWhatNextDivider2;
-        private Label lblWhatNext3Title;
-        private Label lblWhatNext3Sub;
-
-        private Panel pnlMyRequestsCard;
-        private Label lblMyRequestsHeader;
-        private Label lblReqHistory1Title;
-        private Label lblReqHistory1Sub;
-        private Label lblReqHistoryDivider1;
-        private Label lblReqHistory2Title;
-        private Label lblReqHistory2Sub;
-        private Label lblReqHistoryDivider2;
-        private Label lblReqHistory3Title;
-        private Label lblReqHistory3Sub;
+        private Panel pnlHistoryCard;
+        private TableLayoutPanel tlpHistory;
+        private Label lblHistoryHeading;
+        private DataGridView dgvHistory;
+        private DataGridViewTextBoxColumn hColBook;
+        private DataGridViewTextBoxColumn hColStatus;
+        private DataGridViewTextBoxColumn hColDate;
     }
 }

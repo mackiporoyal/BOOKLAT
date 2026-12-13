@@ -1,105 +1,512 @@
 ﻿#nullable enable
 using System;
+using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
+using System.Text.RegularExpressions;
 using System.Windows.Forms;
+using BOOKLAT.UI.Styling;
 
 namespace BOOKLAT.UI.Return
 {
+    public sealed record ReturnLoanItem(
+        string Title,
+        string Accession,
+        string Section,
+        DateTime DueDate,
+        string Isbn = "",
+        bool ReturnPending = false);
+
+    public enum ReturnRequestState { Pending, Returned, Rejected }
+
+    public sealed record ReturnHistoryItem(
+        string Title,
+        ReturnRequestState State,
+        DateTime Date,
+        string? Reason = null);
+
+    public sealed record ReturnRequestSubmission(
+        string StudentNo,
+        IReadOnlyList<ReturnLoanItem> Loans,
+        string Note);
+
     public partial class ucReturn : UserControl
     {
-        private static readonly Color Navy = Color.FromArgb(16, 35, 72);
-        private static readonly Color CardBorder = Color.FromArgb(224, 218, 205);
+        private const int HistoryRowHeight = 280;
+        private const string LookupPrompt = "Enter your student number (11 digits, e.g., 02000123456), then press Look up.";
+
+        // 11 digits, e.g. 02000123456
+        private static readonly Regex StudentNoPattern = new(@"^\d{11}$", RegexOptions.Compiled);
+
+        private readonly List<ReturnLoanItem> _loans = new();
+        private readonly List<ReturnHistoryItem> _history = new();
+        private readonly HashSet<string> _selected = new(StringComparer.OrdinalIgnoreCase);
+
+        private string _studentName = string.Empty;
+        private string _lookedUpNo = string.Empty;
+        private bool _rendering;
+
+        /// <summary>Raised on a valid Look up. Handle it to load real data with SetLoans / SetHistory.</summary>
+        public event EventHandler<string>? LoansLookupRequested;
+
+        /// <summary>Raised when the borrower submits one or more return requests.</summary>
+        public event EventHandler<ReturnRequestSubmission>? ReturnRequestSubmitted;
 
         public ucReturn()
         {
             InitializeComponent();
-            LayoutRowRightBadges();
-
-            AttachBorder(pnlFindLoansCard, CardBorder, 1);
-            AttachBorder(pnlChooseBooksCard, CardBorder, 1);
-            AttachBorder(pnlRequestStatusCard, CardBorder, 1);
-            AttachBorder(pnlWhatNextCard, Navy, 1);
-            AttachBorder(pnlMyRequestsCard, CardBorder, 1);
-
-            chkBook1.CheckedChanged += (_, _) => UpdateSubmitCount();
-            chkBook2.CheckedChanged += (_, _) => UpdateSubmitCount();
-            chkBook3.CheckedChanged += (_, _) => UpdateSubmitCount();
-
-            txtFilterQuery.TextChanged += (_, _) => ApplyFilter();
-            btnLookup.Click += (_, _) => ApplyFilter();
-
-            UpdateSubmitCount();
+            ApplyTheme();
+            ResetLookup();
         }
 
-        private void LayoutRowRightBadges()
+        // ───────────────────────── Public API ─────────────────────────
+
+        public void SetLoans(string studentName, IEnumerable<ReturnLoanItem> loans)
         {
-            LayoutRow(pnlBookRow1, lblBook1Due, lblBook1Status);
-            LayoutRow(pnlBookRow2, lblBook2Due, lblBook2Status);
-            LayoutRow(pnlBookRow3, lblBook3Due, lblBook3Status);
+            _studentName = studentName ?? string.Empty;
+            _loans.Clear();
+            _loans.AddRange(loans);
+            _selected.Clear();
+            RenderLoans();
         }
 
-        private static void LayoutRow(Panel row, Label dueLabel, Label statusLabel)
+        public void SetHistory(IEnumerable<ReturnHistoryItem> history)
         {
-            const int rightMargin = 4;
-            const int gap = 10;
-
-            statusLabel.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            dueLabel.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-
-            statusLabel.Location = new Point(
-                row.Width - statusLabel.Width - rightMargin,
-                10);
-
-            dueLabel.Location = new Point(
-                statusLabel.Left - dueLabel.Width - gap,
-                12);
+            _history.Clear();
+            _history.AddRange(history.OrderByDescending(h => h.Date));
+            RenderHistory();
+            ShowHistory(!string.IsNullOrEmpty(_lookedUpNo));
         }
 
-        private static void AttachBorder(Panel panel, Color borderColor, int thickness)
+        // ───────────────────────── Theme ─────────────────────────
+
+        private void ApplyTheme()
         {
-            panel.Paint += (_, e) =>
+            BooklatTheme.ApplyViewCanvas(this);
+
+            BooklatTheme.ApplyCardBorder(pnlFindCard);
+            BooklatTheme.ApplyCardBorder(pnlChooseCard);
+            BooklatTheme.ApplyCardBorder(pnlHistoryCard);
+
+            lblEyebrow.Font = BooklatTheme.SmallFont;
+            lblEyebrow.ForeColor = BooklatTheme.TextSecondary;
+            lblPageTitle.Font = BooklatTheme.HeroTitleFont;
+            lblPageTitle.ForeColor = BooklatTheme.Primary;
+
+            foreach (Label heading in new[] { lblFindHeading, lblChooseHeading, lblHistoryHeading })
             {
-                using var pen = new Pen(borderColor, thickness);
-                e.Graphics.DrawRectangle(pen, 0, 0, panel.Width - 1, panel.Height - 1);
-            };
-        }
+                heading.Font = BooklatTheme.HeadingFont;
+                heading.ForeColor = BooklatTheme.Primary;
+            }
 
-        private void UpdateSubmitCount()
-        {
-            int count = (chkBook1.Checked ? 1 : 0)
-                      + (chkBook2.Checked ? 1 : 0)
-                      + (chkBook3.Checked && chkBook3.Enabled ? 1 : 0);
-
-            btnSubmitReturn.Text = count == 1
-                ? "Submit return request (1 book)"
-                : $"Submit return request ({count} books)";
-            btnSubmitReturn.Enabled = count > 0;
-        }
-
-        private void ApplyFilter()
-        {
-            string q = txtFilterQuery.Text.Trim();
-
-            bool MatchRow(string title, string meta) =>
-                string.IsNullOrEmpty(q)
-                || title.Contains(q, StringComparison.OrdinalIgnoreCase)
-                || meta.Contains(q, StringComparison.OrdinalIgnoreCase);
-
-            pnlBookRow1.Visible = MatchRow(lblBook1Title.Text, lblBook1Meta.Text);
-            pnlBookRow2.Visible = MatchRow(lblBook2Title.Text, lblBook2Meta.Text);
-            pnlBookRow3.Visible = MatchRow(lblBook3Title.Text, lblBook3Meta.Text);
-
-            int nextTop = 52;
-            foreach (Panel row in new[] { pnlBookRow1, pnlBookRow2, pnlBookRow3 })
+            foreach (Label cap in new[] { lblStudentNoCaption, lblFilterCaption, lblNoteCaption })
             {
-                if (row.Visible)
+                cap.Font = BooklatTheme.CaptionFont;
+                cap.ForeColor = BooklatTheme.TextSecondary;
+            }
+
+            foreach (TextBox box in new[] { txtStudentNo, txtFilterQuery, txtLibrarianNote })
+            {
+                box.Font = BooklatTheme.BodyFont;
+                box.ForeColor = BooklatTheme.Primary;
+                box.BackColor = BooklatTheme.Surface;
+            }
+
+            lblStudentSummary.Font = BooklatTheme.SmallFont;
+            lblStudentSummary.ForeColor = BooklatTheme.TextSecondary;
+            lblReturnInstruction.Font = BooklatTheme.SmallFont;
+            lblReturnInstruction.ForeColor = BooklatTheme.TextSecondary;
+
+            BooklatTheme.ApplyButtonStyle(btnLookup, ButtonRole.Primary);
+            btnLookup.Font = BooklatTheme.SmallBoldFont;
+            btnSubmitReturn.Font = BooklatTheme.BoldFont;
+
+            StyleGrid(dgvLoans);
+            StyleGrid(dgvHistory);
+            dgvLoans.RowTemplate.Height = 58;
+            dgvHistory.RowTemplate.MinimumHeight = 48;
+            colBook.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+            hColBook.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+            hColStatus.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+        }
+
+        private static void StyleGrid(DataGridView grid)
+        {
+            Padding cellPadding = new(6, 4, 6, 4);
+
+            grid.BackgroundColor = BooklatTheme.Surface;
+            grid.BorderStyle = BorderStyle.None;
+            grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
+            grid.GridColor = BooklatTheme.BorderWarm;
+            grid.EnableHeadersVisualStyles = false;
+            grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
+            grid.ColumnHeadersHeight = 34;
+
+            // Header text aligns with the cell text below it.
+            grid.ColumnHeadersDefaultCellStyle.BackColor = BooklatTheme.SurfaceSubtle;
+            grid.ColumnHeadersDefaultCellStyle.ForeColor = BooklatTheme.TextSecondary;
+            grid.ColumnHeadersDefaultCellStyle.Font = BooklatTheme.CaptionFont;
+            grid.ColumnHeadersDefaultCellStyle.Padding = new Padding(cellPadding.Left, 0, cellPadding.Right, 0);
+            grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = BooklatTheme.SurfaceSubtle;
+            grid.ColumnHeadersDefaultCellStyle.SelectionForeColor = BooklatTheme.TextSecondary;
+
+            // No blue/grey selection bar: it looked like a checked row.
+            grid.DefaultCellStyle.BackColor = BooklatTheme.Surface;
+            grid.DefaultCellStyle.ForeColor = BooklatTheme.TextPrimary;
+            grid.DefaultCellStyle.Font = BooklatTheme.SmallFont;
+            grid.DefaultCellStyle.Padding = cellPadding;
+            grid.DefaultCellStyle.SelectionBackColor = BooklatTheme.Surface;
+            grid.DefaultCellStyle.SelectionForeColor = BooklatTheme.TextPrimary;
+        }
+
+        // ───────────────────────── Lookup state ─────────────────────────
+
+        private void ResetLookup()
+        {
+            _lookedUpNo = string.Empty;
+            _studentName = string.Empty;
+            _loans.Clear();
+            _history.Clear();
+            _selected.Clear();
+
+            _rendering = true;
+            dgvLoans.Rows.Clear();
+            dgvHistory.Rows.Clear();
+            _rendering = false;
+
+            lblStudentSummary.ForeColor = BooklatTheme.TextSecondary;
+            lblStudentSummary.Text = LookupPrompt;
+
+            ShowHistory(false);
+            UpdateSubmitState();
+        }
+
+        /// <summary>The history card only exists after a valid student number was looked up.</summary>
+        /// <summary>The history card only exists after a valid student number was looked up.</summary>
+        /// <summary>The history card sits below the loans card and only exists after a valid lookup.</summary>
+        private void ShowHistory(bool show)
+        {
+            // Make sure tlpLeft really has a third row for the history card.
+            if (tlpLeft.RowCount < 3) tlpLeft.RowCount = 3;
+            while (tlpLeft.RowStyles.Count < 3)
+            {
+                tlpLeft.RowStyles.Add(new RowStyle(SizeType.Absolute, 0F));
+            }
+
+            if (tlpLeft.GetControlFromPosition(0, 2) != pnlHistoryCard)
+            {
+                pnlHistoryCard.Dock = DockStyle.Fill;
+                pnlHistoryCard.Margin = new Padding(0);
+                tlpLeft.Controls.Add(pnlHistoryCard, 0, 2);   // moves it here if it was somewhere else
+            }
+
+            pnlHistoryCard.Visible = show;
+            tlpLeft.RowStyles[2].SizeType = SizeType.Absolute;
+            tlpLeft.RowStyles[2].Height = show ? HistoryRowHeight : 0;
+            pnlChooseCard.Margin = new Padding(0, 0, 0, show ? 14 : 0);
+        }
+
+        // ───────────────────────── Loans grid ─────────────────────────
+
+        private void RenderLoans()
+        {
+            _rendering = true;
+            dgvLoans.SuspendLayout();
+            dgvLoans.CurrentCell = null;
+            dgvLoans.Rows.Clear();
+
+            string query = txtFilterQuery.Text.Trim();
+
+            foreach (ReturnLoanItem loan in _loans.Where(l => MatchesFilter(l, query)))
+            {
+                string state = DescribeState(loan, out Color stateColor);
+                int index = dgvLoans.Rows.Add(
+                    !loan.ReturnPending && _selected.Contains(loan.Accession),
+                    $"{loan.Title}\n{loan.Accession} · {loan.Section}",
+                    $"Due {loan.DueDate:MMM d}",
+                    state);
+
+                DataGridViewRow row = dgvLoans.Rows[index];
+                row.Tag = loan;
+                row.Cells[colState.Index].Style.ForeColor = stateColor;
+
+                if (loan.ReturnPending)
                 {
-                    row.Location = new Point(22, nextTop);
-                    nextTop += row.Height + 2;
+                    // Keep the checkbox cell (the column needs a bool) but make it read-only;
+                    // CellPainting hides the box itself.
+                    row.Cells[colSelect.Index].ReadOnly = true;
+                    row.DefaultCellStyle.ForeColor = BooklatTheme.TextSecondary;
+                    row.Cells[colState.Index].Style.BackColor = BooklatTheme.AccentGold;
+                    row.Cells[colState.Index].Style.ForeColor = BooklatTheme.Primary;
                 }
             }
 
-            LayoutRowRightBadges();
+            dgvLoans.ClearSelection();
+            dgvLoans.ResumeLayout();
+            _rendering = false;
+
+            int total = _loans.Count;
+            lblStudentSummary.ForeColor = BooklatTheme.TextSecondary;
+            lblStudentSummary.Text = total == 0
+                ? "No borrowed books found."
+                : $"{(string.IsNullOrWhiteSpace(_studentName) ? "Borrower" : _studentName)} · {total} {(total == 1 ? "book" : "books")} currently borrowed";
+
+            UpdateSubmitState();
+        }
+
+        private static bool MatchesFilter(ReturnLoanItem loan, string query) =>
+            string.IsNullOrEmpty(query) ||
+            loan.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            loan.Accession.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            loan.Isbn.Contains(query, StringComparison.OrdinalIgnoreCase);
+
+        private static string DescribeState(ReturnLoanItem loan, out Color color)
+        {
+            if (loan.ReturnPending)
+            {
+                color = BooklatTheme.Primary;
+                return "Return pending";
+            }
+
+            int daysLate = (DateTime.Today - loan.DueDate.Date).Days;
+            if (daysLate > 0)
+            {
+                color = BooklatTheme.Danger;
+                return daysLate == 1 ? "1 day overdue" : $"{daysLate} days overdue";
+            }
+
+            color = BooklatTheme.Success;
+            return daysLate == 0 ? "Due today" : "On time";
+        }
+
+        private void UpdateSubmitState()
+        {
+            int count = SelectedLoans().Count;
+
+            btnSubmitReturn.Text = count switch
+            {
+                0 => "Select a book to return",
+                1 => "Submit return request (1 book)",
+                _ => $"Submit return request ({count} books)"
+            };
+
+            bool enabled = count > 0;
+            btnSubmitReturn.Enabled = enabled;
+            btnSubmitReturn.FlatStyle = FlatStyle.Flat;
+            btnSubmitReturn.UseVisualStyleBackColor = false;
+            btnSubmitReturn.Cursor = enabled ? Cursors.Hand : Cursors.Default;
+            btnSubmitReturn.FlatAppearance.BorderSize = 1;
+
+            if (enabled)
+            {
+                btnSubmitReturn.BackColor = BooklatTheme.Primary;
+                btnSubmitReturn.ForeColor = Color.White;
+                btnSubmitReturn.FlatAppearance.BorderColor = BooklatTheme.Primary;
+            }
+            else
+            {
+                btnSubmitReturn.BackColor = BooklatTheme.SurfaceSubtle;
+                btnSubmitReturn.ForeColor = BooklatTheme.TextSecondary;
+                btnSubmitReturn.FlatAppearance.BorderColor = BooklatTheme.BorderWarm;
+            }
+        }
+
+        private List<ReturnLoanItem> SelectedLoans() =>
+            _loans.Where(l => !l.ReturnPending && _selected.Contains(l.Accession)).ToList();
+
+        // ───────────────────────── History grid ─────────────────────────
+
+        private void RenderHistory()
+        {
+            dgvHistory.SuspendLayout();
+            dgvHistory.Rows.Clear();
+
+            foreach (ReturnHistoryItem item in _history)
+            {
+                string status = item.State switch
+                {
+                    ReturnRequestState.Pending => "Pending",
+                    ReturnRequestState.Returned => "Returned",
+                    _ => string.IsNullOrWhiteSpace(item.Reason) ? "Rejected" : $"Rejected\n{item.Reason}"
+                };
+
+                int index = dgvHistory.Rows.Add(item.Title, status, item.Date.ToString("MMM d"));
+                DataGridViewCell statusCell = dgvHistory.Rows[index].Cells[hColStatus.Index];
+
+                switch (item.State)
+                {
+                    case ReturnRequestState.Returned:
+                        statusCell.Style.ForeColor = BooklatTheme.Success;
+                        break;
+                    case ReturnRequestState.Rejected:
+                        statusCell.Style.ForeColor = BooklatTheme.Danger;
+                        break;
+                    default:
+                        statusCell.Style.ForeColor = BooklatTheme.Primary;
+                        statusCell.Style.BackColor = BooklatTheme.AccentGold;
+                        break;
+                }
+            }
+
+            dgvHistory.ClearSelection();
+            dgvHistory.ResumeLayout();
+        }
+
+        // ───────────────────────── Events (wired in the Designer) ─────────────────────────
+
+        private void txtStudentNo_KeyPress(object? sender, KeyPressEventArgs e)
+        {
+            // digits only
+            if (!char.IsControl(e.KeyChar) && !char.IsDigit(e.KeyChar))
+            {
+                e.Handled = true;
+            }
+        }
+
+        private void txtStudentNo_TextChanged(object? sender, EventArgs e)
+        {
+            // Editing the number invalidates the previous lookup and hides the history.
+            if (!string.Equals(txtStudentNo.Text.Trim(), _lookedUpNo, StringComparison.Ordinal))
+            {
+                ResetLookup();
+            }
+        }
+
+        private void txtStudentNo_KeyDown(object? sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Enter)
+            {
+                e.SuppressKeyPress = true;
+                btnLookup.PerformClick();
+            }
+        }
+
+        private void btnLookup_Click(object? sender, EventArgs e)
+        {
+            string studentNo = txtStudentNo.Text.Trim();
+
+            if (!StudentNoPattern.IsMatch(studentNo))
+            {
+                ResetLookup();
+                lblStudentSummary.ForeColor = BooklatTheme.Danger;
+                lblStudentSummary.Text = "Student number must be 11 digits, e.g., 02000123456.";
+                txtStudentNo.Focus();
+                return;
+            }
+
+            _lookedUpNo = studentNo;
+
+            if (LoansLookupRequested != null)
+            {
+                LoansLookupRequested.Invoke(this, studentNo);   // parent calls SetLoans / SetHistory
+            }
+            else
+            {
+                LoadSampleData();                               // preview only
+            }
+        }
+
+        private void txtFilterQuery_TextChanged(object? sender, EventArgs e)
+        {
+            if (!string.IsNullOrEmpty(_lookedUpNo)) RenderLoans();
+        }
+
+        private void dgvLoans_CurrentCellDirtyStateChanged(object? sender, EventArgs e)
+        {
+            // Commit the checkbox immediately so the count updates on click.
+            if (dgvLoans.IsCurrentCellDirty)
+            {
+                dgvLoans.CommitEdit(DataGridViewDataErrorContexts.Commit);
+            }
+        }
+
+        private void dgvLoans_CellValueChanged(object? sender, DataGridViewCellEventArgs e)
+        {
+            if (_rendering || e.RowIndex < 0 || e.ColumnIndex != colSelect.Index) return;
+            if (dgvLoans.Rows[e.RowIndex].Tag is not ReturnLoanItem loan || loan.ReturnPending) return;
+
+            bool isChecked = dgvLoans.Rows[e.RowIndex].Cells[colSelect.Index].Value is true;
+            if (isChecked) _selected.Add(loan.Accession);
+            else _selected.Remove(loan.Accession);
+
+            UpdateSubmitState();
+        }
+
+        /// <summary>Clicking anywhere on a row toggles its checkbox.</summary>
+        private void dgvLoans_CellClick(object? sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0 || e.ColumnIndex == colSelect.Index) return;
+            if (dgvLoans.Rows[e.RowIndex].Tag is not ReturnLoanItem loan || loan.ReturnPending) return;
+
+            if (dgvLoans.Rows[e.RowIndex].Cells[colSelect.Index] is DataGridViewCheckBoxCell box)
+            {
+                box.Value = box.Value is not true;
+            }
+        }
+
+        /// <summary>Rows that already have a request show no checkbox at all.</summary>
+        private void dgvLoans_CellPainting(object? sender, DataGridViewCellPaintingEventArgs e)
+        {
+            if (e.RowIndex < 0 || e.ColumnIndex != colSelect.Index) return;
+            if (dgvLoans.Rows[e.RowIndex].Tag is not ReturnLoanItem { ReturnPending: true }) return;
+
+            e.Paint(e.CellBounds, DataGridViewPaintParts.Background | DataGridViewPaintParts.Border);
+            e.Handled = true;
+        }
+
+        // Never show the default grid error dialog.
+        private void dgvLoans_DataError(object? sender, DataGridViewDataErrorEventArgs e) => e.ThrowException = false;
+        private void dgvHistory_DataError(object? sender, DataGridViewDataErrorEventArgs e) => e.ThrowException = false;
+
+        private void btnSubmitReturn_Click(object? sender, EventArgs e)
+        {
+            List<ReturnLoanItem> chosen = SelectedLoans();
+            if (chosen.Count == 0 || string.IsNullOrEmpty(_lookedUpNo)) return;
+
+            ReturnRequestSubmitted?.Invoke(this,
+                new ReturnRequestSubmission(_lookedUpNo, chosen, txtLibrarianNote.Text.Trim()));
+
+            // Each chosen book now has a request waiting for a librarian.
+            for (int i = 0; i < _loans.Count; i++)
+            {
+                if (chosen.Contains(_loans[i]))
+                {
+                    _loans[i] = _loans[i] with { ReturnPending = true };
+                    _history.Insert(0, new ReturnHistoryItem(_loans[i].Title, ReturnRequestState.Pending, DateTime.Today));
+                }
+            }
+
+            _selected.Clear();
+            txtLibrarianNote.Clear();
+            RenderLoans();
+            RenderHistory();
+
+            MessageBox.Show(this,
+                chosen.Count == 1
+                    ? $"Return request sent for \"{chosen[0].Title}\"."
+                    : $"Return requests sent for {chosen.Count} books.",
+                "Request submitted", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        // ───────────────────────── Sample data (remove when connected to the database) ─────────────────────────
+
+        private void LoadSampleData()
+        {
+            DateTime today = DateTime.Today;
+
+            SetLoans("Juan Dela Cruz", new[]
+            {
+                new ReturnLoanItem("Physics for Scientists", "ACC-2026-0142", "Circulation", today.AddDays(-2)),
+                new ReturnLoanItem("Database Systems",       "ACC-2026-0088", "Circulation", today.AddDays(2)),
+                new ReturnLoanItem("Python Basics",          "ACC-2026-0201", "Filipiniana", today.AddDays(-1), ReturnPending: true)
+            });
+
+            SetHistory(new[]
+            {
+                new ReturnHistoryItem("Database Systems", ReturnRequestState.Returned, today.AddDays(-9)),
+                new ReturnHistoryItem("Python Basics",    ReturnRequestState.Returned, today.AddDays(-15)),
+                new ReturnHistoryItem("Astronomy",        ReturnRequestState.Rejected, today.AddDays(-23), "Book not received")
+            });
         }
     }
 }
