@@ -44,6 +44,7 @@ namespace BOOKLAT.UI.Manage
             colTitle = new DataGridViewTextBoxColumn();
             colAuthor = new DataGridViewTextBoxColumn();
             colId = new DataGridViewTextBoxColumn();
+            colAccession = new DataGridViewTextBoxColumn();
             colSection = new DataGridViewTextBoxColumn();
             colCopies = new DataGridViewTextBoxColumn();
             colYear = new DataGridViewTextBoxColumn();
@@ -321,7 +322,7 @@ namespace BOOKLAT.UI.Manage
             dataGridViewCellStyle1.WrapMode = DataGridViewTriState.True;
             gridCatalog.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle1;
             gridCatalog.ColumnHeadersHeight = 36;
-            gridCatalog.Columns.AddRange(new DataGridViewColumn[] { colSelect, colType, colTitle, colAuthor, colId, colSection, colCopies, colYear, colStatus });
+            gridCatalog.Columns.AddRange(new DataGridViewColumn[] { colSelect, colType, colTitle, colAuthor, colId, colAccession, colSection, colCopies, colYear, colStatus });
             dataGridViewCellStyle2.Alignment = DataGridViewContentAlignment.MiddleLeft;
             dataGridViewCellStyle2.BackColor = Color.White;
             dataGridViewCellStyle2.Font = new Font("Segoe UI", 9.25F);
@@ -376,9 +377,16 @@ namespace BOOKLAT.UI.Manage
             colId.Name = "colId";
             colId.ReadOnly = true;
             // 
+            // colAccession
+            // 
+            colAccession.FillWeight = 16F;
+            colAccession.HeaderText = "Accession No.";
+            colAccession.Name = "colAccession";
+            colAccession.ReadOnly = true;
+            // 
             // colSection
             // 
-            colSection.FillWeight = 11F;
+            colSection.FillWeight = 10F;
             colSection.HeaderText = "Section";
             colSection.Name = "colSection";
             colSection.ReadOnly = true;
@@ -460,6 +468,7 @@ namespace BOOKLAT.UI.Manage
         private DataGridViewTextBoxColumn colTitle;
         private DataGridViewTextBoxColumn colAuthor;
         private DataGridViewTextBoxColumn colId;
+        private DataGridViewTextBoxColumn colAccession;
         private DataGridViewTextBoxColumn colSection;
         private DataGridViewTextBoxColumn colCopies;
         private DataGridViewTextBoxColumn colYear;

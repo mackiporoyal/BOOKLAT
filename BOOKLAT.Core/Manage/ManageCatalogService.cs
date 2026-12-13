@@ -31,7 +31,8 @@ namespace BOOKLAT.Core.Manage
         string Remarks,
         string? FileLink,
         string Status,
-        bool IsActive);
+        bool IsActive,
+        string AccessionNumbers = "");
 
     public sealed record ManageBookCommand(
         string Title,
@@ -54,7 +55,8 @@ namespace BOOKLAT.Core.Manage
     public sealed record ManageThesisCommand(
         string Title,
         string AbstractText,
-        string? FileLink);
+        string? FileLink,
+        bool IsActive = true);
 
     public sealed class ManageCatalogService
     {
@@ -127,7 +129,10 @@ namespace BOOKLAT.Core.Manage
                     firstCopy?.Remarks ?? string.Empty,
                     null,
                     availableCopies > 0 ? "Available" : "Unavailable",
-                    true));
+                    true,
+                    string.Join(", ", book.Copies
+                        .OrderBy(copy => copy.AccessionNumber)
+                        .Select(copy => copy.AccessionNumber))));
             }
 
             var theses = await db.Theses
@@ -240,8 +245,25 @@ namespace BOOKLAT.Core.Manage
                 Abstract = command.AbstractText?.Trim() ?? string.Empty,
                 FileLink = command.FileLink?.Trim() ?? string.Empty,
                 AddedByStaffId = staffId,
-                IsActive = true
+                IsActive = command.IsActive
             });
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        public async Task UpdateThesisAsync(int thesisId, ManageThesisCommand command, int staffId, CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrWhiteSpace(command.Title))
+                throw new ArgumentException("Thesis title is required.", nameof(command));
+
+            await using BooklatDbContext db = _contextFactory();
+            await RequireActiveStaffAsync(db, staffId, cancellationToken);
+            Thesis thesis = await db.Theses.FirstOrDefaultAsync(item => item.Id == thesisId, cancellationToken)
+                ?? throw new InvalidOperationException("Thesis not found in the archive.");
+            thesis.Title = command.Title.Trim();
+            thesis.Abstract = command.AbstractText?.Trim() ?? string.Empty;
+            thesis.FileLink = command.FileLink?.Trim() ?? string.Empty;
+            thesis.IsActive = command.IsActive;
+            thesis.DeletedByStaffId = command.IsActive ? null : staffId;
             await db.SaveChangesAsync(cancellationToken);
         }
 

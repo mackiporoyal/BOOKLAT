@@ -3,6 +3,8 @@ using System;
 using System.ComponentModel;
 using System.Drawing;
 using System.Windows.Forms;
+using BOOKLAT.UI.Common;
+using BOOKLAT.UI.Scan;
 
 namespace BOOKLAT.UI.Manage
 {
@@ -115,6 +117,189 @@ namespace BOOKLAT.UI.Manage
         }
     }
 
+    public sealed class frmIsbnScanDialog : Form
+    {
+        private readonly BarcodeWebcamScanner _scanner = new();
+        private readonly PictureBox _preview;
+        private readonly Label _status;
+        private readonly Button _cameraButton;
+        private readonly TextBox _manualInput;
+
+        public string Isbn { get; private set; } = string.Empty;
+
+        public frmIsbnScanDialog()
+        {
+            Text = "Scan ISBN";
+            ClientSize = new Size(420, 330);
+            StartPosition = FormStartPosition.CenterParent;
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            MaximizeBox = false;
+            MinimizeBox = false;
+            BackColor = BooklatPopupTheme.CreamBg;
+
+            var card = new Panel
+            {
+                Location = new Point(16, 16),
+                Size = new Size(388, 298),
+                BackColor = Color.White,
+                BorderStyle = BorderStyle.FixedSingle
+            };
+            card.Controls.Add(BooklatPopupTheme.Caption("SCAN THE BOOK'S ISBN BARCODE", 16, 14));
+            _preview = new PictureBox
+            {
+                Location = new Point(16, 38),
+                Size = new Size(354, 150),
+                BackColor = Color.FromArgb(10, 18, 40),
+                SizeMode = PictureBoxSizeMode.Zoom
+            };
+            card.Controls.Add(_preview);
+
+            _status = new Label
+            {
+                Text = "Starting camera...",
+                Location = new Point(16, 194),
+                Size = new Size(354, 28),
+                ForeColor = BooklatPopupTheme.Muted,
+                Font = new Font("Segoe UI", 8.5F),
+                AutoEllipsis = true
+            };
+            card.Controls.Add(_status);
+
+            _cameraButton = BooklatPopupTheme.OutlineButton("Turn off camera", 16, 224, 132);
+            _cameraButton.Click += (_, _) => ToggleCamera();
+            card.Controls.Add(_cameraButton);
+
+            _manualInput = BooklatPopupTheme.Input(16, 266, 220, placeholder: "Or scan/type ISBN-10 or ISBN-13");
+            _manualInput.KeyDown += (_, e) =>
+            {
+                if (e.KeyCode == Keys.Enter)
+                {
+                    e.SuppressKeyPress = true;
+                    AcceptIsbn(_manualInput.Text);
+                }
+            };
+            card.Controls.Add(_manualInput);
+            var useButton = BooklatPopupTheme.PrimaryButton("Use ISBN", 244, 263, 126, 32);
+            useButton.Click += (_, _) => AcceptIsbn(_manualInput.Text);
+            card.Controls.Add(useButton);
+            Controls.Add(card);
+
+            _scanner.FrameCaptured += Scanner_FrameCaptured;
+            _scanner.CodeDetected += Scanner_CodeDetected;
+            _scanner.StatusChanged += Scanner_StatusChanged;
+            Shown += (_, _) =>
+            {
+                _manualInput.Focus();
+                _scanner.Start();
+            };
+            FormClosed += (_, _) => DisposeScanner();
+        }
+
+        private void ToggleCamera()
+        {
+            if (_scanner.IsRunning)
+            {
+                _scanner.Stop();
+                _cameraButton.Text = "Turn on camera";
+                return;
+            }
+
+            _scanner.ResetLastCode();
+            _scanner.Start();
+            _cameraButton.Text = "Turn off camera";
+        }
+
+        private void Scanner_FrameCaptured(object? sender, Bitmap frame)
+        {
+            if (IsDisposed || !IsHandleCreated)
+            {
+                frame.Dispose();
+                return;
+            }
+
+            if (InvokeRequired)
+            {
+                try
+                {
+                    BeginInvoke((Action)(() => SetPreview(frame)));
+                }
+                catch (InvalidOperationException)
+                {
+                    frame.Dispose();
+                }
+                return;
+            }
+            SetPreview(frame);
+        }
+
+        private void SetPreview(Bitmap frame)
+        {
+            if (IsDisposed)
+            {
+                frame.Dispose();
+                return;
+            }
+
+            Image? previous = _preview.Image;
+            _preview.Image = frame;
+            previous?.Dispose();
+        }
+
+        private void Scanner_CodeDetected(object? sender, string code) => RunOnUiThread(() => AcceptIsbn(code));
+
+        private void Scanner_StatusChanged(object? sender, (string Status, string Message, bool IsError) info) =>
+            RunOnUiThread(() =>
+            {
+                _status.Text = info.Message;
+                _status.ForeColor = info.IsError ? BooklatPopupTheme.Danger : BooklatPopupTheme.Muted;
+                _cameraButton.Text = _scanner.IsRunning ? "Turn off camera" : "Turn on camera";
+            });
+
+        private void RunOnUiThread(Action action)
+        {
+            if (IsDisposed || !IsHandleCreated) return;
+            if (InvokeRequired)
+            {
+                try
+                {
+                    BeginInvoke(action);
+                }
+                catch (InvalidOperationException)
+                {
+                    // The form is closing while a camera event is being delivered.
+                }
+                return;
+            }
+            action();
+        }
+
+        private void AcceptIsbn(string rawValue)
+        {
+            ScanInputResult parsed = ScanParser.Parse(rawValue);
+            if (!parsed.IsValid || (parsed.ScanKind != "ISBN-10" && parsed.ScanKind != "ISBN-13"))
+            {
+                _status.Text = "Scan or enter a valid ISBN-10 or ISBN-13 barcode.";
+                _status.ForeColor = BooklatPopupTheme.Danger;
+                return;
+            }
+
+            Isbn = parsed.NormalizedCode;
+            DialogResult = DialogResult.OK;
+            Close();
+        }
+
+        private void DisposeScanner()
+        {
+            _scanner.FrameCaptured -= Scanner_FrameCaptured;
+            _scanner.CodeDetected -= Scanner_CodeDetected;
+            _scanner.StatusChanged -= Scanner_StatusChanged;
+            _scanner.Dispose();
+            Image? image = _preview.Image;
+            _preview.Image = null;
+            image?.Dispose();
+        }
+    }
+
     public sealed class frmAddBookDialog : Form
     {
         private readonly TextBox _txtTitle;
@@ -177,13 +362,22 @@ namespace BOOKLAT.UI.Manage
             card.Controls.Add(_txtAuthor);
 
             card.Controls.Add(BooklatPopupTheme.Caption("ISBN", 20, 96));
-            _txtIsbn = BooklatPopupTheme.Input(20, 112, 150, placeholder: "e.g. 978-0078022159");
+            _txtIsbn = BooklatPopupTheme.Input(20, 112, 112, placeholder: "ISBN-10/13");
             _txtIsbn.Text = existing?.Identifier ?? string.Empty;
             _txtIsbn.ReadOnly = isEdit;
             card.Controls.Add(_txtIsbn);
+            var btnScanIsbn = BooklatPopupTheme.OutlineButton("Scan", 138, 108, 72, 32);
+            btnScanIsbn.Enabled = !isEdit;
+            btnScanIsbn.Click += (_, _) =>
+            {
+                using var scanDialog = new frmIsbnScanDialog();
+                if (scanDialog.ShowDialog(this) == DialogResult.OK)
+                    _txtIsbn.Text = scanDialog.Isbn;
+            };
+            card.Controls.Add(btnScanIsbn);
 
-            card.Controls.Add(BooklatPopupTheme.Caption("CATEGORY CODE (LC)", 180, 96));
-            _txtCategoryCode = BooklatPopupTheme.Input(180, 112, 136, placeholder: "e.g. QA76");
+            card.Controls.Add(BooklatPopupTheme.Caption("CATEGORY CODE (LC)", 216, 96));
+            _txtCategoryCode = BooklatPopupTheme.Input(216, 112, 100, placeholder: "e.g. QA76");
             _txtCategoryCode.Text = existing?.CategoryCode ?? "QA76";
             card.Controls.Add(_txtCategoryCode);
 
@@ -563,10 +757,11 @@ namespace BOOKLAT.UI.Manage
             _txtAbstract.Text = existing?.Synopsis ?? string.Empty;
 
             _selectedFile = existing?.FileLink;
-            var btnUpload = BooklatPopupTheme.OutlineButton("Upload file", 20, 210, 150, 34);
+            var btnUpload = BooklatPopupTheme.OutlineButton("Upload PDF", 20, 210, 150, 34);
             _lblFileStatus = new Label
             {
-                Text = string.IsNullOrWhiteSpace(_selectedFile) ? "No file_link attached yet." : _selectedFile,
+                Text = string.IsNullOrWhiteSpace(_selectedFile) ? "No PDF attached." :
+                    ThesisPdfHosting.IsStoredPdf(_selectedFile) ? "PDF attached and ready to share." : System.IO.Path.GetFileName(_selectedFile),
                 Font = new Font("Segoe UI", 8.25F),
                 ForeColor = string.IsNullOrWhiteSpace(_selectedFile) ? BooklatPopupTheme.Muted : Color.FromArgb(22, 128, 61),
                 AutoSize = true,
@@ -578,8 +773,10 @@ namespace BOOKLAT.UI.Manage
             {
                 using var ofd = new OpenFileDialog
                 {
-                    Title = "Select Thesis Document",
-                    Filter = "PDF & Documents (*.pdf;*.doc;*.docx)|*.pdf;*.doc;*.docx|All files (*.*)|*.*"
+                    Title = "Select Thesis PDF",
+                    Filter = "PDF document (*.pdf)|*.pdf",
+                    CheckFileExists = true,
+                    Multiselect = false
                 };
                 if (ofd.ShowDialog(this) == DialogResult.OK)
                 {

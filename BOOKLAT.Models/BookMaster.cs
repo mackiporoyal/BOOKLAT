@@ -20,4 +20,5 @@ public class BookMaster
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public ICollection<BookCopy> Copies { get; set; } = new List<BookCopy>();
     public ICollection<BorrowQueue> BorrowQueues { get; set; } = new List<BorrowQueue>();
+    public ICollection<BorrowRequest> BorrowRequests { get; set; } = new List<BorrowRequest>();
 }

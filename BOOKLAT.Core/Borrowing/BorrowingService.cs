@@ -18,7 +18,8 @@ namespace BOOKLAT.Core.Borrowing
         int TotalCopies,
         int AvailableCopies,
         int ReturnPendingCopies,
-        string ShelfOrRemarks);
+        string ShelfOrRemarks,
+        int QueueCount);
 
     public sealed record QueueJoinResult(
         int QueuePosition,
@@ -27,14 +28,18 @@ namespace BOOKLAT.Core.Borrowing
     public sealed record BorrowQueueStatus(
         bool IsQueued,
         bool IsNotified,
-        int QueuePosition);
+        int QueuePosition,
+        DateTime? NotifiedAt = null,
+        string? AccessionNumber = null);
 
     public sealed record BorrowQueueEntryDto(
         int Position,
         string BorrowerFirstName,
         string BorrowerLastName,
         DateTime QueuedAt,
-        bool IsNotified);
+        bool IsNotified,
+        DateTime? NotifiedAt = null,
+        string? AccessionNumber = null);
 
     public sealed class BorrowingService
     {
@@ -61,6 +66,7 @@ namespace BOOKLAT.Core.Borrowing
             }
 
             await using BooklatDbContext db = _contextFactory();
+            await BorrowQueueHoldManager.ReleaseExpiredAsync(db, DateTime.Now, cancellationToken: cancellationToken);
             string isbn = normalizedCode;
             if (normalizedCode.StartsWith("ACC-", StringComparison.Ordinal))
             {
@@ -93,6 +99,7 @@ namespace BOOKLAT.Core.Borrowing
                     book.Title,
                     book.Author,
                     book.Synopsis,
+                    QueueCount = book.BorrowQueues.Count(),
                     Copies = book.Copies.Select(copy => new
                     {
                         copy.Status,
@@ -121,7 +128,8 @@ namespace BOOKLAT.Core.Borrowing
                 bookData.Copies.Count,
                 available,
                 returnPending,
-                remarks);
+                remarks,
+                bookData.QueueCount);
         }
 
         public async Task<IReadOnlyList<BorrowQueueEntryDto>> GetQueueEntriesAsync(
@@ -132,6 +140,7 @@ namespace BOOKLAT.Core.Borrowing
             if (normalizedIsbn.Length == 0) throw new ArgumentException("ISBN is required.", nameof(isbn));
 
             await using BooklatDbContext db = _contextFactory();
+            await BorrowQueueHoldManager.ReleaseExpiredAsync(db, DateTime.Now, normalizedIsbn, cancellationToken);
             var requests = await db.BorrowQueues
                 .AsNoTracking()
                 .Where(request => request.Isbn == normalizedIsbn &&
@@ -144,7 +153,9 @@ namespace BOOKLAT.Core.Borrowing
                     request.Borrower.FirstName,
                     request.Borrower.LastName,
                     request.QueuedAt,
-                    request.Notified
+                    request.Notified,
+                    request.NotifiedAt,
+                    request.AccessionNumber
                 })
                 .ToListAsync(cancellationToken);
 
@@ -154,7 +165,9 @@ namespace BOOKLAT.Core.Borrowing
                     request.FirstName,
                     request.LastName,
                     request.QueuedAt,
-                    request.Notified))
+                    request.Notified,
+                    request.NotifiedAt,
+                    request.AccessionNumber))
                 .ToList();
         }
 
@@ -168,19 +181,20 @@ namespace BOOKLAT.Core.Borrowing
             if (normalizedIsbn.Length == 0) throw new ArgumentException("ISBN is required.", nameof(isbn));
 
             await using BooklatDbContext db = _contextFactory();
+            await BorrowQueueHoldManager.ReleaseExpiredAsync(db, DateTime.Now, normalizedIsbn, cancellationToken);
             var requests = await db.BorrowQueues
                 .AsNoTracking()
                 .Where(request => request.Isbn == normalizedIsbn)
                 .OrderBy(request => request.QueuedAt)
                 .ThenBy(request => request.Id)
-                .Select(request => new { request.Id, request.BorrowerId, request.Notified })
+                .Select(request => new { request.Id, request.BorrowerId, request.Notified, request.NotifiedAt, request.AccessionNumber })
                 .ToListAsync(cancellationToken);
 
             var ownRequest = requests.FirstOrDefault(request => request.BorrowerId == normalizedBorrowerId);
             if (ownRequest is null) return new BorrowQueueStatus(false, false, 0);
 
             int position = requests.FindIndex(request => request.Id == ownRequest.Id) + 1;
-            return new BorrowQueueStatus(true, ownRequest.Notified, position);
+            return new BorrowQueueStatus(true, ownRequest.Notified, position, ownRequest.NotifiedAt, ownRequest.AccessionNumber);
         }
 
         public async Task<QueueJoinResult> AddToQueueAsync(
@@ -193,9 +207,10 @@ namespace BOOKLAT.Core.Borrowing
             if (normalizedIsbn.Length == 0) throw new ArgumentException("ISBN is required.", nameof(isbn));
 
             await using BooklatDbContext db = _contextFactory();
+            await BorrowQueueHoldManager.ReleaseExpiredAsync(db, DateTime.Now, normalizedIsbn, cancellationToken);
             Borrower borrower = await db.Borrowers
-                .FirstOrDefaultAsync(candidate => candidate.Id == normalizedBorrowerId, cancellationToken)
-                ?? throw new InvalidOperationException("No borrower was found with that ID.");
+                .FirstOrDefaultAsync(candidate => candidate.SchoolId == normalizedBorrowerId, cancellationToken)
+                ?? throw new InvalidOperationException("No borrower was found with that school ID.");
 
             if (!borrower.IsActive || !borrower.IsVerified || !borrower.IdVerificationStatus || (borrower.CreditScore ?? 0) < 60)
             {
@@ -207,7 +222,7 @@ namespace BOOKLAT.Core.Borrowing
             if (!bookExists) throw new InvalidOperationException("The selected book is no longer in the catalog.");
 
             bool alreadyBorrowing = await db.BorrowTransactions.AnyAsync(transaction =>
-                transaction.BorrowerId == borrower.Id && transaction.BookCopy != null && transaction.BookCopy.Isbn == normalizedIsbn &&
+                transaction.BorrowerId == borrower.SchoolId && transaction.BookCopy != null && transaction.BookCopy.Isbn == normalizedIsbn &&
                 (transaction.Status == BorrowTransactionStatuses.Active ||
                  transaction.Status == BorrowTransactionStatuses.Overdue ||
                  transaction.Status == BorrowTransactionStatuses.ReturnPending), cancellationToken);
@@ -217,7 +232,7 @@ namespace BOOKLAT.Core.Borrowing
             }
 
             BorrowQueue? existingRequest = await db.BorrowQueues
-                .FirstOrDefaultAsync(request => request.BorrowerId == borrower.Id && request.Isbn == normalizedIsbn, cancellationToken);
+                .FirstOrDefaultAsync(request => request.BorrowerId == borrower.SchoolId && request.Isbn == normalizedIsbn, cancellationToken);
             if (existingRequest is not null)
             {
                 int currentPosition = await db.BorrowQueues
@@ -229,7 +244,7 @@ namespace BOOKLAT.Core.Borrowing
 
             BorrowQueue queueEntry = new()
             {
-                BorrowerId = borrower.Id,
+                BorrowerId = borrower.SchoolId,
                 Isbn = normalizedIsbn,
                 QueuedAt = DateTime.Now,
                 Notified = false
@@ -242,6 +257,110 @@ namespace BOOKLAT.Core.Borrowing
                     (request.QueuedAt < queueEntry.QueuedAt ||
                      request.QueuedAt == queueEntry.QueuedAt && request.Id <= queueEntry.Id), cancellationToken);
             return new QueueJoinResult(position, false);
+        }
+
+        public async Task<bool> HasPendingBorrowRequestAsync(
+            string borrowerId,
+            string isbn,
+            CancellationToken cancellationToken = default)
+        {
+            string normalizedBorrowerId = NormalizeBorrowerId(borrowerId);
+            string normalizedIsbn = isbn?.Trim() ?? string.Empty;
+            if (normalizedIsbn.Length == 0) throw new ArgumentException("ISBN is required.", nameof(isbn));
+
+            await using BooklatDbContext db = _contextFactory();
+            return await db.BorrowRequests.AnyAsync(request =>
+                request.BorrowerId == normalizedBorrowerId && request.Isbn == normalizedIsbn &&
+                request.Status == BorrowRequestStatuses.Pending, cancellationToken);
+        }
+
+        public async Task SubmitBorrowRequestAsync(
+            string borrowerId,
+            string isbn,
+            CancellationToken cancellationToken = default)
+        {
+            string normalizedBorrowerId = NormalizeBorrowerId(borrowerId);
+            string normalizedIsbn = isbn?.Trim() ?? string.Empty;
+            if (normalizedIsbn.Length == 0) throw new ArgumentException("ISBN is required.", nameof(isbn));
+
+            await using BooklatDbContext db = _contextFactory();
+            await BorrowQueueHoldManager.ReleaseExpiredAsync(db, DateTime.Now, normalizedIsbn, cancellationToken);
+            Borrower borrower = await db.Borrowers
+                .FirstOrDefaultAsync(candidate => candidate.SchoolId == normalizedBorrowerId, cancellationToken)
+                ?? throw new InvalidOperationException("No borrower was found with that school ID.");
+            if (!borrower.IsActive || !borrower.IsVerified || !borrower.IdVerificationStatus || (borrower.CreditScore ?? 0) < 60)
+                throw new InvalidOperationException("This borrower is not eligible to submit borrowing requests. Check account verification and credit standing.");
+
+            bool bookExists = await db.BookMasters.AnyAsync(book =>
+                book.Isbn == normalizedIsbn && book.IsActive && book.DeletedByStaffId == null, cancellationToken);
+            if (!bookExists) throw new InvalidOperationException("The selected book is no longer in the catalog.");
+
+            bool alreadyBorrowing = await db.BorrowTransactions.AnyAsync(transaction =>
+                transaction.BorrowerId == borrower.SchoolId && transaction.BookCopy != null && transaction.BookCopy.Isbn == normalizedIsbn &&
+                (transaction.Status == BorrowTransactionStatuses.Active ||
+                 transaction.Status == BorrowTransactionStatuses.Overdue ||
+                 transaction.Status == BorrowTransactionStatuses.ReturnPending), cancellationToken);
+            if (alreadyBorrowing)
+                throw new InvalidOperationException("This borrower already has an active loan for this title.");
+
+            bool alreadyRequested = await db.BorrowRequests.AnyAsync(request =>
+                request.BorrowerId == borrower.SchoolId && request.Isbn == normalizedIsbn &&
+                request.Status == BorrowRequestStatuses.Pending, cancellationToken);
+            if (alreadyRequested)
+                throw new InvalidOperationException("This borrower already has a pending borrow request for this title.");
+
+            bool queueExists = await db.BorrowQueues.AnyAsync(request => request.Isbn == normalizedIsbn, cancellationToken);
+            if (queueExists)
+                throw new InvalidOperationException("This title already has a FIFO queue. Join the queue to preserve its order.");
+
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            BookCopy? copy = await db.BookCopies
+                .Include(candidate => candidate.Section)
+                .Where(candidate => candidate.Isbn == normalizedIsbn && candidate.Status == BookCopyStatuses.Available)
+                .OrderBy(candidate => candidate.AccessionNumber)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (copy == null)
+                throw new InvalidOperationException("No copy is currently available. Join the FIFO queue instead.");
+
+            int claimed = await db.BookCopies
+                .Where(candidate => candidate.AccessionNumber == copy.AccessionNumber && candidate.Status == BookCopyStatuses.Available)
+                .ExecuteUpdateAsync(update => update.SetProperty(candidate => candidate.Status, BookCopyStatuses.BorrowRequestPending), cancellationToken);
+            if (claimed != 1)
+                throw new InvalidOperationException("That copy was just requested by someone else. Refresh the book details and try again.");
+
+            copy.Status = BookCopyStatuses.BorrowRequestPending;
+            db.BorrowRequests.Add(new BorrowRequest
+            {
+                BorrowerId = borrower.SchoolId,
+                Isbn = normalizedIsbn,
+                AccessionNumber = copy.AccessionNumber,
+                RequestedAt = DateTime.Now,
+                Status = BorrowRequestStatuses.Pending
+            });
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        public async Task CancelBorrowRequestAsync(
+            string borrowerId,
+            string isbn,
+            CancellationToken cancellationToken = default)
+        {
+            string normalizedBorrowerId = NormalizeBorrowerId(borrowerId);
+            string normalizedIsbn = isbn?.Trim() ?? string.Empty;
+            if (normalizedIsbn.Length == 0) throw new ArgumentException("ISBN is required.", nameof(isbn));
+
+            await using BooklatDbContext db = _contextFactory();
+            BorrowRequest request = await db.BorrowRequests
+                .Include(entry => entry.BookCopy)
+                .FirstOrDefaultAsync(entry => entry.BorrowerId == normalizedBorrowerId && entry.Isbn == normalizedIsbn &&
+                    entry.Status == BorrowRequestStatuses.Pending, cancellationToken)
+                ?? throw new InvalidOperationException("The pending borrow request no longer exists.");
+
+            request.Status = BorrowRequestStatuses.Cancelled;
+            if (request.BookCopy.Status == BookCopyStatuses.BorrowRequestPending)
+                request.BookCopy.Status = BookCopyStatuses.Available;
+            await db.SaveChangesAsync(cancellationToken);
         }
 
         public async Task ClearQueueAsync(

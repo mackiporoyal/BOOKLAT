@@ -2,15 +2,18 @@
 using System;
 using System.Drawing;
 using System.Linq;
+using System.Text;
+using System.IO;
+using System.Threading.Tasks;
 using System.Windows.Forms;
-using BOOKLAT;
-using BOOKLAT.UI.Common;
+using BOOKLAT.Core.Manage;
 
 namespace BOOKLAT.UI.Manage
 {
     public sealed partial class ucManageReports : UserControl
     {
-        private string _activePeriod = "Daily";
+        private readonly ManageReportsService _reportsService = new();
+        private int _reportRequestId;
 
         public event EventHandler<string>? ActivityRecorded;
 
@@ -19,8 +22,10 @@ namespace BOOKLAT.UI.Manage
             InitializeComponent();
             ConfigureSummaryStripGrid();
             ConfigureBookReportGrid();
+            dtpRangeStart.Value = DateTime.Today;
+            dtpRangeEnd.Value = DateTime.Today;
             WireEvents();
-            ApplyPeriod("Daily");
+            _ = LoadReportAsync();
         }
 
         private void ConfigureSummaryStripGrid()
@@ -113,123 +118,162 @@ namespace BOOKLAT.UI.Manage
             });
             dgvBookReport.Columns.Add(new DataGridViewTextBoxColumn
             {
+                Name = "BorrowCount",
+                HeaderText = "BORROWED IN PERIOD",
+                FillWeight = 10,
+                MinimumWidth = 90
+            });
+            dgvBookReport.Columns.Add(new DataGridViewTextBoxColumn
+            {
                 Name = "QueueCount",
                 HeaderText = "QUEUE",
                 FillWeight = 7,
                 MinimumWidth = 55
             });
-            dgvBookReport.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                Name = "ShelfRemarks",
-                HeaderText = "SHELF / REMARKS",
-                FillWeight = 18,
-                MinimumWidth = 120
-            });
         }
 
         private void WireEvents()
         {
-            btnPeriodDaily.Click += (_, _) => ApplyPeriod("Daily");
-            btnPeriodWeekly.Click += (_, _) => ApplyPeriod("Weekly");
-            btnPeriodMonthly.Click += (_, _) => ApplyPeriod("Monthly");
-            btnPeriodYearly.Click += (_, _) => ApplyPeriod("Yearly");
-
-            dtpReferenceDate.ValueChanged += (_, _) => LoadReport(_activePeriod, dtpReferenceDate.Value);
-            cmbSectionFilter.SelectedIndexChanged += (_, _) => LoadReport(_activePeriod, dtpReferenceDate.Value);
-            btnGenerateReport.Click += (_, _) => LoadReport(_activePeriod, dtpReferenceDate.Value);
-
-            btnExportReport.Click += (_, _) =>
-            {
-                MessageBox.Show(
-                    this,
-                    $"Placeholder: Book Holdings Statement [{_activePeriod}] ({dgvBookReport.Rows.Count} titles) will export to Excel (.xlsx) once BOOKLAT.Core is wired.",
-                    "Export Report Statement",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
-
-                ActivityRecorded?.Invoke(this, $"Triggered placeholder export for {_activePeriod} book statement.");
-            };
+            btnGenerateReport.Click += async (_, _) => await LoadReportAsync();
+            btnExportReport.Click += async (_, _) => await GenerateCsvAsync();
         }
 
-        private void ApplyPeriod(string period)
+        private async Task LoadReportAsync()
         {
-            _activePeriod = period;
-            UpdatePeriodButtons();
-            LoadReport(_activePeriod, dtpReferenceDate.Value);
-        }
-
-        private void UpdatePeriodButtons()
-        {
-            Color navy = Color.FromArgb(16, 35, 72);
-            Button[] buttons = { btnPeriodDaily, btnPeriodWeekly, btnPeriodMonthly, btnPeriodYearly };
-            string[] periods = { "Daily", "Weekly", "Monthly", "Yearly" };
-
-            for (int i = 0; i < buttons.Length; i++)
-            {
-                bool active = string.Equals(_activePeriod, periods[i], StringComparison.OrdinalIgnoreCase);
-                buttons[i].BackColor = active ? navy : Color.White;
-                buttons[i].ForeColor = active ? Color.White : navy;
-            }
-        }
-
-        private void LoadReport(string period, DateTime refDate)
-        {
-            string rangeText = period switch
-            {
-                "Weekly" => $"Week of {refDate.AddDays(-6):MMM dd} – {refDate:MMM dd, yyyy}",
-                "Monthly" => $"{refDate:MMMM yyyy}",
-                "Yearly" => $"Year {refDate:yyyy}",
-                _ => $"{refDate:MMM dd, yyyy}"
-            };
-
+            int requestId = ++_reportRequestId;
+            DateTime startDate = dtpRangeStart.Value.Date;
+            DateTime endDate = dtpRangeEnd.Value.Date;
             string selectedSection = cmbSectionFilter.SelectedItem?.ToString() ?? "All Sections";
-            var books = SampleUiData.GetCatalogBooks()
-                .Where(b => selectedSection == "All Sections" ||
-                             string.Equals(b.SectionName, selectedSection, StringComparison.OrdinalIgnoreCase))
-                .ToList();
 
-            int totalTitles = books.Count;
-            int totalCopies = books.Sum(b => b.TotalCopies);
-            int availableCopies = books.Sum(b => b.AvailableCopies);
-            int pendingReturnCopies = books.Sum(b => b.ReturnPendingCopies);
-            int totalQueued = books.Sum(b => SampleUiData.GetQueueCount(b.Isbn));
-            string topTitle = books
-                .OrderByDescending(b => SampleUiData.GetQueueCount(b.Isbn) + (b.TotalCopies - b.AvailableCopies))
-                .FirstOrDefault()?.Title ?? "—";
-
-            lblCoverageRange.Text = $"Period: {rangeText} ({period})  ·  Section: {selectedSection}  ·  SampleUiData";
-
-            dgvSummaryStrip.Rows.Clear();
-            dgvSummaryStrip.Rows.Add(
-                totalTitles,
-                totalCopies,
-                availableCopies,
-                pendingReturnCopies,
-                totalQueued,
-                topTitle);
-
-            dgvBookReport.Rows.Clear();
-            foreach (BookDisplayItem book in books)
+            if (startDate > endDate)
             {
-                string availability = SampleUiData.GetEffectiveAvailability(book);
-                int queueCount = SampleUiData.GetQueueCount(book.Isbn);
+                dgvSummaryStrip.Rows.Clear();
+                dgvBookReport.Rows.Clear();
+                lblCoverageRange.Text = "Choose a start date on or before the end date.";
+                return;
+            }
 
-                int rowIndex = dgvBookReport.Rows.Add(
-                    book.Isbn,
-                    book.Title,
-                    book.Author,
-                    book.SectionName,
-                    SampleUiData.GetCopiesRatioText(book),
-                    availability,
-                    queueCount,
-                    book.ShelfOrRemarks);
+            btnGenerateReport.Enabled = false;
+            try
+            {
+                ManageReportSnapshot report = await _reportsService.GetReportAsync(
+                    "Custom", endDate, selectedSection,
+                    customStartDate: startDate,
+                    customEndDate: endDate);
+                if (requestId != _reportRequestId) return;
+                string rangeEndText = report.RangeEndExclusive.AddDays(-1).ToString("MMM dd, yyyy");
+                string rangeText = report.RangeStart.Date == report.RangeEndExclusive.Date.AddDays(-1)
+                    ? report.RangeStart.ToString("MMM dd, yyyy")
+                    : $"{report.RangeStart:MMM dd, yyyy} – {rangeEndText}";
 
-                if (string.Equals(availability, "Unavailable", StringComparison.OrdinalIgnoreCase))
+                lblCoverageRange.Text = $"Period: {rangeText}  ·  Section: {selectedSection}  ·  Live database";
+                dgvSummaryStrip.Rows.Clear();
+                dgvSummaryStrip.Rows.Add(report.TotalTitles, report.TotalCopies, report.AvailableCopies,
+                    report.ReturnPendingCopies, report.ActiveQueueEntries, report.MostBorrowedTitle);
+
+                dgvBookReport.Rows.Clear();
+                foreach (ManageReportBook book in report.Books)
                 {
-                    dgvBookReport.Rows[rowIndex].Cells["Availability"].Style.ForeColor = Color.FromArgb(182, 54, 42);
-                    dgvBookReport.Rows[rowIndex].Cells["Availability"].Style.Font = new Font("Segoe UI", 8.25F, FontStyle.Bold);
+                    string availability = book.AvailableCopies > 0 ? "Available" : "Unavailable";
+                    int rowIndex = dgvBookReport.Rows.Add(
+                        book.Isbn,
+                        book.Title,
+                        book.Author,
+                        book.Section,
+                        $"{book.AvailableCopies} / {book.TotalCopies}",
+                        availability,
+                        book.BorrowCount,
+                        book.QueueCount);
+                    if (availability == "Unavailable")
+                    {
+                        dgvBookReport.Rows[rowIndex].Cells["Availability"].Style.ForeColor = Color.FromArgb(182, 54, 42);
+                        dgvBookReport.Rows[rowIndex].Cells["Availability"].Style.Font = new Font("Segoe UI", 8.25F, FontStyle.Bold);
+                    }
                 }
             }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, $"Unable to generate the report from the database.\r\n{ex.Message}",
+                    "Report unavailable", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                if (requestId == _reportRequestId)
+                    btnGenerateReport.Enabled = true;
+            }
+        }
+
+        private async Task GenerateCsvAsync()
+        {
+            DateTime startDate = dtpRangeStart.Value.Date;
+            DateTime endDate = dtpRangeEnd.Value.Date;
+            if (startDate > endDate)
+            {
+                MessageBox.Show(this, "Choose a start date on or before the end date.",
+                    "Invalid date range", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            btnExportReport.Enabled = false;
+            try
+            {
+                string selectedSection = cmbSectionFilter.SelectedItem?.ToString() ?? "All Sections";
+                ManageReportSnapshot report = await _reportsService.GetReportAsync(
+                    "Custom", endDate, selectedSection,
+                    customStartDate: startDate,
+                    customEndDate: endDate);
+
+                using var dialog = new SaveFileDialog
+                {
+                    Title = "Generate Report CSV",
+                    Filter = "CSV Files (*.csv)|*.csv",
+                    DefaultExt = "csv",
+                    AddExtension = true,
+                    FileName = $"BOOKLAT_Report_{startDate:yyyyMMdd}_{endDate:yyyyMMdd}.csv"
+                };
+                if (dialog.ShowDialog(FindForm()) != DialogResult.OK)
+                    return;
+
+                StringBuilder csv = new();
+                csv.AppendLine("ISBN,Title,Author,Section,Available / Total,Availability,Borrowed in Period,Active Queue");
+                foreach (ManageReportBook book in report.Books.Where(book => book.BorrowCount > 0))
+                {
+                    string availability = book.AvailableCopies > 0 ? "Available" : "Unavailable";
+                    string[] fields =
+                    {
+                        EscapeCsv(book.Isbn),
+                        EscapeCsv(book.Title),
+                        EscapeCsv(book.Author),
+                        EscapeCsv(book.Section),
+                        EscapeCsv($"{book.AvailableCopies} / {book.TotalCopies}"),
+                        EscapeCsv(availability),
+                        EscapeCsv(book.BorrowCount.ToString()),
+                        EscapeCsv(book.QueueCount.ToString())
+                    };
+                    csv.AppendLine(string.Join(",", fields));
+                }
+
+                File.WriteAllText(dialog.FileName, csv.ToString(), Encoding.UTF8);
+                ActivityRecorded?.Invoke(this, $"Generated report CSV for {startDate:yyyy-MM-dd} to {endDate:yyyy-MM-dd}.");
+                MessageBox.Show(this, "Report CSV generated successfully.", "CSV Generated", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, $"Unable to generate the report CSV.\r\n{ex.Message}",
+                    "CSV generation failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                btnExportReport.Enabled = true;
+            }
+        }
+
+        private static string EscapeCsv(string? value)
+        {
+            string safe = value ?? string.Empty;
+            return safe.Contains(',') || safe.Contains('"') || safe.Contains('\r') || safe.Contains('\n')
+                ? $"\"{safe.Replace("\"", "\"\"")}\""
+                : safe;
         }
     }
 }

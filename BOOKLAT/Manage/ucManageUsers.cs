@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using BOOKLAT.Core.Manage;
+using BOOKLAT.UI.Common;
 using BOOKLAT.UI.Styling;
 
 namespace BOOKLAT.UI.Manage
@@ -26,7 +27,7 @@ namespace BOOKLAT.UI.Manage
         private readonly ucAddAdmin _addAdminControl = new();
         private readonly DataGridView _directoryGrid = new();
         private readonly Label _directoryCaption = new();
-        private readonly ComboBox _directoryFilter = new();
+        private readonly SegmentedPillToggle _directoryFilter = new();
         private readonly SplitContainer _directoryDetailsSplit = new();
         private ManageUserAccount? _selectedUser;
         private string _currentStaffRole = string.Empty;
@@ -169,7 +170,6 @@ namespace BOOKLAT.UI.Manage
             pnlSearchEditView.Controls.Remove(lblEditEmailCaption);
             pnlSearchEditView.Controls.Remove(txtEditEmail);
             pnlSearchEditView.Controls.Remove(btnConfirmUpdate);
-            pnlSearchEditView.Controls.Remove(btnVerifyBorrower);
             _directoryDetailsSplit.Panel2.AutoScroll = true;
             _directoryDetailsSplit.Panel2.BackColor = Color.White;
             _directoryDetailsSplit.Panel2.Controls.AddRange(new Control[]
@@ -181,8 +181,7 @@ namespace BOOKLAT.UI.Manage
                 txtEditName,
                 lblEditEmailCaption,
                 txtEditEmail,
-                btnConfirmUpdate,
-                btnVerifyBorrower
+                btnConfirmUpdate
             });
 
             _directoryCaption.AutoSize = true;
@@ -192,12 +191,9 @@ namespace BOOKLAT.UI.Manage
             _directoryCaption.Text = "Account directory · select a row to open";
             _directoryDetailsSplit.Panel1.Controls.Add(_directoryCaption);
 
-            _directoryFilter.DropDownStyle = ComboBoxStyle.DropDownList;
-            _directoryFilter.Font = new Font("Segoe UI", 9F);
-            _directoryFilter.Items.AddRange(new object[] { "All accounts", "Admin", "Borrower", "Needs verification" });
+            _directoryFilter.Segments = new[] { "All accounts", "Admins", "Borrowers" };
             _directoryFilter.SelectedIndex = 0;
-            _directoryFilter.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            _directoryFilter.Size = new Size(232, 28);
+            _directoryFilter.Size = new Size(360, 32);
             _directoryFilter.SelectedIndexChanged += (_, _) => RefreshDirectory();
             _directoryDetailsSplit.Panel1.Controls.Add(_directoryFilter);
 
@@ -261,7 +257,7 @@ namespace BOOKLAT.UI.Manage
                 _directoryDetailsSplit.SplitterDistance = targetDistance;
 
             _directoryFilter.Location = new Point(
-                Math.Max(8, _directoryDetailsSplit.Panel1.ClientSize.Width - _directoryFilter.Width - 8), 6);
+                Math.Max(8, _directoryDetailsSplit.Panel1.ClientSize.Width - _directoryFilter.Width - 8), 4);
             _directoryGrid.Location = new Point(8, 40);
             _directoryGrid.Size = new Size(
                 Math.Max(120, _directoryDetailsSplit.Panel1.ClientSize.Width - 16),
@@ -290,8 +286,6 @@ namespace BOOKLAT.UI.Manage
             txtEditEmail.Width = Math.Max(160, detailsWidth / 2 - 12);
             btnConfirmUpdate.Location = new Point(12, 200);
             btnConfirmUpdate.Size = new Size(180, 34);
-            btnVerifyBorrower.Location = new Point(202, 200);
-            btnVerifyBorrower.Size = new Size(190, 34);
             _directoryDetailsSplit.Panel2.AutoScrollMinSize = new Size(0, 246);
         }
 
@@ -301,12 +295,12 @@ namespace BOOKLAT.UI.Manage
                 return;
 
             string query = txtSearchUser.Text.Trim();
-            string filter = _directoryFilter.SelectedItem?.ToString() ?? "All accounts";
-            IEnumerable<ManageUserAccount> matches = _users;
-            if (filter == "Admin" || filter == "Borrower")
-                matches = matches.Where(account => account.AccountType == filter);
-            else if (filter == "Needs verification")
-                matches = matches.Where(account => account.AccountType == "Borrower" && !account.IsVerified);
+            string filter = _directoryFilter.SelectedText;
+            IEnumerable<ManageUserAccount> matches = _users.Where(account => account.IsActive);
+            if (filter == "Admins")
+                matches = matches.Where(account => account.AccountType == "Admin");
+            else if (filter == "Borrowers")
+                matches = matches.Where(account => account.AccountType == "Borrower");
 
             if (!string.IsNullOrWhiteSpace(query))
             {
@@ -328,7 +322,7 @@ namespace BOOKLAT.UI.Manage
                     account.Id,
                     account.AccountType,
                     account.Role,
-                    account.IsActive ? "Active" : "Inactive");
+                    account.AccountType == "Borrower" && !account.IsVerified ? "For approval" : "Active");
                 _directoryGrid.Rows[rowIndex].Tag = account;
             }
         }
@@ -482,7 +476,6 @@ namespace BOOKLAT.UI.Manage
                 }
             };
             btnConfirmUpdate.Click += async (_, _) => await UpdateSelectedUserAsync();
-            btnVerifyBorrower.Click += async (_, _) => await VerifySelectedBorrowerAsync();
             btnConfirmDeletion.Click += async (_, _) => await DeactivateSelectedBorrowerAsync();
         }
 
@@ -570,10 +563,13 @@ namespace BOOKLAT.UI.Manage
             lblUserSubInfo.Text = $"{user.Id} · {user.Email}";
             lblRoleBadge.Text = $"{user.AccountType} · {user.Role}";
 
-            lblRegisteredLabel.Text = user.IsActive ? "Active" : "Inactive";
-            lblRegisteredLabel.ForeColor = user.IsActive
-                ? Color.FromArgb(24, 128, 68)
-                : Color.FromArgb(182, 54, 42);
+            bool pendingApproval = user.AccountType == "Borrower" && user.IsActive && !user.IsVerified;
+            lblRegisteredLabel.Text = pendingApproval ? "For approval" : user.IsActive ? "Active" : "Inactive";
+            lblRegisteredLabel.ForeColor = pendingApproval
+                ? Color.FromArgb(180, 110, 0)
+                : user.IsActive
+                    ? Color.FromArgb(24, 128, 68)
+                    : Color.FromArgb(182, 54, 42);
 
             lblCreditCaption.Text = user.AccountType == "Borrower" ? "CREDIT SCORE" : "ACCOUNT GROUP";
             lblCreditScore.Text = user.AccountType == "Borrower"
@@ -581,12 +577,13 @@ namespace BOOKLAT.UI.Manage
                 : "Library staff";
             lblEmailStatusCaption.Text = user.AccountType == "Borrower" ? "VERIFICATION" : "ACCOUNT TYPE";
             lblEmailVerified.Text = user.AccountType == "Borrower"
-                ? (user.IsVerified ? "Verified" : "Needs verification")
+                ? !user.IsActive ? "Inactive" : user.IsVerified ? "Verified" : "Needs verification"
                 : "Admin";
-            lblEmailVerified.ForeColor = user.AccountType == "Borrower" && !user.IsVerified
+            lblEmailVerified.ForeColor = user.AccountType == "Borrower" && user.IsActive && !user.IsVerified
                 ? Color.FromArgb(180, 110, 0)
-                : Color.FromArgb(24, 128, 68);
-            btnVerifyBorrower.Visible = user.AccountType == "Borrower" && user.IsActive && !user.IsVerified;
+                : user.AccountType == "Borrower" && !user.IsActive
+                    ? Color.FromArgb(182, 54, 42)
+                    : Color.FromArgb(24, 128, 68);
 
             txtEditName.Text = user.FullName;
             txtEditEmail.Text = user.Email;
@@ -645,7 +642,6 @@ namespace BOOKLAT.UI.Manage
             lblDeactivateTargetInfo.Text = "Search for a borrower to view deactivation eligibility.";
             lblDeactivateBody.Text = "Unreturned loans and pending penalties must be resolved first.";
             btnConfirmDeletion.Enabled = false;
-            btnVerifyBorrower.Visible = false;
         }
 
         private async Task UpdateSelectedUserAsync()
@@ -696,30 +692,6 @@ namespace BOOKLAT.UI.Manage
             {
                 MessageBox.Show(this, $"Unable to update account.\r\n{ex.Message}",
                     "Update failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
-        }
-
-        private async Task VerifySelectedBorrowerAsync()
-        {
-            if (_selectedUser == null || _selectedUser.AccountType != "Borrower") return;
-            DialogResult confirm = MessageBox.Show(this,
-                $"Confirm that you checked the borrower's ID and verified {_selectedUser.FullName}? Borrowing will be enabled.",
-                "Verify borrower", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
-                MessageBoxDefaultButton.Button2);
-            if (confirm != DialogResult.Yes) return;
-
-            try
-            {
-                string borrowerId = _selectedUser.Id;
-                string borrowerName = _selectedUser.FullName;
-                await _service.VerifyBorrowerAsync(borrowerId);
-                await LoadUsersAsync();
-                ActivityRecorded?.Invoke(this, $"Verified borrower: {borrowerName} ({borrowerId})");
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(this, $"Unable to verify borrower.\r\n{ex.Message}",
-                    "Verification failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 

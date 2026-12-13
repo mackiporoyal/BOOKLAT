@@ -6,7 +6,9 @@ using System.Drawing.Drawing2D;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using System.Windows.Forms;
+using BOOKLAT.Core.Manage;
 using BOOKLAT.UI.Styling;
 
 namespace BOOKLAT.UI.Manage
@@ -28,7 +30,9 @@ namespace BOOKLAT.UI.Manage
     {
         private readonly List<ActivityLogEntry> _entries = new();
         private readonly Dictionary<string, System.Windows.Forms.Button> _switchButtons = new();
+        private readonly ManageActivityLogService _activityLogService = new();
         private string _activeFilter = "All"; // "All", "Borrower", "StaffLibrary"
+        private int _staffId;
 
         public IReadOnlyList<ActivityLogEntry> Entries => _entries;
 
@@ -39,7 +43,6 @@ namespace BOOKLAT.UI.Manage
             BooklatTheme.ApplyButtonStyle(btnSearch, ButtonRole.Primary);
             BooklatTheme.ApplyButtonStyle(btnClearSearch, ButtonRole.Secondary);
             BuildSegmentedSwitch();
-            SeedInitialEntries();
             WireEvents();
             ApplyFilter("All");
         }
@@ -152,46 +155,6 @@ namespace BOOKLAT.UI.Manage
             ReloadLogGrid();
         }
 
-        private void SeedInitialEntries()
-        {
-            _entries.Clear();
-            DateTime now = DateTime.Now;
-
-            _entries.AddRange(
-            [
-                new ActivityLogEntry(
-                    now.AddMinutes(-40),
-                    ActivityLogStream.StaffLibrary,
-                    "bSales · Librarian",
-                    "Added Book & Copy",
-                    "Added 'Physics for Scientists' | ISBN: 978-0-00-000001-0 | Acc No.: ACC-001 | Section: Circulation."),
-                new ActivityLogEntry(
-                    now.AddMinutes(-28),
-                    ActivityLogStream.Borrower,
-                    "Juan Dela Cruz (STU-2025-014)",
-                    "Borrowed Book",
-                    "Checked out 'Clean Code' (ISBN: 978-0-13-235088-4) | Due in 7 days."),
-                new ActivityLogEntry(
-                    now.AddMinutes(-19),
-                    ActivityLogStream.Borrower,
-                    "Maria Santos (STU-2025-089)",
-                    "Joined Pickup Queue",
-                    "Queued for 'Discrete Mathematics' (ISBN: 978-1-25-967651-2) | Queue position #1."),
-                new ActivityLogEntry(
-                    now.AddMinutes(-11),
-                    ActivityLogStream.StaffLibrary,
-                    "bSales · Librarian",
-                    "Generated Report",
-                    "Generated Daily book holdings summary for STI College Balagtas."),
-                new ActivityLogEntry(
-                    now.AddMinutes(-4),
-                    ActivityLogStream.Borrower,
-                    "Carlo Mendoza (STU-2024-112)",
-                    "Returned Book",
-                    "Returned 'Kasaysayan ng Pilipinas' (ISBN: 978-9-71-000042-1) | Condition: Good.")
-            ]);
-        }
-
         private void WireEvents()
         {
             btnSearch.Click += (_, _) => ReloadLogGrid();
@@ -213,27 +176,68 @@ namespace BOOKLAT.UI.Manage
             btnExportCsv.Click += (_, _) => ExportVisibleEntriesToCsv();
         }
 
-        public void RecordActivity(
+        public void SetCurrentStaffId(int staffId) => _staffId = staffId;
+
+        public async Task LoadEntriesAsync()
+        {
+            try
+            {
+                IReadOnlyList<ManageActivityLogItem> entries = await _activityLogService.GetRecentAsync();
+                _entries.Clear();
+                _entries.AddRange(entries.Select(entry => new ActivityLogEntry(
+                    entry.Timestamp,
+                    string.Equals(entry.Stream, "Borrower", StringComparison.OrdinalIgnoreCase)
+                        ? ActivityLogStream.Borrower
+                        : ActivityLogStream.StaffLibrary,
+                    entry.Actor,
+                    entry.Action,
+                    entry.Details)));
+                ReloadLogGrid();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, $"Unable to load the activity log from the database.\r\n{ex.Message}",
+                    "Activity log unavailable", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        public async void RecordActivity(
             string details,
             string category = "StaffLibrary",
             string action = "Activity Recorded",
             string? actor = null,
             ActivityLogStream? stream = null)
         {
-            if (string.IsNullOrWhiteSpace(details))
+            if (string.IsNullOrWhiteSpace(details)) return;
+            if (_staffId <= 0)
+            {
+                MessageBox.Show(this, "Sign in as staff before recording activity.",
+                    "Activity log unavailable", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
+            }
 
             ActivityLogStream resolvedStream = stream ?? InferStream(category, details);
             string resolvedAction = InferAction(action, details);
-
-            _entries.Insert(0, new ActivityLogEntry(
-                Timestamp: DateTime.Now,
-                Stream: resolvedStream,
-                Actor: string.IsNullOrWhiteSpace(actor) ? "bSales · Librarian" : actor.Trim(),
-                Action: resolvedAction,
-                Details: details.Trim()));
-
+            ActivityLogEntry entry = new(
+                DateTime.Now,
+                resolvedStream,
+                string.IsNullOrWhiteSpace(actor) ? "Staff" : actor.Trim(),
+                resolvedAction,
+                details.Trim());
+            _entries.Insert(0, entry);
             ReloadLogGrid();
+
+            try
+            {
+                await _activityLogService.RecordAsync(_staffId, resolvedStream.ToString(), resolvedAction, details.Trim());
+            }
+            catch (Exception ex)
+            {
+                _entries.Remove(entry);
+                ReloadLogGrid();
+                MessageBox.Show(this, $"The activity could not be saved to the database.\r\n{ex.Message}",
+                    "Activity log save failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private static ActivityLogStream InferStream(string category, string details)

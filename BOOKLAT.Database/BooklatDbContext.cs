@@ -23,6 +23,7 @@ namespace BOOKLAT.Database
         public DbSet<BookCopy> BookCopies => Set<BookCopy>();
         public DbSet<BookMaster> BookMasters => Set<BookMaster>();
         public DbSet<BorrowQueue> BorrowQueues => Set<BorrowQueue>();
+        public DbSet<BorrowRequest> BorrowRequests => Set<BorrowRequest>();
         public DbSet<BorrowTransaction> BorrowTransactions => Set<BorrowTransaction>();
         public DbSet<Borrower> Borrowers => Set<Borrower>();
         public DbSet<Category> Categories => Set<Category>();
@@ -107,11 +108,41 @@ namespace BOOKLAT.Database
                 entity.HasOne(e => e.Borrower)
                     .WithMany(b => b.BorrowQueues)
                     .HasForeignKey(e => e.BorrowerId)
+                    .HasPrincipalKey(b => b.SchoolId)
                     .OnDelete(DeleteBehavior.Restrict);
 
                 entity.HasOne(e => e.BookMaster)
                     .WithMany(b => b.BorrowQueues)
                     .HasForeignKey(e => e.Isbn)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<BorrowRequest>(entity =>
+            {
+                entity.HasKey(request => request.Id);
+                entity.Property(request => request.Status).IsRequired().HasMaxLength(24);
+                entity.Property(request => request.RejectReason).HasMaxLength(250);
+                entity.HasIndex(request => request.BorrowerId);
+                entity.HasIndex(request => request.Isbn);
+                entity.HasIndex(request => request.AccessionNumber);
+                entity.HasIndex(request => request.Status);
+
+                entity.HasOne(request => request.Borrower)
+                    .WithMany(borrower => borrower.BorrowRequests)
+                    .HasForeignKey(request => request.BorrowerId)
+                    .HasPrincipalKey(borrower => borrower.SchoolId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(request => request.BookMaster)
+                    .WithMany(book => book.BorrowRequests)
+                    .HasForeignKey(request => request.Isbn)
+                    .OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(request => request.BookCopy)
+                    .WithMany(copy => copy.BorrowRequests)
+                    .HasForeignKey(request => request.AccessionNumber)
+                    .OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(request => request.ReviewedByStaff)
+                    .WithMany()
+                    .HasForeignKey(request => request.ReviewedByStaffId)
                     .OnDelete(DeleteBehavior.Restrict);
             });
 
@@ -139,6 +170,7 @@ namespace BOOKLAT.Database
                 entity.HasOne(e => e.Borrower)
                     .WithMany(b => b.BorrowTransactions)
                     .HasForeignKey(e => e.BorrowerId)
+                    .HasPrincipalKey(b => b.SchoolId)
                     .OnDelete(DeleteBehavior.Restrict);
 
                 entity.HasOne(e => e.ProcessedByStaff)
@@ -150,6 +182,7 @@ namespace BOOKLAT.Database
             modelBuilder.Entity<Borrower>(entity =>
             {
                 entity.HasKey(e => e.Id);
+                entity.HasAlternateKey(e => e.SchoolId);
             });
 
             modelBuilder.Entity<Category>(entity =>

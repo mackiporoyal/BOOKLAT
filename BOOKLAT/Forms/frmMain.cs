@@ -51,7 +51,20 @@ namespace BOOKLAT.UI
             UpdateClockLabel();
             tmrClock.Enabled = true;
 
-            Load += (_, _) => openDashboard();
+            Load += (_, _) =>
+            {
+                try
+                {
+                    ThesisPdfHosting.Start();
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(this,
+                        $"Thesis PDF downloads are unavailable: {ex.Message}\r\nThe rest of the library app will continue to work.",
+                        "Thesis PDF hosting", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+                openDashboard();
+            };
         }
 
         private void UpdateClockLabel()
@@ -175,6 +188,7 @@ namespace BOOKLAT.UI
             _scanView?.Dispose();
             _returnView?.Dispose();
             _manageView?.Dispose();
+            ThesisPdfHosting.Stop();
             _navRegularFont.Dispose();
             _navBoldFont.Dispose();
             base.OnFormClosed(e);

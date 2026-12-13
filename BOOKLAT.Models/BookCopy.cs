@@ -6,6 +6,8 @@ namespace BOOKLAT.Models
     public static class BookCopyStatuses
     {
         public const string Available = "Available";
+        public const string QueueReady = "QueueReady";
+        public const string BorrowRequestPending = "BorrowRequestPending";
         public const string Borrowed = "Borrowed";
         public const string ReturnPending = "ReturnPending";
         public const string Damaged = "Damaged";
@@ -26,5 +28,6 @@ namespace BOOKLAT.Models
         public BookMaster? BookMaster { get; set; }
         public Section? Section { get; set; }
         public ICollection<BorrowTransaction> BorrowTransactions { get; set; } = new List<BorrowTransaction>();
+        public ICollection<BorrowRequest> BorrowRequests { get; set; } = new List<BorrowRequest>();
     }
 }

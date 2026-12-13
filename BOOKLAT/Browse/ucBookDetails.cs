@@ -21,7 +21,8 @@ namespace BOOKLAT.UI.Browse
         string BorrowerName,
         string JoinedText,
         string Status,
-        bool IsReadyForPickup);
+        bool IsReadyForPickup,
+        string? PickupDeadlineText = null);
 
     public partial class ucBookDetails : UserControl
     {
@@ -361,7 +362,8 @@ namespace BOOKLAT.UI.Browse
                     QueueEntry.Mask(entry.BorrowerFirstName, entry.BorrowerLastName),
                     entry.QueuedAt.ToString("MMM d, h:mm tt"),
                     entry.IsNotified ? "Ready for pickup" : "Waiting",
-                    entry.IsNotified)).ToList();
+                    entry.IsNotified,
+                    entry.NotifiedAt?.AddHours(BOOKLAT.Models.BorrowQueue.PickupHoldHours).ToString("MMM d, h:mm tt"))).ToList();
             }
             catch (Exception ex)
             {
@@ -535,25 +537,25 @@ namespace BOOKLAT.UI.Browse
                 return;
             }
 
-            if (available > 1 && !hasQueue)
+            if (available > 0 && !hasQueue)
             {
-                _btnPrimaryAction.Enabled = false;
-                _btnPrimaryAction.Cursor = Cursors.Default;
-                _btnPrimaryAction.Text = "Available";
-                BooklatTheme.ApplyButtonStyle(_btnPrimaryAction, ButtonRole.Secondary);
+                _btnPrimaryAction.Enabled = true;
+                _btnPrimaryAction.Cursor = Cursors.Hand;
+                _btnPrimaryAction.Text = "Borrow request";
+                BooklatTheme.ApplyButtonStyle(_btnPrimaryAction, ButtonRole.Primary);
                 _btnPrimaryAction.Font = BooklatTheme.BoldFont;
-                _btnPrimaryAction.BackColor = Color.FromArgb(222, 245, 231);
-                _btnPrimaryAction.ForeColor = BooklatTheme.Success;
-                _btnPrimaryAction.FlatAppearance.BorderColor = BooklatTheme.Success;
+                _btnPrimaryAction.BackColor = BooklatTheme.AccentGold;
+                _btnPrimaryAction.ForeColor = BooklatTheme.Primary;
+                _btnPrimaryAction.FlatAppearance.BorderColor = BooklatTheme.Primary;
                 _btnPrimaryAction.FlatAppearance.BorderSize = 1;
 
                 _lblAvailabilityBadge.BackColor = Color.FromArgb(222, 245, 231);
                 _lblAvailabilityBadge.ForeColor = BooklatTheme.Success;
-                _lblAvailabilityBadge.Text = "Available";
-                _lblCopiesBreakdown.Text = $"{available} of {total} copies on the shelf\nLocate on shelf and scan at kiosk";
+                _lblAvailabilityBadge.Text = "Available — request to borrow";
+                _lblCopiesBreakdown.Text = $"{available} of {total} copies on the shelf\nSubmit a borrow request for librarian approval";
 
-                _lblDetailPickupValue.Text = "On shelf";
-                _lblDetailPickupSub.Text = "No queue — ready to scan";
+                _lblDetailPickupValue.Text = "Borrow request";
+                _lblDetailPickupSub.Text = "Librarian approval required";
 
                 StyleLocateButton(highlight: true);
                 return;
@@ -619,12 +621,19 @@ namespace BOOKLAT.UI.Browse
                 if (form.ShowDialog(FindForm()) == DialogResult.OK &&
                     string.Equals(_book?.Isbn, requestedBook.Isbn, StringComparison.OrdinalIgnoreCase))
                 {
-                    await RefreshQueueAsync(requestedBook);
+                    if (scannedBook.AvailableCopies > 0 && scannedBook.QueueCount == 0)
+                    {
+                        LoadBook(requestedBook with { AvailableCopies = Math.Max(0, requestedBook.AvailableCopies - 1) });
+                    }
+                    else
+                    {
+                        await RefreshQueueAsync(requestedBook);
+                    }
                 }
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, $"Could not join the queue: {ex.Message}", "Queue unavailable", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(this, $"Could not submit the borrowing request: {ex.Message}", "Borrowing request unavailable", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally
             {
@@ -646,7 +655,7 @@ namespace BOOKLAT.UI.Browse
                 : _queueLoadError != null
                     ? $"Could not load queue: {_queueLoadError}"
                     : ready?.IsReadyForPickup == true
-                        ? "Pickup notification recorded. Contact the library to confirm your 12-hour pickup deadline."
+                        ? $"Reserved copy pickup deadline: {ready.PickupDeadlineText ?? "within 12 hours"}. Bring your borrower ID to the library desk for checkout."
                         : ready != null
                             ? "Queue places are assigned in order. The pickup window starts when a copy is assigned."
                             : "No borrowers waiting — locate the book on the floor map and scan it to borrow.";

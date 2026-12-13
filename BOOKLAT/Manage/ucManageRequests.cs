@@ -22,7 +22,8 @@ namespace BOOKLAT.UI.Manage
         string Status,
         string Notes,
         int? QueueId = null,
-        int? TransactionId = null);
+        int? TransactionId = null,
+        int? BorrowRequestId = null);
 
     public sealed partial class ucManageRequests : UserControl
     {
@@ -55,8 +56,8 @@ namespace BOOKLAT.UI.Manage
             pnlFilterSwitchHost.Controls.Clear();
             _filterSwitchButtons.Clear();
 
-            string[] labels = { "All", "Book queue", "New accounts", "Returns" };
-            string[] filterKeys = { "All", "Book Queue", "New Account", "Return Request" };
+            string[] labels = { "All", "Borrow req.", "Book queue", "New accounts", "Returns" };
+            string[] filterKeys = { "All", "Borrow Request", "Book Queue", "New Account", "Return Request" };
 
             int width = pnlFilterSwitchHost.Width > 0 ? pnlFilterSwitchHost.Width : 368;
             int height = pnlFilterSwitchHost.Height > 0 ? pnlFilterSwitchHost.Height : 34;
@@ -216,8 +217,8 @@ namespace BOOKLAT.UI.Manage
             {
                 IReadOnlyList<ManageRequestItem> requests = await _requestService.GetRequestsAsync();
                 _requests.Clear();
-                _requests.AddRange(requests.Select(request => new SampleRequestItem(
-                    request.RequestId,
+                _requests.AddRange(requests.Select((request, index) => new SampleRequestItem(
+                    FormatRequestId(request, index + 1),
                     request.RequestType,
                     request.BorrowerId,
                     request.BorrowerName,
@@ -226,7 +227,8 @@ namespace BOOKLAT.UI.Manage
                     request.Status,
                     request.Notes,
                     request.QueueId,
-                    request.TransactionId)));
+                    request.TransactionId,
+                    request.BorrowRequestId)));
                 ApplyFilter(_activeFilter);
             }
             catch (Exception ex)
@@ -236,6 +238,19 @@ namespace BOOKLAT.UI.Manage
                 MessageBox.Show(this, $"Unable to load requests from the database.\r\n{ex.Message}",
                     "Requests unavailable", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
+        }
+
+        private static string FormatRequestId(ManageRequestItem request, int fallbackId)
+        {
+            return request.RequestType switch
+            {
+                "Book Queue" when request.QueueId.HasValue => $"QUEUE-{request.QueueId.Value:D4}",
+                "Borrow Request" when request.BorrowRequestId.HasValue => $"BORROW-{request.BorrowRequestId.Value:D4}",
+                "Return Request" when request.TransactionId.HasValue => $"RETURN-{request.TransactionId.Value:D4}",
+                "New Account" when !string.IsNullOrWhiteSpace(request.BorrowerId) => $"ACCOUNT-{request.BorrowerId}",
+                _ when !string.IsNullOrWhiteSpace(request.RequestId) => request.RequestId,
+                _ => $"REQUEST-{fallbackId:D4}"
+            };
         }
 
         private void WireEvents()
@@ -345,8 +360,8 @@ namespace BOOKLAT.UI.Manage
                 statusCell.Style.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
                 statusCell.Style.ForeColor = req.Status switch
                 {
-                    "Ready for pickup" => Color.FromArgb(24, 128, 68),
-                    "Rejected" => Color.FromArgb(182, 54, 42),
+                    "Ready for pickup" or "Approved" => Color.FromArgb(24, 128, 68),
+                    "Rejected" or "Cancelled" => Color.FromArgb(182, 54, 42),
                     _ => Color.FromArgb(180, 110, 0)
                 };
             }
@@ -515,12 +530,16 @@ namespace BOOKLAT.UI.Manage
                 .ToList();
             bool oneCategory = selected.Count > 0 && selected.Select(request => request.RequestType).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1;
             bool isPending = selected.Count > 0 && selected.All(request => string.Equals(request.Status, "Pending", StringComparison.OrdinalIgnoreCase));
-            bool hasStaffSession = _currentStaffId > 0;
-            bool canAct = oneCategory && isPending && hasStaffSession;
             string? type = oneCategory ? selected[0].RequestType : null;
+            bool isReadyQueue = type == "Book Queue" && selected.All(request => string.Equals(request.Status, "Ready for pickup", StringComparison.OrdinalIgnoreCase));
+            bool hasStaffSession = _currentStaffId > 0;
+            bool canApprove = oneCategory && (isPending || isReadyQueue) && hasStaffSession;
+            bool canReject = oneCategory && isPending && hasStaffSession;
             btnApproveReq.Text = type switch
             {
+                "Book Queue" when isReadyQueue => "Check out copy",
                 "Book Queue" => "Mark ready",
+                "Borrow Request" => "Approve borrow",
                 "New Account" => "Verify account",
                 "Return Request" => "Accept return",
                 _ => "Approve"
@@ -528,6 +547,7 @@ namespace BOOKLAT.UI.Manage
             btnRejectReq.Text = type switch
             {
                 "Book Queue" => "Remove queue",
+                "Borrow Request" => "Reject borrow",
                 "New Account" => "Reject account",
                 "Return Request" => "Reject return",
                 _ => "Reject"
@@ -535,14 +555,14 @@ namespace BOOKLAT.UI.Manage
             bool isReturn = type == "Return Request";
             lblReturnCondition.Visible = isReturn;
             cmbReturnCondition.Visible = isReturn;
-            btnApproveReq.Enabled = canAct;
-            btnRejectReq.Enabled = canAct;
+            btnApproveReq.Enabled = canApprove;
+            btnRejectReq.Enabled = canReject;
 
-            btnApproveReq.BackColor = canAct
+            btnApproveReq.BackColor = canApprove
                 ? Color.FromArgb(24, 128, 68)
                 : Color.FromArgb(168, 204, 182);
 
-            btnRejectReq.BackColor = canAct
+            btnRejectReq.BackColor = canReject
                 ? Color.FromArgb(182, 54, 42)
                 : Color.FromArgb(228, 168, 162);
             LayoutDetailCardButtons();
@@ -552,7 +572,7 @@ namespace BOOKLAT.UI.Manage
             int rightPad = 12;
             int gap = 10;
             int panelWidth = pnlTopBar.ClientSize.Width;
-            int switchWidth = Math.Min(368, Math.Max(200, panelWidth / 3));
+            int switchWidth = Math.Min(450, Math.Max(200, panelWidth / 3));
             int switchHeight = pnlFilterSwitchHost.Height;
             int targetX = panelWidth - rightPad - switchWidth;
             int centeredY = Math.Max(0, (pnlTopBar.ClientSize.Height - switchHeight) / 2);
@@ -588,6 +608,11 @@ namespace BOOKLAT.UI.Manage
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
+            bool isReadyQueue = selected[0].RequestType == "Book Queue" &&
+                selected.All(request => string.Equals(request.Status, "Ready for pickup", StringComparison.OrdinalIgnoreCase));
+            bool canProcess = selected.All(request => string.Equals(request.Status, "Pending", StringComparison.OrdinalIgnoreCase)) ||
+                (approve && isReadyQueue);
+            if (!canProcess) return;
 
             if (!approve && selected[0].RequestType == "New Account" &&
                 MessageBox.Show(this,
@@ -599,20 +624,35 @@ namespace BOOKLAT.UI.Manage
                     "Remove the selected borrower(s) from this book's queue?",
                     "Remove queue entries", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
                 return;
+            if (!approve && selected[0].RequestType == "Borrow Request" &&
+                MessageBox.Show(this,
+                    "Reject the selected borrow request(s) and release their reserved copies?",
+                    "Reject borrow requests", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                return;
 
             int processedCount = 0;
             try
             {
                 foreach (SampleRequestItem request in selected)
                 {
-                    if (!string.Equals(request.Status, "Pending", StringComparison.OrdinalIgnoreCase)) continue;
+                    bool readyQueue = request.RequestType == "Book Queue" &&
+                        string.Equals(request.Status, "Ready for pickup", StringComparison.OrdinalIgnoreCase);
+                    if (!string.Equals(request.Status, "Pending", StringComparison.OrdinalIgnoreCase) && !readyQueue) continue;
                     switch (request.RequestType)
                     {
                         case "Book Queue" when request.QueueId.HasValue:
-                            if (approve)
+                            if (approve && readyQueue)
+                                await _requestService.CheckoutQueueEntryAsync(request.QueueId.Value, _currentStaffId);
+                            else if (approve)
                                 await _requestService.MarkQueueReadyAsync(request.QueueId.Value);
                             else
                                 await _requestService.RemoveQueueEntryAsync(request.QueueId.Value);
+                            break;
+                        case "Borrow Request" when request.BorrowRequestId.HasValue:
+                            if (approve)
+                                await _requestService.ApproveBorrowRequestAsync(request.BorrowRequestId.Value, _currentStaffId);
+                            else
+                                await _requestService.RejectBorrowRequestAsync(request.BorrowRequestId.Value, _currentStaffId);
                             break;
                         case "New Account":
                             if (approve)

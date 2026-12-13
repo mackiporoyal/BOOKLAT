@@ -72,7 +72,7 @@ namespace BOOKLAT.Database
             // 4. Borrowers
             var studentOne = new Borrower
             {
-                Id = "02000123456",
+                SchoolId = "02000123456",
                 FirstName = "Juan",
                 LastName = "Dela Cruz",
                 Email = "juan.delacruz@sti.edu.ph",
@@ -85,7 +85,7 @@ namespace BOOKLAT.Database
 
             var studentTwo = new Borrower
             {
-                Id = "02000123457",
+                SchoolId = "02000123457",
                 FirstName = "Ana",
                 LastName = "Cruz",
                 Email = "ana.cruz@sti.edu.ph",
@@ -260,7 +260,7 @@ namespace BOOKLAT.Database
             var txActiveCleanCode = new BorrowTransaction
             {
                 AccessionNumber = copyCleanCode1.AccessionNumber,
-                BorrowerId = studentOne.Id,
+                BorrowerId = studentOne.SchoolId,
                 ProcessedByStaffId = librarian.Id,
                 BorrowedAt = seedNow.AddDays(-2),
                 DueDate = seedNow.AddDays(3),
@@ -270,7 +270,7 @@ namespace BOOKLAT.Database
             var txPendingPhysics = new BorrowTransaction
             {
                 AccessionNumber = copyPhysicsPending.AccessionNumber,
-                BorrowerId = studentOne.Id,
+                BorrowerId = studentOne.SchoolId,
                 ProcessedByStaffId = librarian.Id,
                 BorrowedAt = seedNow.AddDays(-7),
                 DueDate = seedNow.AddDays(-2),
@@ -283,7 +283,7 @@ namespace BOOKLAT.Database
             var txPendingDiscrete = new BorrowTransaction
             {
                 AccessionNumber = copyDiscretePending.AccessionNumber,
-                BorrowerId = studentTwo.Id,
+                BorrowerId = studentTwo.SchoolId,
                 ProcessedByStaffId = librarian.Id,
                 BorrowedAt = seedNow.AddDays(-10),
                 DueDate = seedNow.AddDays(-3),
@@ -307,7 +307,7 @@ namespace BOOKLAT.Database
             // 9. Borrow Queue entry for zero-available title
             db.BorrowQueues.Add(new BorrowQueue
             {
-                BorrowerId = studentOne.Id,
+                BorrowerId = studentOne.SchoolId,
                 Isbn = discreteMath.Isbn,
                 QueuedAt = seedNow.AddHours(-3),
                 Notified = false

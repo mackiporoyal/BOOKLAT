@@ -2,7 +2,8 @@
 
 public class Borrower
 {
-    public string Id { get; set; } = string.Empty;
+    public int Id { get; set; }
+    public string SchoolId { get; set; } = string.Empty;
     public string FirstName { get; set; } = string.Empty;
     public string LastName { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
@@ -13,5 +14,6 @@ public class Borrower
     public bool IdVerificationStatus { get; set; }
 
     public ICollection<BorrowQueue> BorrowQueues { get; set; } = new List<BorrowQueue>();
+    public ICollection<BorrowRequest> BorrowRequests { get; set; } = new List<BorrowRequest>();
     public ICollection<BorrowTransaction> BorrowTransactions { get; set; } = new List<BorrowTransaction>();
 }

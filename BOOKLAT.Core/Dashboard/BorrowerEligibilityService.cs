@@ -73,7 +73,7 @@ namespace BOOKLAT.Core.Dashboard
 
             var borrower = await db.Borrowers
                 .AsNoTracking()
-                .FirstOrDefaultAsync(b => b.Id == trimmedId, ct);
+                .FirstOrDefaultAsync(b => b.SchoolId == trimmedId, ct);
 
             if (borrower is null)
             {
@@ -85,7 +85,7 @@ namespace BOOKLAT.Core.Dashboard
 
             var transactions = await db.BorrowTransactions
                 .AsNoTracking()
-                .Where(t => t.BorrowerId == borrower.Id)
+                .Where(t => t.BorrowerId == borrower.SchoolId)
                 .Select(t => new
                 {
                     t.AccessionNumber,
@@ -127,7 +127,7 @@ namespace BOOKLAT.Core.Dashboard
 
             return new BorrowerEligibilityDto(
                 IsRegistered: true,
-                BorrowerId: borrower.Id,
+                BorrowerId: borrower.SchoolId,
                 FullName: $"{borrower.FirstName} {borrower.LastName}".Trim(),
                 Role: borrower.Role,
                 Email: borrower.Email,

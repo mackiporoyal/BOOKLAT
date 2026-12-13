@@ -73,8 +73,8 @@ namespace BOOKLAT.Core.Return
             await using BooklatDbContext db = _contextFactory();
             var borrower = await db.Borrowers
                 .AsNoTracking()
-                .Where(b => b.Id == normalizedId)
-                .Select(b => new { b.Id, b.FirstName, b.LastName })
+                .Where(b => b.SchoolId == normalizedId)
+                .Select(b => new { b.SchoolId, b.FirstName, b.LastName })
                 .FirstOrDefaultAsync(cancellationToken);
 
             if (borrower is null)
@@ -85,7 +85,7 @@ namespace BOOKLAT.Core.Return
 
             var transactions = await db.BorrowTransactions
                 .AsNoTracking()
-                .Where(t => t.BorrowerId == borrower.Id)
+                .Where(t => t.BorrowerId == borrower.SchoolId)
                 .OrderByDescending(t => t.ReturnRequestedAt ?? t.ReturnedAt ?? t.BorrowedAt)
                 .Select(t => new
                 {
@@ -121,7 +121,9 @@ namespace BOOKLAT.Core.Return
                 .ToArray();
 
             ReturnHistoryDto[] history = transactions
-                .Where(t => IsHistoryStatus(t.Status) || IsCopyReturnPending(t.CopyStatus) || !string.IsNullOrWhiteSpace(t.RejectReason))
+                .Where(t => IsHistoryStatus(t.Status) ||
+                    (IsCopyReturnPending(t.CopyStatus) && !IsActiveStatus(t.Status)) ||
+                    !string.IsNullOrWhiteSpace(t.RejectReason))
                 .Select(t => new ReturnHistoryDto(
                     t.Title,
                     !string.IsNullOrWhiteSpace(t.RejectReason)
@@ -135,7 +137,7 @@ namespace BOOKLAT.Core.Return
 
             return new ReturnLookupResult(
                 true,
-                borrower.Id,
+                borrower.SchoolId,
                 $"{borrower.FirstName} {borrower.LastName}".Trim(),
                 activeLoans,
                 history);
@@ -206,7 +208,7 @@ namespace BOOKLAT.Core.Return
 
             await using BooklatDbContext db = _contextFactory();
             Borrower borrower = await db.Borrowers
-                .FirstOrDefaultAsync(b => b.Id == normalizedId, cancellationToken)
+                .FirstOrDefaultAsync(b => b.SchoolId == normalizedId, cancellationToken)
                 ?? throw new InvalidOperationException($"Borrower '{normalizedId}' was not found.");
 
             borrower.CreditScore = AdjustCreditScore(borrower.CreditScore ?? 0, isOnTime);
@@ -290,7 +292,8 @@ namespace BOOKLAT.Core.Return
                 .FirstOrDefaultAsync(t => t.Id == transactionId, cancellationToken)
                 ?? throw new InvalidOperationException($"Borrow transaction {transactionId} was not found.");
 
-            if (!string.Equals(transaction.Status, BorrowTransactionStatuses.ReturnPending, StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(transaction.Status, BorrowTransactionStatuses.ReturnPending, StringComparison.OrdinalIgnoreCase) &&
+                !IsCopyReturnPending(transaction.BookCopy?.Status ?? string.Empty))
             {
                 throw new InvalidOperationException(
                     $"Borrow transaction {transactionId} has no pending return request to process.");
@@ -341,7 +344,7 @@ namespace BOOKLAT.Core.Return
             }
 
             Borrower borrower = await db.Borrowers
-                .FirstOrDefaultAsync(b => b.Id == transaction.BorrowerId, cancellationToken)
+                .FirstOrDefaultAsync(b => b.SchoolId == transaction.BorrowerId, cancellationToken)
                 ?? throw new InvalidOperationException($"Borrower '{transaction.BorrowerId}' was not found.");
             bool isOnTime = processedAt.Date <= transaction.DueDate.Date;
             borrower.CreditScore = AdjustCreditScore(borrower.CreditScore ?? 0, isOnTime);
@@ -382,7 +385,8 @@ namespace BOOKLAT.Core.Return
                 .Include(candidate => candidate.BookCopy)
                 .FirstOrDefaultAsync(candidate => candidate.Id == transactionId, cancellationToken)
                 ?? throw new InvalidOperationException($"Borrow transaction {transactionId} was not found.");
-            if (!string.Equals(transaction.Status, BorrowTransactionStatuses.ReturnPending, StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(transaction.Status, BorrowTransactionStatuses.ReturnPending, StringComparison.OrdinalIgnoreCase) &&
+                !IsCopyReturnPending(transaction.BookCopy?.Status ?? string.Empty))
                 throw new InvalidOperationException("This return request is no longer pending.");
 
             Staff staff = await db.Staffs

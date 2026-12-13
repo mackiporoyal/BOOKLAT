@@ -475,6 +475,10 @@ namespace BOOKLAT.UI.Manage
             {
                 _ = _manageUsers.LoadUsersAsync();
             }
+            if (isActivityLog && _isSignedIn)
+            {
+                _ = _manageActivityLog.LoadEntriesAsync();
+            }
             if (isRequests && _isSignedIn)
             {
                 _ = _manageRequests.LoadRequestsAsync();
@@ -529,6 +533,7 @@ namespace BOOKLAT.UI.Manage
             }
 
             _isSignedIn = true;
+            _manageActivityLog.SetCurrentStaffId(staffId);
 
             _txtPassword.Clear();
             _txtPassword.UseSystemPasswordChar = true;
@@ -558,6 +563,7 @@ namespace BOOKLAT.UI.Manage
                 actor: ActorLabel);
 
             _isSignedIn = false;
+            _manageActivityLog.SetCurrentStaffId(0);
             _manageUsers.SetCurrentStaffRole(string.Empty);
             _manageRequests.SetCurrentStaffId(0);
             _txtUsername.Clear();

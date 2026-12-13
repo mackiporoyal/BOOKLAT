@@ -1,9 +1,11 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using BOOKLAT.Core.Borrowing;
 using BOOKLAT.Database;
 using BOOKLAT.Models;
 using Microsoft.EntityFrameworkCore;
@@ -20,7 +22,8 @@ namespace BOOKLAT.Core.Manage
         string Status,
         string Notes,
         int? QueueId = null,
-        int? TransactionId = null);
+        int? TransactionId = null,
+        int? BorrowRequestId = null);
 
     public sealed class ManageRequestsService
     {
@@ -39,29 +42,68 @@ namespace BOOKLAT.Core.Manage
         public async Task<IReadOnlyList<ManageRequestItem>> GetRequestsAsync(CancellationToken cancellationToken = default)
         {
             await using BooklatDbContext db = _contextFactory();
+            await BorrowQueueHoldManager.ReleaseExpiredAsync(db, DateTime.Now, cancellationToken: cancellationToken);
 
-            var queueRequests = await db.BorrowQueues
+            var queueEntries = await db.BorrowQueues
                 .AsNoTracking()
                 .Where(queue => queue.BookMaster.IsActive && queue.BookMaster.DeletedByStaffId == null)
+                .Select(queue => new
+                {
+                    queue.Id,
+                    queue.BorrowerId,
+                    BorrowerName = $"{queue.Borrower.FirstName} {queue.Borrower.LastName}".Trim(),
+                    Title = queue.BookMaster.Title,
+                    queue.AccessionNumber,
+                    queue.QueuedAt,
+                    queue.Notified,
+                    queue.NotifiedAt
+                })
+                .ToListAsync(cancellationToken);
+            List<ManageRequestItem> queueRequests = queueEntries
                 .Select(queue => new ManageRequestItem(
                     $"QUEUE-{queue.Id}",
                     "Book Queue",
                     queue.BorrowerId,
-                    $"{queue.Borrower.FirstName} {queue.Borrower.LastName}".Trim(),
-                    queue.BookMaster.Title,
+                    queue.BorrowerName,
+                    queue.Notified && queue.AccessionNumber != null
+                        ? $"{queue.Title} · {queue.AccessionNumber}"
+                        : queue.Title,
                     queue.QueuedAt,
                     queue.Notified ? "Ready for pickup" : "Pending",
-                    queue.Notified ? "Borrower has been marked ready for pickup." : "Waiting in the book's FIFO queue.",
+                    queue.Notified
+                        ? $"Reserved copy {queue.AccessionNumber} is held until {(queue.NotifiedAt ?? queue.QueuedAt).AddHours(BorrowQueue.PickupHoldHours):MMM d, h:mm tt}. Click Check out copy when the borrower arrives."
+                        : "Waiting in the book's FIFO queue.",
                     QueueId: queue.Id))
+                .ToList();
+
+            var borrowRequests = await db.BorrowRequests
+                .AsNoTracking()
+                .Where(request => request.BookMaster.IsActive && request.BookMaster.DeletedByStaffId == null)
+                .Select(request => new ManageRequestItem(
+                    $"BORROW-{request.Id}",
+                    "Borrow Request",
+                    request.BorrowerId,
+                    $"{request.Borrower.FirstName} {request.Borrower.LastName}".Trim(),
+                    $"{request.BookMaster.Title} · {request.AccessionNumber}",
+                    request.RequestedAt,
+                    request.Status,
+                    request.Status == BorrowRequestStatuses.Rejected
+                        ? request.RejectReason ?? "Request rejected by librarian."
+                        : request.Status == BorrowRequestStatuses.Approved
+                            ? "Approved and converted to an active loan."
+                            : "Available copy reserved while awaiting librarian approval.",
+                    null,
+                    null,
+                    request.Id))
                 .ToListAsync(cancellationToken);
 
             var accountRequests = await db.Borrowers
                 .AsNoTracking()
                 .Where(borrower => borrower.IsActive && (!borrower.IsVerified || !borrower.IdVerificationStatus))
                 .Select(borrower => new ManageRequestItem(
-                    $"ACCOUNT-{borrower.Id}",
+                    $"ACCOUNT-{borrower.SchoolId}",
                     "New Account",
-                    borrower.Id,
+                    borrower.SchoolId,
                     $"{borrower.FirstName} {borrower.LastName}".Trim(),
                     $"{(borrower.Role == "Faculty" ? "Teacher" : borrower.Role)} account · {borrower.Email}",
                     null,
@@ -71,7 +113,12 @@ namespace BOOKLAT.Core.Manage
 
             var returnRequests = await db.BorrowTransactions
                 .AsNoTracking()
-                .Where(transaction => transaction.Status == BorrowTransactionStatuses.ReturnPending)
+                .Where(transaction =>
+                    transaction.Status == BorrowTransactionStatuses.ReturnPending ||
+                    (transaction.BookCopy != null &&
+                     transaction.BookCopy.Status == BookCopyStatuses.ReturnPending &&
+                     (transaction.Status == BorrowTransactionStatuses.Active ||
+                      transaction.Status == BorrowTransactionStatuses.Overdue)))
                 .Select(transaction => new ManageRequestItem(
                     $"RETURN-{transaction.Id}",
                     "Return Request",
@@ -92,6 +139,7 @@ namespace BOOKLAT.Core.Manage
                 .ToListAsync(cancellationToken);
 
             return queueRequests
+                .Concat(borrowRequests)
                 .Concat(accountRequests)
                 .Concat(returnRequests)
                 .OrderByDescending(request => request.SubmittedAt ?? DateTime.MinValue)
@@ -104,13 +152,19 @@ namespace BOOKLAT.Core.Manage
             if (queueId <= 0) throw new ArgumentOutOfRangeException(nameof(queueId));
 
             await using BooklatDbContext db = _contextFactory();
-            BorrowQueue entry = await db.BorrowQueues
-                .Include(queue => queue.BookMaster)
-                .FirstOrDefaultAsync(queue => queue.Id == queueId, cancellationToken)
+            string isbn = await db.BorrowQueues
+                .Where(queue => queue.Id == queueId)
+                .Select(queue => queue.Isbn)
+                .FirstOrDefaultAsync(cancellationToken)
                 ?? throw new InvalidOperationException("The book queue entry no longer exists.");
+            await BorrowQueueHoldManager.ReleaseExpiredAsync(db, DateTime.Now, isbn, cancellationToken);
+            await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
 
+            BorrowQueue entry = await db.BorrowQueues
+                .FirstOrDefaultAsync(queue => queue.Id == queueId, cancellationToken)
+                ?? throw new InvalidOperationException("The queue entry expired and was removed. The next borrower may now be marked ready.");
             if (entry.Notified)
-                throw new InvalidOperationException("This queue entry is already marked ready for pickup.");
+                throw new InvalidOperationException("This borrower already has a copy held for pickup. Complete checkout or wait until the 12-hour hold expires.");
 
             bool isFirstInQueue = !await db.BorrowQueues.AnyAsync(other =>
                 other.Isbn == entry.Isbn &&
@@ -118,12 +172,142 @@ namespace BOOKLAT.Core.Manage
             if (!isFirstInQueue)
                 throw new InvalidOperationException("Only the first borrower in the FIFO queue can be marked ready.");
 
-            bool hasAvailableCopy = await db.BookCopies.AnyAsync(copy =>
-                copy.Isbn == entry.Isbn && copy.Status == BookCopyStatuses.Available, cancellationToken);
-            if (!hasAvailableCopy)
+            BookCopy? copy = await db.BookCopies
+                .Where(candidate => candidate.Isbn == entry.Isbn && candidate.Status == BookCopyStatuses.Available)
+                .OrderBy(candidate => candidate.AccessionNumber)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (copy == null)
                 throw new InvalidOperationException("There is no available copy to assign to the first borrower in this queue.");
 
+            copy.Status = BookCopyStatuses.QueueReady;
+            entry.AccessionNumber = copy.AccessionNumber;
+            entry.NotifiedAt = DateTime.Now;
             entry.Notified = true;
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        public async Task CheckoutQueueEntryAsync(
+            int queueId,
+            int staffId,
+            CancellationToken cancellationToken = default)
+        {
+            if (queueId <= 0) throw new ArgumentOutOfRangeException(nameof(queueId));
+            if (staffId <= 0) throw new ArgumentOutOfRangeException(nameof(staffId));
+
+            await using BooklatDbContext db = _contextFactory();
+            string isbn = await db.BorrowQueues
+                .Where(queue => queue.Id == queueId)
+                .Select(queue => queue.Isbn)
+                .FirstOrDefaultAsync(cancellationToken)
+                ?? throw new InvalidOperationException("The book queue entry no longer exists.");
+            DateTime now = DateTime.Now;
+            await BorrowQueueHoldManager.ReleaseExpiredAsync(db, now, isbn, cancellationToken);
+            await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+
+            BorrowQueue entry = await db.BorrowQueues
+                .Include(queue => queue.Borrower)
+                .FirstOrDefaultAsync(queue => queue.Id == queueId, cancellationToken)
+                ?? throw new InvalidOperationException("The 12-hour pickup hold expired. The reserved copy was released to the next borrower.");
+            if (!entry.Notified || entry.NotifiedAt == null || string.IsNullOrWhiteSpace(entry.AccessionNumber))
+                throw new InvalidOperationException("This queue entry does not have a reserved copy ready for checkout.");
+            if (!entry.Borrower.IsActive || !entry.Borrower.IsVerified || !entry.Borrower.IdVerificationStatus ||
+                (entry.Borrower.CreditScore ?? 0) < 60)
+                throw new InvalidOperationException("The borrower is no longer eligible to borrow this book.");
+
+            BookCopy copy = await db.BookCopies
+                .Include(candidate => candidate.Section)
+                .FirstOrDefaultAsync(candidate => candidate.AccessionNumber == entry.AccessionNumber, cancellationToken)
+                ?? throw new InvalidOperationException("The copy reserved for this borrower no longer exists.");
+            if (copy.Status != BookCopyStatuses.QueueReady)
+                throw new InvalidOperationException("The reserved copy is no longer available for checkout.");
+
+            Staff staff = await db.Staffs.FirstOrDefaultAsync(candidate => candidate.Id == staffId && candidate.IsActive, cancellationToken)
+                ?? throw new InvalidOperationException("The reviewing staff account is no longer active.");
+            int loanDays = copy.Section?.SectionName.Contains("Filipiniana", StringComparison.OrdinalIgnoreCase) == true ? 3 : 5;
+            db.BorrowTransactions.Add(new BorrowTransaction
+            {
+                AccessionNumber = copy.AccessionNumber,
+                BorrowerId = entry.BorrowerId,
+                ProcessedByStaffId = staff.Id,
+                BorrowedAt = now,
+                DueDate = now.AddDays(loanDays),
+                Status = BorrowTransactionStatuses.Active
+            });
+            copy.Status = BookCopyStatuses.Borrowed;
+            db.BorrowQueues.Remove(entry);
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        public async Task ApproveBorrowRequestAsync(
+            int borrowRequestId,
+            int staffId,
+            CancellationToken cancellationToken = default)
+        {
+            if (borrowRequestId <= 0) throw new ArgumentOutOfRangeException(nameof(borrowRequestId));
+            if (staffId <= 0) throw new ArgumentOutOfRangeException(nameof(staffId));
+
+            await using BooklatDbContext db = _contextFactory();
+            BorrowRequest request = await db.BorrowRequests
+                .Include(entry => entry.Borrower)
+                .Include(entry => entry.BookCopy)
+                    .ThenInclude(copy => copy.Section)
+                .FirstOrDefaultAsync(entry => entry.Id == borrowRequestId, cancellationToken)
+                ?? throw new InvalidOperationException("The borrow request no longer exists.");
+            if (request.Status != BorrowRequestStatuses.Pending)
+                throw new InvalidOperationException("This borrow request has already been processed.");
+            if (request.BookCopy.Status != BookCopyStatuses.BorrowRequestPending)
+                throw new InvalidOperationException("The reserved copy is no longer available for this request.");
+            if (!request.Borrower.IsActive || !request.Borrower.IsVerified || !request.Borrower.IdVerificationStatus ||
+                (request.Borrower.CreditScore ?? 0) < 60)
+                throw new InvalidOperationException("The borrower is no longer eligible to borrow this book.");
+
+            Staff staff = await db.Staffs.FirstOrDefaultAsync(candidate => candidate.Id == staffId && candidate.IsActive, cancellationToken)
+                ?? throw new InvalidOperationException("The reviewing staff account is no longer active.");
+            DateTime now = DateTime.Now;
+            int loanDays = request.BookCopy.Section?.SectionName.Contains("Filipiniana", StringComparison.OrdinalIgnoreCase) == true ? 3 : 5;
+            db.BorrowTransactions.Add(new BorrowTransaction
+            {
+                AccessionNumber = request.AccessionNumber,
+                BorrowerId = request.BorrowerId,
+                ProcessedByStaffId = staff.Id,
+                BorrowedAt = now,
+                DueDate = now.AddDays(loanDays),
+                Status = BorrowTransactionStatuses.Active
+            });
+            request.BookCopy.Status = BookCopyStatuses.Borrowed;
+            request.Status = BorrowRequestStatuses.Approved;
+            request.ReviewedByStaffId = staff.Id;
+            request.ReviewedAt = now;
+            request.RejectReason = null;
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        public async Task RejectBorrowRequestAsync(
+            int borrowRequestId,
+            int staffId,
+            CancellationToken cancellationToken = default)
+        {
+            if (borrowRequestId <= 0) throw new ArgumentOutOfRangeException(nameof(borrowRequestId));
+            if (staffId <= 0) throw new ArgumentOutOfRangeException(nameof(staffId));
+
+            await using BooklatDbContext db = _contextFactory();
+            BorrowRequest request = await db.BorrowRequests
+                .Include(entry => entry.BookCopy)
+                .FirstOrDefaultAsync(entry => entry.Id == borrowRequestId, cancellationToken)
+                ?? throw new InvalidOperationException("The borrow request no longer exists.");
+            if (request.Status != BorrowRequestStatuses.Pending)
+                throw new InvalidOperationException("This borrow request has already been processed.");
+            Staff staff = await db.Staffs.FirstOrDefaultAsync(candidate => candidate.Id == staffId && candidate.IsActive, cancellationToken)
+                ?? throw new InvalidOperationException("The reviewing staff account is no longer active.");
+
+            request.Status = BorrowRequestStatuses.Rejected;
+            request.ReviewedByStaffId = staff.Id;
+            request.ReviewedAt = DateTime.Now;
+            request.RejectReason = "Request rejected by librarian.";
+            if (request.BookCopy.Status == BookCopyStatuses.BorrowRequestPending)
+                request.BookCopy.Status = BookCopyStatuses.Available;
             await db.SaveChangesAsync(cancellationToken);
         }
 

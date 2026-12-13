@@ -153,7 +153,7 @@ namespace BOOKLAT.Core.Manage
                 .ThenBy(borrower => borrower.FirstName)
                 .Select(borrower => new
                 {
-                    borrower.Id,
+                    borrower.SchoolId,
                     borrower.FirstName,
                     borrower.LastName,
                     borrower.Email,
@@ -164,7 +164,7 @@ namespace BOOKLAT.Core.Manage
                 })
                 .ToListAsync(cancellationToken);
 
-            string[] borrowerIds = borrowerAccounts.Select(borrower => borrower.Id).ToArray();
+            string[] borrowerIds = borrowerAccounts.Select(borrower => borrower.SchoolId).ToArray();
             var transactions = await db.BorrowTransactions
                 .AsNoTracking()
                 .Where(transaction => borrowerIds.Contains(transaction.BorrowerId))
@@ -214,14 +214,14 @@ namespace BOOKLAT.Core.Manage
 
             accounts.AddRange(borrowerAccounts.Select(borrower =>
             {
-                IReadOnlyList<ManageUserLoan> loans = loansByBorrower.TryGetValue(borrower.Id, out IReadOnlyList<ManageUserLoan>? borrowerLoans)
+                IReadOnlyList<ManageUserLoan> loans = loansByBorrower.TryGetValue(borrower.SchoolId, out IReadOnlyList<ManageUserLoan>? borrowerLoans)
                     ? borrowerLoans
                     : Array.Empty<ManageUserLoan>();
                 int unreturned = loans.Count(loan => IsUnreturnedStatus(loan.Status));
                 decimal pendingPenalty = loans.Sum(loan => loan.PendingPenalty);
 
                 return new ManageUserAccount(
-                    borrower.Id,
+                    borrower.SchoolId,
                     "Borrower",
                     borrower.FirstName,
                     borrower.LastName,
@@ -247,12 +247,12 @@ namespace BOOKLAT.Core.Manage
             ValidateBorrower(command);
             await using BooklatDbContext db = _contextFactory();
 
-            if (await db.Borrowers.AnyAsync(borrower => borrower.Id == command.Id.Trim(), cancellationToken))
-                throw new InvalidOperationException("A borrower with this ID already exists.");
+            if (await db.Borrowers.AnyAsync(borrower => borrower.SchoolId == command.Id.Trim(), cancellationToken))
+                throw new InvalidOperationException("A borrower with this school ID already exists.");
 
             db.Borrowers.Add(new Borrower
             {
-                Id = command.Id.Trim(),
+                SchoolId = command.Id.Trim(),
                 FirstName = command.FirstName.Trim(),
                 LastName = command.LastName.Trim(),
                 Email = command.Email.Trim(),
@@ -276,7 +276,7 @@ namespace BOOKLAT.Core.Manage
             ValidateProfile(firstName, lastName, email);
             await using BooklatDbContext db = _contextFactory();
             Borrower borrower = await db.Borrowers
-                .FirstOrDefaultAsync(candidate => candidate.Id == borrowerId, cancellationToken)
+                .FirstOrDefaultAsync(candidate => candidate.SchoolId == borrowerId, cancellationToken)
                 ?? throw new InvalidOperationException("Borrower not found.");
 
             borrower.FirstName = firstName.Trim();
@@ -308,7 +308,7 @@ namespace BOOKLAT.Core.Manage
         {
             await using BooklatDbContext db = _contextFactory();
             Borrower borrower = await db.Borrowers
-                .FirstOrDefaultAsync(candidate => candidate.Id == borrowerId, cancellationToken)
+                .FirstOrDefaultAsync(candidate => candidate.SchoolId == borrowerId, cancellationToken)
                 ?? throw new InvalidOperationException("Borrower not found.");
             if (!borrower.IsActive)
                 throw new InvalidOperationException("An inactive borrower cannot be verified.");
@@ -322,7 +322,7 @@ namespace BOOKLAT.Core.Manage
         {
             await using BooklatDbContext db = _contextFactory();
             Borrower borrower = await db.Borrowers
-                .FirstOrDefaultAsync(candidate => candidate.Id == borrowerId, cancellationToken)
+                .FirstOrDefaultAsync(candidate => candidate.SchoolId == borrowerId, cancellationToken)
                 ?? throw new InvalidOperationException("Borrower not found.");
 
             bool hasUnreturnedLoans = await db.BorrowTransactions.AnyAsync(transaction =>
@@ -343,6 +343,17 @@ namespace BOOKLAT.Core.Manage
             List<BorrowQueue> queuedEntries = await db.BorrowQueues
                 .Where(entry => entry.BorrowerId == borrowerId)
                 .ToListAsync(cancellationToken);
+            string[] heldAccessionNumbers = queuedEntries
+                .Where(entry => !string.IsNullOrWhiteSpace(entry.AccessionNumber))
+                .Select(entry => entry.AccessionNumber!)
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+            if (heldAccessionNumbers.Length > 0)
+            {
+                await db.BookCopies
+                    .Where(copy => heldAccessionNumbers.Contains(copy.AccessionNumber) && copy.Status == BookCopyStatuses.QueueReady)
+                    .ExecuteUpdateAsync(update => update.SetProperty(copy => copy.Status, BookCopyStatuses.Available), cancellationToken);
+            }
             db.BorrowQueues.RemoveRange(queuedEntries);
             await db.SaveChangesAsync(cancellationToken);
         }

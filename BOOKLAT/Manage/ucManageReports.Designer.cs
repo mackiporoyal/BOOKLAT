@@ -23,11 +23,10 @@ namespace BOOKLAT.UI.Manage
         {
             tlpMain = new TableLayoutPanel();
             pnlTopBar = new Panel();
-            btnPeriodDaily = new Button();
-            btnPeriodWeekly = new Button();
-            btnPeriodMonthly = new Button();
-            btnPeriodYearly = new Button();
-            dtpReferenceDate = new DateTimePicker();
+            lblRangeStart = new Label();
+            dtpRangeStart = new DateTimePicker();
+            lblRangeEnd = new Label();
+            dtpRangeEnd = new DateTimePicker();
             cmbSectionFilter = new ComboBox();
             btnGenerateReport = new Button();
             btnExportReport = new Button();
@@ -75,73 +74,38 @@ namespace BOOKLAT.UI.Manage
             pnlTopBar.BorderStyle = BorderStyle.FixedSingle;
             pnlTopBar.Controls.Add(btnExportReport);
             pnlTopBar.Controls.Add(btnGenerateReport);
+            pnlTopBar.Controls.Add(lblRangeStart);
+            pnlTopBar.Controls.Add(dtpRangeStart);
+            pnlTopBar.Controls.Add(lblRangeEnd);
+            pnlTopBar.Controls.Add(dtpRangeEnd);
             pnlTopBar.Controls.Add(cmbSectionFilter);
-            pnlTopBar.Controls.Add(dtpReferenceDate);
-            pnlTopBar.Controls.Add(btnPeriodYearly);
-            pnlTopBar.Controls.Add(btnPeriodMonthly);
-            pnlTopBar.Controls.Add(btnPeriodWeekly);
-            pnlTopBar.Controls.Add(btnPeriodDaily);
             pnlTopBar.Dock = DockStyle.Fill;
             pnlTopBar.Margin = new Padding(0, 0, 0, 10);
             pnlTopBar.Name = "pnlTopBar";
 
-            btnPeriodDaily.BackColor = navy;
-            btnPeriodDaily.Cursor = Cursors.Hand;
-            btnPeriodDaily.FlatAppearance.BorderColor = navy;
-            btnPeriodDaily.FlatAppearance.BorderSize = 1;
-            btnPeriodDaily.FlatStyle = FlatStyle.Flat;
-            btnPeriodDaily.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
-            btnPeriodDaily.ForeColor = Color.White;
-            btnPeriodDaily.Location = new Point(12, 8);
-            btnPeriodDaily.Name = "btnPeriodDaily";
-            btnPeriodDaily.Size = new Size(64, 28);
-            btnPeriodDaily.Text = "Daily";
-            btnPeriodDaily.UseVisualStyleBackColor = false;
+            lblRangeStart.AutoSize = true;
+            lblRangeStart.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
+            lblRangeStart.Location = new Point(12, 14);
+            lblRangeStart.Name = "lblRangeStart";
+            lblRangeStart.Text = "From:";
 
-            btnPeriodWeekly.BackColor = Color.White;
-            btnPeriodWeekly.Cursor = Cursors.Hand;
-            btnPeriodWeekly.FlatAppearance.BorderColor = navy;
-            btnPeriodWeekly.FlatAppearance.BorderSize = 1;
-            btnPeriodWeekly.FlatStyle = FlatStyle.Flat;
-            btnPeriodWeekly.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
-            btnPeriodWeekly.ForeColor = navy;
-            btnPeriodWeekly.Location = new Point(82, 8);
-            btnPeriodWeekly.Name = "btnPeriodWeekly";
-            btnPeriodWeekly.Size = new Size(74, 28);
-            btnPeriodWeekly.Text = "Weekly";
-            btnPeriodWeekly.UseVisualStyleBackColor = false;
+            dtpRangeStart.Font = new Font("Segoe UI", 8.5F);
+            dtpRangeStart.Format = DateTimePickerFormat.Short;
+            dtpRangeStart.Location = new Point(55, 9);
+            dtpRangeStart.Name = "dtpRangeStart";
+            dtpRangeStart.Size = new Size(112, 25);
 
-            btnPeriodMonthly.BackColor = Color.White;
-            btnPeriodMonthly.Cursor = Cursors.Hand;
-            btnPeriodMonthly.FlatAppearance.BorderColor = navy;
-            btnPeriodMonthly.FlatAppearance.BorderSize = 1;
-            btnPeriodMonthly.FlatStyle = FlatStyle.Flat;
-            btnPeriodMonthly.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
-            btnPeriodMonthly.ForeColor = navy;
-            btnPeriodMonthly.Location = new Point(162, 8);
-            btnPeriodMonthly.Name = "btnPeriodMonthly";
-            btnPeriodMonthly.Size = new Size(78, 28);
-            btnPeriodMonthly.Text = "Monthly";
-            btnPeriodMonthly.UseVisualStyleBackColor = false;
+            lblRangeEnd.AutoSize = true;
+            lblRangeEnd.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
+            lblRangeEnd.Location = new Point(176, 14);
+            lblRangeEnd.Name = "lblRangeEnd";
+            lblRangeEnd.Text = "To:";
 
-            btnPeriodYearly.BackColor = Color.White;
-            btnPeriodYearly.Cursor = Cursors.Hand;
-            btnPeriodYearly.FlatAppearance.BorderColor = navy;
-            btnPeriodYearly.FlatAppearance.BorderSize = 1;
-            btnPeriodYearly.FlatStyle = FlatStyle.Flat;
-            btnPeriodYearly.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
-            btnPeriodYearly.ForeColor = navy;
-            btnPeriodYearly.Location = new Point(246, 8);
-            btnPeriodYearly.Name = "btnPeriodYearly";
-            btnPeriodYearly.Size = new Size(70, 28);
-            btnPeriodYearly.Text = "Yearly";
-            btnPeriodYearly.UseVisualStyleBackColor = false;
-
-            dtpReferenceDate.Font = new Font("Segoe UI", 8.5F);
-            dtpReferenceDate.Format = DateTimePickerFormat.Short;
-            dtpReferenceDate.Location = new Point(324, 9);
-            dtpReferenceDate.Name = "dtpReferenceDate";
-            dtpReferenceDate.Size = new Size(112, 25);
+            dtpRangeEnd.Font = new Font("Segoe UI", 8.5F);
+            dtpRangeEnd.Format = DateTimePickerFormat.Short;
+            dtpRangeEnd.Location = new Point(205, 9);
+            dtpRangeEnd.Name = "dtpRangeEnd";
+            dtpRangeEnd.Size = new Size(112, 25);
 
             cmbSectionFilter.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbSectionFilter.Font = new Font("Segoe UI", 8.5F);
@@ -153,7 +117,7 @@ namespace BOOKLAT.UI.Manage
                 "Reference",
                 "Reserved"
             });
-            cmbSectionFilter.Location = new Point(444, 9);
+            cmbSectionFilter.Location = new Point(330, 9);
             cmbSectionFilter.Name = "cmbSectionFilter";
             cmbSectionFilter.SelectedIndex = 0;
             cmbSectionFilter.Size = new Size(134, 25);
@@ -164,7 +128,7 @@ namespace BOOKLAT.UI.Manage
             btnGenerateReport.FlatStyle = FlatStyle.Flat;
             btnGenerateReport.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
             btnGenerateReport.ForeColor = Color.White;
-            btnGenerateReport.Location = new Point(586, 8);
+            btnGenerateReport.Location = new Point(474, 8);
             btnGenerateReport.Name = "btnGenerateReport";
             btnGenerateReport.Size = new Size(122, 28);
             btnGenerateReport.Text = "Generate Report";
@@ -180,7 +144,7 @@ namespace BOOKLAT.UI.Manage
             btnExportReport.Location = new Point(802, 8);
             btnExportReport.Name = "btnExportReport";
             btnExportReport.Size = new Size(162, 28);
-            btnExportReport.Text = "Export Statement (.xlsx)";
+            btnExportReport.Text = "Generate CSV";
             btnExportReport.UseVisualStyleBackColor = false;
 
             //
@@ -241,7 +205,7 @@ namespace BOOKLAT.UI.Manage
             lblCoverageRange.ForeColor = capColor;
             lblCoverageRange.Location = new Point(0, 24);
             lblCoverageRange.Name = "lblCoverageRange";
-            lblCoverageRange.Text = "Period: Daily  ·  Placeholder Data";
+            lblCoverageRange.Text = "Period: Daily  ·  Loading live database data";
 
             //
             // dgvSummaryStrip
@@ -278,7 +242,7 @@ namespace BOOKLAT.UI.Manage
             lblBookRosterHeader.ForeColor = navy;
             lblBookRosterHeader.Margin = new Padding(0, 4, 0, 2);
             lblBookRosterHeader.Name = "lblBookRosterHeader";
-            lblBookRosterHeader.Text = "All books & bibliographic details (placeholder)";
+            lblBookRosterHeader.Text = "Catalog holdings and circulation for the selected period";
             lblBookRosterHeader.TextAlign = ContentAlignment.BottomLeft;
 
             //
@@ -334,11 +298,10 @@ namespace BOOKLAT.UI.Manage
 
         private TableLayoutPanel tlpMain;
         private Panel pnlTopBar;
-        private Button btnPeriodDaily;
-        private Button btnPeriodWeekly;
-        private Button btnPeriodMonthly;
-        private Button btnPeriodYearly;
-        private DateTimePicker dtpReferenceDate;
+        private Label lblRangeStart;
+        private DateTimePicker dtpRangeStart;
+        private Label lblRangeEnd;
+        private DateTimePicker dtpRangeEnd;
         private ComboBox cmbSectionFilter;
         private Button btnGenerateReport;
         private Button btnExportReport;

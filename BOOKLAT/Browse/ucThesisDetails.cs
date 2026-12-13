@@ -1,7 +1,7 @@
 #nullable enable
 using System;
 using System.Drawing;
-using System.Drawing.Drawing2D;
+using System.Diagnostics;
 using System.Windows.Forms;
 using BOOKLAT.UI.Common;
 using BOOKLAT.UI.Styling;
@@ -16,6 +16,8 @@ namespace BOOKLAT.UI.Browse
         private readonly Label _lblAuthor;
         private readonly Label _lblSynopsis;
         private readonly Label _lblQrValue;
+        private readonly Label _lblAccessHint;
+        private readonly Button _btnDownload;
         private readonly PictureBox _pbQr;
         private readonly Panel _pnlSynopsis;
         private readonly Panel _pnlMetadata;
@@ -87,9 +89,9 @@ namespace BOOKLAT.UI.Browse
                 BackColor = Color.White,
                 BorderStyle = BorderStyle.FixedSingle,
                 Size = new Size(196, 196),
+                SizeMode = PictureBoxSizeMode.Zoom,
                 Location = new Point(20, 54)
             };
-            _pbQr.Paint += PaintQr;
             _lblQrValue = new Label
             {
                 AutoSize = true,
@@ -97,15 +99,25 @@ namespace BOOKLAT.UI.Browse
                 ForeColor = BooklatTheme.Primary,
                 Location = new Point(240, 76)
             };
-            Label accessHint = new()
+            _lblAccessHint = new Label
             {
-                Text = "Scan this code at the archive kiosk to access the digital thesis record.\nPhysical borrowing is not available for theses.",
+                Text = "Scan this code with a phone camera to download the thesis PDF.",
                 Font = BooklatTheme.BodyFont,
                 ForeColor = BooklatTheme.TextSecondary,
                 Location = new Point(240, 118),
                 Size = new Size(700, 64)
             };
-            _pnlQrCard.Controls.AddRange(new Control[] { _pbQr, _lblQrValue, accessHint });
+            _btnDownload = new Button
+            {
+                Text = "Download thesis PDF",
+                Size = new Size(220, 38),
+                Location = new Point(240, 190),
+                Font = BooklatTheme.SmallBoldFont,
+                Enabled = false
+            };
+            BooklatTheme.ApplyButtonStyle(_btnDownload, ButtonRole.Primary);
+            _btnDownload.Click += DownloadThesisPdf;
+            _pnlQrCard.Controls.AddRange(new Control[] { _pbQr, _lblQrValue, _lblAccessHint, _btnDownload });
 
             Controls.AddRange(new Control[]
             {
@@ -128,14 +140,28 @@ namespace BOOKLAT.UI.Browse
             _lblSynopsis.Text = string.IsNullOrWhiteSpace(thesis.ShelfOrRemarks)
                 ? "Archived thesis entry — accessible via QR code only."
                 : thesis.ShelfOrRemarks.Trim();
-            _qrPayload = string.IsNullOrWhiteSpace(thesis.Isbn)
-                ? $"BOOKLAT-THESIS-{Math.Abs(thesis.Title.GetHashCode()) % 10000:D4}"
-                : thesis.Isbn.Trim();
-            _lblQrValue.Text = _qrPayload;
+            try
+            {
+                _qrPayload = ThesisPdfHosting.GetDownloadUrl(thesis.FileLink);
+                _lblAccessHint.Text = string.IsNullOrEmpty(_qrPayload)
+                    ? "A PDF has not been uploaded for this thesis yet."
+                    : $"Scan this code with a phone camera to download the thesis PDF. Link: {_qrPayload}";
+            }
+            catch (InvalidOperationException ex)
+            {
+                _qrPayload = string.Empty;
+                _lblAccessHint.Text = ex.Message;
+            }
+            _lblQrValue.Text = string.IsNullOrEmpty(_qrPayload) ?
+                ThesisPdfHosting.IsStoredPdf(thesis.FileLink) ? "PDF host unavailable" : "No PDF uploaded" :
+                "Scan to download PDF";
+            _btnDownload.Enabled = !string.IsNullOrEmpty(_qrPayload);
+            Image? previousQr = _pbQr.Image;
+            _pbQr.Image = string.IsNullOrEmpty(_qrPayload) ? null : ThesisPdfHosting.CreateQrCode(_qrPayload);
+            previousQr?.Dispose();
 
             LayoutContent();
             AutoScrollPosition = new Point(0, 0);
-            _pbQr.Invalidate();
         }
 
         private void LayoutContent()
@@ -165,17 +191,32 @@ namespace BOOKLAT.UI.Browse
             int hintWidth = Math.Max(220, contentWidth - 260);
             foreach (Control control in _pnlQrCard.Controls)
             {
-                if (control is Label label && label.Location.X == 240)
+                if (control is Label label && label.Location.X == 240 && ReferenceEquals(label, _lblAccessHint))
                 {
                     label.Size = new Size(hintWidth, 64);
                 }
             }
+            _btnDownload.Location = new Point(240, 190);
         }
 
         private void OpenFloorMapDialog()
         {
             using var dialog = new frmFloorMap(_lblTitle.Text, "Computer");
             dialog.ShowDialog(FindForm());
+        }
+
+        private void DownloadThesisPdf(object? sender, EventArgs e)
+        {
+            if (string.IsNullOrWhiteSpace(_qrPayload)) return;
+            try
+            {
+                Process.Start(new ProcessStartInfo(_qrPayload) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, $"Unable to open the thesis download link: {ex.Message}",
+                    "Thesis download", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private static Panel CreateCard()
@@ -221,68 +262,5 @@ namespace BOOKLAT.UI.Browse
             parent.Controls.Add(tile);
         }
 
-        private void PaintQr(object? sender, PaintEventArgs e)
-        {
-            const int gridSize = 21;
-            const int margin = 12;
-            Graphics g = e.Graphics;
-            g.Clear(Color.White);
-            g.SmoothingMode = SmoothingMode.None;
-            float cell = (float)(Math.Min(_pbQr.Width, _pbQr.Height) - margin * 2) / gridSize;
-            bool[,] matrix = BuildQrMatrix(_qrPayload, gridSize);
-            using SolidBrush brush = new(BooklatTheme.Primary);
-            for (int row = 0; row < gridSize; row++)
-            {
-                for (int column = 0; column < gridSize; column++)
-                {
-                    if (matrix[row, column])
-                    {
-                        g.FillRectangle(brush, margin + column * cell, margin + row * cell,
-                            (float)Math.Ceiling(cell), (float)Math.Ceiling(cell));
-                    }
-                }
-            }
-        }
-
-        private static bool[,] BuildQrMatrix(string payload, int size)
-        {
-            bool[,] matrix = new bool[size, size];
-            bool[,] reserved = new bool[size, size];
-            StampFinderPattern(matrix, reserved, 0, 0, size);
-            StampFinderPattern(matrix, reserved, size - 7, 0, size);
-            StampFinderPattern(matrix, reserved, 0, size - 7, size);
-
-            int seed = 17;
-            foreach (char character in payload)
-            {
-                seed = seed * 31 + character;
-            }
-            Random random = new(seed);
-            for (int row = 0; row < size; row++)
-            {
-                for (int column = 0; column < size; column++)
-                {
-                    if (!reserved[row, column]) matrix[row, column] = random.Next(2) == 1;
-                }
-            }
-            return matrix;
-        }
-
-        private static void StampFinderPattern(bool[,] matrix, bool[,] reserved, int top, int left, int size)
-        {
-            for (int row = -1; row <= 7; row++)
-            {
-                for (int column = -1; column <= 7; column++)
-                {
-                    int targetRow = top + row;
-                    int targetColumn = left + column;
-                    if (targetRow < 0 || targetRow >= size || targetColumn < 0 || targetColumn >= size) continue;
-                    reserved[targetRow, targetColumn] = true;
-                    bool outer = row == 0 || row == 6 || column == 0 || column == 6;
-                    bool inner = row >= 2 && row <= 4 && column >= 2 && column <= 4;
-                    matrix[targetRow, targetColumn] = outer || inner;
-                }
-            }
-        }
     }
 }

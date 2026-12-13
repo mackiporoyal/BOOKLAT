@@ -53,7 +53,6 @@ namespace BOOKLAT.UI.Manage
             lblEditEmailCaption = new Label();
             txtEditEmail = new TextBox();
             btnConfirmUpdate = new Button();
-            btnVerifyBorrower = new Button();
             pnlAddAdminHost = new Panel();
             pnlAddBorrowerHost = new Panel();
             pnlBorrowDeactivateView = new TableLayoutPanel();
@@ -209,7 +208,6 @@ namespace BOOKLAT.UI.Manage
             pnlSearchEditView.Controls.Add(lblEditEmailCaption);
             pnlSearchEditView.Controls.Add(txtEditEmail);
             pnlSearchEditView.Controls.Add(btnConfirmUpdate);
-            pnlSearchEditView.Controls.Add(btnVerifyBorrower);
             pnlSearchEditView.Dock = DockStyle.Fill;
             pnlSearchEditView.Name = "pnlSearchEditView";
 
@@ -287,12 +285,14 @@ namespace BOOKLAT.UI.Manage
             lblProfileCaption.Name = "lblProfileCaption";
             lblProfileCaption.Text = "SELECTED PROFILE";
 
-            lblUserFullName.AutoSize = true;
+            lblUserFullName.AutoEllipsis = true;
             lblUserFullName.Font = new Font("Georgia", 13F, FontStyle.Bold);
             lblUserFullName.ForeColor = navy;
             lblUserFullName.Location = new Point(18, 34);
             lblUserFullName.Name = "lblUserFullName";
+            lblUserFullName.Size = new Size(276, 24);
             lblUserFullName.Text = "Juan Dela Cruz";
+            lblUserFullName.TextAlign = ContentAlignment.MiddleLeft;
 
             lblUserSubInfo.AutoSize = true;
             lblUserSubInfo.Font = new Font("Segoe UI", 8.75F);
@@ -402,20 +402,6 @@ namespace BOOKLAT.UI.Manage
             btnConfirmUpdate.Size = new Size(244, 34);
             btnConfirmUpdate.Text = "Confirm update";
             btnConfirmUpdate.UseVisualStyleBackColor = false;
-
-            btnVerifyBorrower.Anchor = AnchorStyles.Top | AnchorStyles.Left;
-            btnVerifyBorrower.BackColor = Color.FromArgb(24, 128, 68);
-            btnVerifyBorrower.Cursor = Cursors.Hand;
-            btnVerifyBorrower.FlatAppearance.BorderSize = 0;
-            btnVerifyBorrower.FlatStyle = FlatStyle.Flat;
-            btnVerifyBorrower.Font = new Font("Segoe UI", 9.25F, FontStyle.Bold);
-            btnVerifyBorrower.ForeColor = Color.White;
-            btnVerifyBorrower.Location = new Point(708, 374);
-            btnVerifyBorrower.Name = "btnVerifyBorrower";
-            btnVerifyBorrower.Size = new Size(244, 34);
-            btnVerifyBorrower.Text = "Verify borrower ID";
-            btnVerifyBorrower.UseVisualStyleBackColor = false;
-            btnVerifyBorrower.Visible = false;
 
             //
             // pnlAddAdminHost
@@ -666,7 +652,6 @@ namespace BOOKLAT.UI.Manage
         private Label lblEditEmailCaption;
         private TextBox txtEditEmail;
         private Button btnConfirmUpdate;
-        private Button btnVerifyBorrower;
         private Panel pnlAddAdminHost;
         private Panel pnlAddBorrowerHost;
         private TableLayoutPanel pnlBorrowDeactivateView;

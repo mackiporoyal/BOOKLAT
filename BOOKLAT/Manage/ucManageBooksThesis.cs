@@ -35,7 +35,8 @@ namespace BOOKLAT.UI.Manage
         string Remarks,
         string? FileLink,
         string Status,
-        bool IsActive = true)
+        bool IsActive = true,
+        string AccessionNumbers = "")
     {
         public string CopiesRatioText =>
             Type == CatalogEntryType.Book ? $"{AvailableCopies}/{CopiesCount}" : "—";
@@ -149,7 +150,8 @@ namespace BOOKLAT.UI.Manage
                     item.Remarks,
                     item.FileLink,
                     item.Status,
-                    item.IsActive)));
+                    item.IsActive,
+                    item.AccessionNumbers)));
                 _checkedRecordId = null;
                 RefreshGrid();
             }
@@ -350,19 +352,23 @@ namespace BOOKLAT.UI.Manage
             using var dlg = new frmAddThesisDialog();
             if (dlg.ShowDialog(FindForm()) != DialogResult.OK || dlg.ResultData is not ThesisFormData d) return;
 
+            string? storedFileLink = null;
             try
             {
-                await _catalogService.AddThesisAsync(new ManageThesisCommand(d.Title, d.AbstractText, d.FileLink), _actorStaffId);
+                storedFileLink = PrepareThesisPdf(d.FileLink);
+                await _catalogService.AddThesisAsync(new ManageThesisCommand(
+                    d.Title, d.AbstractText, storedFileLink, !string.Equals(d.Status, "Archived", StringComparison.OrdinalIgnoreCase)), _actorStaffId);
                 await LoadCatalogAsync(_actorStaffId);
                 ActivityRecorded?.Invoke(this, $"Added thesis: \"{d.Title}\"");
             }
             catch (Exception ex)
             {
+                ThesisPdfHosting.DeleteStoredPdf(storedFileLink);
                 MessageBox.Show(this, ex.Message, "Add thesis failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
-        private void BtnEditThesis_Click(object? sender, EventArgs e)
+        private async void BtnEditThesis_Click(object? sender, EventArgs e)
         {
             CatalogItemRecord? target = GetCheckedOrSelectedRecord(CatalogEntryType.Thesis);
             if (target == null)
@@ -373,27 +379,33 @@ namespace BOOKLAT.UI.Manage
             }
 
             using var dlg = new frmAddThesisDialog(target, isEdit: true);
-            if (dlg.ShowDialog(FindForm()) == DialogResult.OK && dlg.ResultData != null)
+            if (dlg.ShowDialog(FindForm()) != DialogResult.OK || dlg.ResultData is not ThesisFormData d) return;
+
+            string? storedFileLink = null;
+            try
             {
-                ThesisFormData d = dlg.ResultData;
-                int idx = _records.FindIndex(r => r.Id == target.Id);
-                if (idx >= 0)
-                {
-                    _records[idx] = target with
-                    {
-                        Title = d.Title,
-                        Identifier = d.ArchiveCode,
-                        CopiesOrYear = d.Year,
-                        Synopsis = d.AbstractText,
-                        FileLink = d.FileLink,
-                        Status = d.Status,
-                        IsActive = !string.Equals(d.Status, "Archived", StringComparison.OrdinalIgnoreCase)
-                    };
-                }
+                if (!int.TryParse(target.Id, out int thesisId))
+                    throw new InvalidOperationException("The selected thesis has an invalid record ID.");
+                storedFileLink = PrepareThesisPdf(d.FileLink);
+                await _catalogService.UpdateThesisAsync(thesisId, new ManageThesisCommand(
+                    d.Title, d.AbstractText, storedFileLink, !string.Equals(d.Status, "Archived", StringComparison.OrdinalIgnoreCase)), _actorStaffId);
+                if (!string.Equals(storedFileLink, target.FileLink, StringComparison.OrdinalIgnoreCase))
+                    ThesisPdfHosting.DeleteStoredPdf(target.FileLink);
                 _checkedRecordId = target.Id;
-                RefreshGrid();
+                await LoadCatalogAsync(_actorStaffId);
                 ActivityRecorded?.Invoke(this, $"Edited thesis: \"{d.Title}\"");
             }
+            catch (Exception ex)
+            {
+                if (storedFileLink != target.FileLink) ThesisPdfHosting.DeleteStoredPdf(storedFileLink);
+                MessageBox.Show(this, ex.Message, "Edit thesis failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private static string? PrepareThesisPdf(string? fileLink)
+        {
+            if (string.IsNullOrWhiteSpace(fileLink) || ThesisPdfHosting.IsStoredPdf(fileLink)) return fileLink;
+            return ThesisPdfHosting.StorePdf(fileLink);
         }
 
         private async void BtnDeleteThesis_Click(object? sender, EventArgs e)
@@ -438,6 +450,7 @@ namespace BOOKLAT.UI.Manage
                 return r.Title.Contains(q, StringComparison.OrdinalIgnoreCase)
                     || r.AuthorOrResearchers.Contains(q, StringComparison.OrdinalIgnoreCase)
                     || r.Identifier.Contains(q, StringComparison.OrdinalIgnoreCase)
+                    || r.AccessionNumbers.Contains(q, StringComparison.OrdinalIgnoreCase)
                     || r.SectionOrDept.Contains(q, StringComparison.OrdinalIgnoreCase)
                     || r.CategoryCode.Contains(q, StringComparison.OrdinalIgnoreCase)
                     || r.EffectiveAvailabilityStatus.Contains(q, StringComparison.OrdinalIgnoreCase);
@@ -453,6 +466,7 @@ namespace BOOKLAT.UI.Manage
                     item.Title,
                     item.AuthorOrResearchers,
                     item.Identifier,
+                    item.AccessionNumbers,
                     item.SectionOrDept,
                     item.CopiesRatioText,
                     item.CopiesOrYear,

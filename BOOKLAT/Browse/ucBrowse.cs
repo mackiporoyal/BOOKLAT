@@ -676,7 +676,8 @@ namespace BOOKLAT.UI
                         0,
                         0,
                         0,
-                        thesis.Abstract);
+                        thesis.Abstract,
+                        FileLink: thesis.FileLink);
 
                     bool selected = _selectedBook != null &&
                                     string.Equals(_selectedBook.Isbn, thesisCardItem.Isbn, StringComparison.OrdinalIgnoreCase);

@@ -21,7 +21,8 @@ namespace BOOKLAT.UI.Common
         string ShelfOrRemarks,
         int Pages = 0,
         string Publisher = "",
-        int YearPublished = 0);
+        int YearPublished = 0,
+        string FileLink = "");
 
     public readonly record struct BookStatusPresentation(
         string Label,

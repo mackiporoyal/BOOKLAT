@@ -152,6 +152,9 @@ namespace BOOKLAT.Database.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("AccessionNumber")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("BorrowerId")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
@@ -163,6 +166,9 @@ namespace BOOKLAT.Database.Migrations
                     b.Property<bool>("Notified")
                         .HasColumnType("bit");
 
+                    b.Property<DateTime?>("NotifiedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("QueuedAt")
                         .HasColumnType("datetime2");
 
@@ -173,6 +179,59 @@ namespace BOOKLAT.Database.Migrations
                     b.HasIndex("Isbn");
 
                     b.ToTable("BorrowQueues");
+                });
+
+            modelBuilder.Entity("BOOKLAT.Models.BorrowRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AccessionNumber")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("BorrowerId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Isbn")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("RejectReason")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ReviewedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccessionNumber");
+
+                    b.HasIndex("BorrowerId");
+
+                    b.HasIndex("Isbn");
+
+                    b.HasIndex("ReviewedByStaffId");
+
+                    b.HasIndex("Status");
+
+                    b.ToTable("BorrowRequests");
                 });
 
             modelBuilder.Entity("BOOKLAT.Models.BorrowTransaction", b =>
@@ -248,8 +307,11 @@ namespace BOOKLAT.Database.Migrations
 
             modelBuilder.Entity("BOOKLAT.Models.Borrower", b =>
                 {
-                    b.Property<string>("Id")
-                        .HasColumnType("nvarchar(450)");
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<int?>("CreditScore")
                         .HasColumnType("int");
@@ -278,6 +340,10 @@ namespace BOOKLAT.Database.Migrations
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("SchoolId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
 
                     b.HasKey("Id");
 
@@ -483,6 +549,7 @@ namespace BOOKLAT.Database.Migrations
                     b.HasOne("BOOKLAT.Models.Borrower", "Borrower")
                         .WithMany("BorrowQueues")
                         .HasForeignKey("BorrowerId")
+                        .HasPrincipalKey("SchoolId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -497,6 +564,41 @@ namespace BOOKLAT.Database.Migrations
                     b.Navigation("Borrower");
                 });
 
+            modelBuilder.Entity("BOOKLAT.Models.BorrowRequest", b =>
+                {
+                    b.HasOne("BOOKLAT.Models.BookCopy", "BookCopy")
+                        .WithMany("BorrowRequests")
+                        .HasForeignKey("AccessionNumber")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BOOKLAT.Models.Borrower", "Borrower")
+                        .WithMany("BorrowRequests")
+                        .HasForeignKey("BorrowerId")
+                        .HasPrincipalKey("SchoolId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BOOKLAT.Models.BookMaster", "BookMaster")
+                        .WithMany("BorrowRequests")
+                        .HasForeignKey("Isbn")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BOOKLAT.Models.Staff", "ReviewedByStaff")
+                        .WithMany()
+                        .HasForeignKey("ReviewedByStaffId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("BookCopy");
+
+                    b.Navigation("BookMaster");
+
+                    b.Navigation("Borrower");
+
+                    b.Navigation("ReviewedByStaff");
+                });
+
             modelBuilder.Entity("BOOKLAT.Models.BorrowTransaction", b =>
                 {
                     b.HasOne("BOOKLAT.Models.BookCopy", "BookCopy")
@@ -508,6 +610,7 @@ namespace BOOKLAT.Database.Migrations
                     b.HasOne("BOOKLAT.Models.Borrower", "Borrower")
                         .WithMany("BorrowTransactions")
                         .HasForeignKey("BorrowerId")
+                        .HasPrincipalKey("SchoolId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -555,12 +658,16 @@ namespace BOOKLAT.Database.Migrations
 
             modelBuilder.Entity("BOOKLAT.Models.BookCopy", b =>
                 {
+                    b.Navigation("BorrowRequests");
+
                     b.Navigation("BorrowTransactions");
                 });
 
             modelBuilder.Entity("BOOKLAT.Models.BookMaster", b =>
                 {
                     b.Navigation("BorrowQueues");
+
+                    b.Navigation("BorrowRequests");
 
                     b.Navigation("Copies");
                 });
@@ -573,6 +680,8 @@ namespace BOOKLAT.Database.Migrations
             modelBuilder.Entity("BOOKLAT.Models.Borrower", b =>
                 {
                     b.Navigation("BorrowQueues");
+
+                    b.Navigation("BorrowRequests");
 
                     b.Navigation("BorrowTransactions");
                 });
