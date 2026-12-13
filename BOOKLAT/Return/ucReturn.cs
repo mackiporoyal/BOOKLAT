@@ -7,6 +7,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using BOOKLAT.UI.Common;
 using BOOKLAT.UI.Styling;
 
 namespace BOOKLAT.UI.Return
@@ -145,8 +146,14 @@ namespace BOOKLAT.UI.Return
             btnLookup.Font = BooklatTheme.SmallBoldFont;
             btnSubmitReturn.Font = BooklatTheme.BoldFont;
 
-            StyleGrid(dgvLoans);
-            StyleGrid(dgvHistory);
+            DataGridViewStyler.ApplyStandardStyle(
+                dgvLoans,
+                headerHeight: 34,
+                cellPadding: new Padding(6, 4, 6, 4));
+            DataGridViewStyler.ApplyStandardStyle(
+                dgvHistory,
+                headerHeight: 34,
+                cellPadding: new Padding(6, 4, 6, 4));
             dgvLoans.RowTemplate.Height = 58;
             AutoScroll = true;
             tlpLeft.AutoScroll = true;
@@ -157,35 +164,6 @@ namespace BOOKLAT.UI.Return
             colBook.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
             hColBook.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
             hColStatus.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
-        }
-
-        private static void StyleGrid(DataGridView grid)
-        {
-            Padding cellPadding = new(6, 4, 6, 4);
-
-            grid.BackgroundColor = BooklatTheme.Surface;
-            grid.BorderStyle = BorderStyle.None;
-            grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
-            grid.GridColor = BooklatTheme.BorderWarm;
-            grid.EnableHeadersVisualStyles = false;
-            grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
-            grid.ColumnHeadersHeight = 34;
-
-            // Header text aligns with the cell text below it.
-            grid.ColumnHeadersDefaultCellStyle.BackColor = BooklatTheme.SurfaceSubtle;
-            grid.ColumnHeadersDefaultCellStyle.ForeColor = BooklatTheme.TextSecondary;
-            grid.ColumnHeadersDefaultCellStyle.Font = BooklatTheme.CaptionFont;
-            grid.ColumnHeadersDefaultCellStyle.Padding = new Padding(cellPadding.Left, 0, cellPadding.Right, 0);
-            grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = BooklatTheme.SurfaceSubtle;
-            grid.ColumnHeadersDefaultCellStyle.SelectionForeColor = BooklatTheme.TextSecondary;
-
-            // No blue/grey selection bar: it looked like a checked row.
-            grid.DefaultCellStyle.BackColor = BooklatTheme.Surface;
-            grid.DefaultCellStyle.ForeColor = BooklatTheme.TextPrimary;
-            grid.DefaultCellStyle.Font = BooklatTheme.SmallFont;
-            grid.DefaultCellStyle.Padding = cellPadding;
-            grid.DefaultCellStyle.SelectionBackColor = BooklatTheme.Surface;
-            grid.DefaultCellStyle.SelectionForeColor = BooklatTheme.TextPrimary;
         }
 
         // ───────────────────────── Lookup state ─────────────────────────

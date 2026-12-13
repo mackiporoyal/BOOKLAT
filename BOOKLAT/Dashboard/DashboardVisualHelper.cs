@@ -1,6 +1,5 @@
 ﻿#nullable enable
 using System;
-using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Linq;
@@ -9,32 +8,8 @@ using BOOKLAT.UI.Styling;
 
 namespace BOOKLAT.UI.Dashboard
 {
-    internal sealed class DashboardVisualHelper
+    internal static class DashboardVisualHelper
     {
-        private readonly Dictionary<Control, (Color Color, float Thickness)> _cardOutlines = new();
-
-        public void ApplyCardOutline(Control target, Color borderColor, float thickness)
-        {
-            _cardOutlines[target] = (borderColor, thickness);
-            target.Paint -= CardOutline_Paint;
-            target.Paint += CardOutline_Paint;
-            target.Invalidate();
-        }
-
-        private void CardOutline_Paint(object? sender, PaintEventArgs e)
-        {
-            if (sender is not Control c || !_cardOutlines.TryGetValue(c, out var outline)) return;
-
-            float inset = outline.Thickness / 2F;
-            using Pen pen = new(outline.Color, outline.Thickness);
-            e.Graphics.DrawRectangle(
-                pen,
-                inset,
-                inset,
-                Math.Max(1F, c.Width - outline.Thickness),
-                Math.Max(1F, c.Height - outline.Thickness));
-        }
-
         public static PictureBox CreateCoverBox(string? coverPath, string text, Point location, Size size)
         {
             PictureBox box = new()

@@ -1,4 +1,6 @@
 #nullable enable
+using BOOKLAT.UI.Browse;
+using BOOKLAT.UI.Common;
 using BOOKLAT.UI.Manage;
 using BOOKLAT.UI.Return;
 using BOOKLAT.UI.Scan;
@@ -21,6 +23,7 @@ namespace BOOKLAT.UI
 
         private ucDashboard? _dashboardView;
         private ucBrowse? _browseView;
+        private ucBookDetails? _bookDetailsView;
         private ucScan? _scanView;
         private ucReturn? _returnView;
         private ucManage? _manageView;
@@ -79,7 +82,25 @@ namespace BOOKLAT.UI
         public void openBrowse()
         {
             SetActiveNavButton(btnBrowse);
+            if (_browseView == null)
+            {
+                _browseView = new ucBrowse { Dock = DockStyle.Fill };
+                _browseView.BookSelected += (_, book) => ShowBookDetails(book);
+            }
+
             ShowView(ref _browseView);
+        }
+
+        private void ShowBookDetails(BookDisplayItem book)
+        {
+            if (_bookDetailsView == null)
+            {
+                _bookDetailsView = new ucBookDetails { Dock = DockStyle.Fill };
+                _bookDetailsView.BackToBrowseRequested += (_, _) => openBrowse();
+            }
+
+            _bookDetailsView.LoadBook(book);
+            ShowView(ref _bookDetailsView);
         }
 
         public void openScan()
@@ -130,6 +151,7 @@ namespace BOOKLAT.UI
             tmrClock?.Stop();
             _dashboardView?.Dispose();
             _browseView?.Dispose();
+            _bookDetailsView?.Dispose();
             _scanView?.Dispose();
             _returnView?.Dispose();
             _manageView?.Dispose();

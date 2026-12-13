@@ -121,27 +121,11 @@ namespace BOOKLAT.UI.Browse
 
         private void StyleQueueGrid()
         {
-            dgvQueue.BackgroundColor = BooklatTheme.Surface;
-            dgvQueue.BorderStyle = BorderStyle.None;
-            dgvQueue.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
-            dgvQueue.GridColor = BooklatTheme.BorderWarm;
-            dgvQueue.EnableHeadersVisualStyles = false;
-            dgvQueue.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
-            dgvQueue.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-            dgvQueue.ColumnHeadersHeight = 32;
+            DataGridViewStyler.ApplyStandardStyle(
+                dgvQueue,
+                headerHeight: 32,
+                fixedHeaderHeight: true);
             dgvQueue.RowTemplate.Height = 32;
-
-            dgvQueue.ColumnHeadersDefaultCellStyle.BackColor = BooklatTheme.SurfaceSubtle;
-            dgvQueue.ColumnHeadersDefaultCellStyle.ForeColor = BooklatTheme.TextSecondary;
-            dgvQueue.ColumnHeadersDefaultCellStyle.Font = BooklatTheme.CaptionFont;
-            dgvQueue.ColumnHeadersDefaultCellStyle.SelectionBackColor = BooklatTheme.SurfaceSubtle;
-            dgvQueue.ColumnHeadersDefaultCellStyle.SelectionForeColor = BooklatTheme.TextSecondary;
-
-            dgvQueue.DefaultCellStyle.BackColor = BooklatTheme.Surface;
-            dgvQueue.DefaultCellStyle.ForeColor = BooklatTheme.TextPrimary;
-            dgvQueue.DefaultCellStyle.Font = BooklatTheme.SmallFont;
-            dgvQueue.DefaultCellStyle.SelectionBackColor = BooklatTheme.Surface;   // no blue selection bar
-            dgvQueue.DefaultCellStyle.SelectionForeColor = BooklatTheme.TextPrimary;
         }
 
         // ───────────────────────── Content ─────────────────────────
