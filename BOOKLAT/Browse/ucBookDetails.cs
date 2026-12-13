@@ -25,10 +25,9 @@ namespace BOOKLAT.UI.Browse
         private BookDisplayItem? _book;
         private List<BookQueueEntry> _queue = new();
         private readonly Button _btnLocateOnMap;
-        private readonly Panel _pnlBorrowRulesBar;
+        private readonly Panel _pnlQueueRulesBar;
 
         public event EventHandler? BackToBrowseRequested;
-        public event EventHandler<BookDisplayItem>? BorrowRequested;
         public event EventHandler<BookDisplayItem>? QueueRequested;
 
         public ucBookDetails()
@@ -41,7 +40,7 @@ namespace BOOKLAT.UI.Browse
             {
                 Name = "_btnLocateOnMap",
                 Text = "Locate on floor map",
-                Size = new Size(176, 36),
+                Size = new Size(192, 36),
                 Font = BooklatTheme.SmallBoldFont,
                 Cursor = Cursors.Hand
             };
@@ -56,10 +55,12 @@ namespace BOOKLAT.UI.Browse
             _pnlMapCanvas.Visible = false;
 
             _lblHowItWorks.Visible = false;
-            _pnlBorrowRulesBar = BorrowRulesBannerRenderer.CreateBanner();
-            if (!_pnlQueueCard.Controls.Contains(_pnlBorrowRulesBar))
+            _pnlQueueRulesBar = BorrowRulesBannerRenderer.CreateBanner(
+                BorrowRulesBannerRenderer.QueueRulesText,
+                "QUEUE RULES");
+            if (!_pnlQueueCard.Controls.Contains(_pnlQueueRulesBar))
             {
-                _pnlQueueCard.Controls.Add(_pnlBorrowRulesBar);
+                _pnlQueueCard.Controls.Add(_pnlQueueRulesBar);
             }
 
             _btnBackToBrowse.Click += (_, _) => BackToBrowseRequested?.Invoke(this, EventArgs.Empty);
@@ -67,6 +68,13 @@ namespace BOOKLAT.UI.Browse
 
             Resize += (_, _) => LayoutResponsive();
             Load += (_, _) => LayoutResponsive();
+        }
+
+        private static bool IsRestrictedSection(string? sectionName)
+        {
+            string s = (sectionName ?? string.Empty).Trim();
+            return s.Contains("Reserved", StringComparison.OrdinalIgnoreCase) ||
+                   s.Contains("Reference", StringComparison.OrdinalIgnoreCase);
         }
 
         private void OpenFloorMapDialog()
@@ -84,7 +92,7 @@ namespace BOOKLAT.UI.Browse
             const int right = 28;
             const int rightCol = 268;
             const int bottomTop = 456;
-            const int bottomH = 430;
+            const int bottomH = 442;
 
             int totalW = Math.Max(1050, ClientSize.Width);
             int rightW = Math.Max(640, totalW - rightCol - right);
@@ -135,19 +143,19 @@ namespace BOOKLAT.UI.Browse
             _pnlQueueCard.Size = new Size(fullBottomW, bottomH);
             _lblQueueCountBadge.Location = new Point(Math.Max(160, fullBottomW - _lblQueueCountBadge.Width - 18), 14);
             _pnlNextInLineBanner.Size = new Size(Math.Max(240, fullBottomW - 36), 84);
-            _tblQueueRows.Size = new Size(Math.Max(240, fullBottomW - 36), 220);
+            _tblQueueRows.Size = new Size(Math.Max(240, fullBottomW - 36), 210);
 
             BorrowRulesBannerRenderer.LayoutBanner(
-                _pnlBorrowRulesBar,
+                _pnlQueueRulesBar,
                 x: 18,
-                y: bottomH - 52,
+                y: bottomH - _pnlQueueRulesBar.Height - 12,
                 width: Math.Max(240, fullBottomW - 36));
         }
 
         public void LoadBook(BookDisplayItem book, IEnumerable<BookQueueEntry>? queueEntries = null)
         {
             _book = book ?? throw new ArgumentNullException(nameof(book));
-            _queue = queueEntries?.ToList() ?? GetDefaultPreviewQueue();
+            _queue = queueEntries?.ToList() ?? GetDefaultPreviewQueue(book);
 
             string section = string.IsNullOrWhiteSpace(book.SectionName) ? "Circulation" : book.SectionName.Trim();
             string author = (book.Author ?? string.Empty).Trim();
@@ -174,51 +182,45 @@ namespace BOOKLAT.UI.Browse
             _lblDetailLimitValue.Text = limitShort;
             _lblDetailLimitSub.Text = limitSub;
 
-            _lblDetailPickupValue.Text = "Pending admin";
-            _lblDetailPickupSub.Text = "12-hr hold once approved";
-
             UpdateActionButtonState(book);
             RenderQueueSection();
             LayoutResponsive();
         }
 
-        private void UpdateActionButtonState(BookDisplayItem book)
+        private void StyleLocateButton(bool highlight)
         {
-            int available = book.AvailableCopies;
-            int total = Math.Max(available, book.TotalCopies);
+            _btnLocateOnMap.Enabled = true;
+            _btnLocateOnMap.Cursor = Cursors.Hand;
 
-            if (available > 0)
+            if (highlight)
             {
-                _btnPrimaryAction.Enabled = true;
-                _btnPrimaryAction.Cursor = Cursors.Hand;
-                _btnPrimaryAction.Text = "Join queue / Request";
-                BooklatTheme.ApplyButtonStyle(_btnPrimaryAction, ButtonRole.Primary);
-                _btnPrimaryAction.Font = BooklatTheme.BoldFont;
-                _btnPrimaryAction.BackColor = BooklatTheme.AccentGold;
-                _btnPrimaryAction.ForeColor = BooklatTheme.Primary;
-                _btnPrimaryAction.FlatAppearance.BorderColor = BooklatTheme.Primary;
-                _btnPrimaryAction.FlatAppearance.BorderSize = 1;
-
-                if (available > 1)
-                {
-                    _lblAvailabilityBadge.BackColor = Color.FromArgb(222, 245, 231);
-                    _lblAvailabilityBadge.ForeColor = BooklatTheme.Success;
-                    _lblAvailabilityBadge.Text = "Available";
-                    _lblCopiesBreakdown.Text = $"{available} of {total} copies on the shelf\nJoin queue / request requires admin approval";
-                }
-                else
-                {
-                    _lblAvailabilityBadge.BackColor = Color.FromArgb(254, 243, 199);
-                    _lblAvailabilityBadge.ForeColor = BooklatTheme.Primary;
-                    _lblAvailabilityBadge.Text = "Last copy available";
-                    _lblCopiesBreakdown.Text = $"1 of {total} copies left\nQueue required for final copy";
-                }
+                BooklatTheme.ApplyButtonStyle(_btnLocateOnMap, ButtonRole.Primary);
+                _btnLocateOnMap.Font = BooklatTheme.BoldFont;
+                _btnLocateOnMap.BackColor = BooklatTheme.AccentGold;
+                _btnLocateOnMap.ForeColor = BooklatTheme.Primary;
+                _btnLocateOnMap.FlatAppearance.BorderColor = BooklatTheme.Primary;
+                _btnLocateOnMap.FlatAppearance.BorderSize = 2;
             }
             else
             {
+                BooklatTheme.ApplyButtonStyle(_btnLocateOnMap, ButtonRole.Secondary);
+                _btnLocateOnMap.Font = BooklatTheme.SmallBoldFont;
+            }
+        }
+
+        private void UpdateActionButtonState(BookDisplayItem book)
+        {
+            string section = string.IsNullOrWhiteSpace(book.SectionName) ? "Circulation" : book.SectionName.Trim();
+            int available = Math.Max(0, book.AvailableCopies);
+            int total = Math.Max(available, book.TotalCopies);
+            bool hasQueue = _queue.Count > 0;
+
+            // 1. Only Reserved or Reference sections are Unavailable
+            if (IsRestrictedSection(section))
+            {
                 _btnPrimaryAction.Enabled = false;
                 _btnPrimaryAction.Cursor = Cursors.Default;
-                _btnPrimaryAction.Text = "Join queue / Request";
+                _btnPrimaryAction.Text = "Unavailable";
                 BooklatTheme.ApplyButtonStyle(_btnPrimaryAction, ButtonRole.Secondary);
                 _btnPrimaryAction.Font = BooklatTheme.BoldFont;
                 _btnPrimaryAction.BackColor = Color.FromArgb(215, 219, 226);
@@ -229,25 +231,86 @@ namespace BOOKLAT.UI.Browse
                 _lblAvailabilityBadge.BackColor = Color.FromArgb(254, 226, 226);
                 _lblAvailabilityBadge.ForeColor = BooklatTheme.Danger;
                 _lblAvailabilityBadge.Text = "Unavailable";
-                _lblCopiesBreakdown.Text = $"0 of {total} copies on the shelf\nNo copies available";
+                _lblCopiesBreakdown.Text = $"{section} section\nNot available for borrowing or queue";
+
+                _lblDetailPickupValue.Text = "Unavailable";
+                _lblDetailPickupSub.Text = "Restricted section";
+
+                StyleLocateButton(highlight: false);
+                return;
             }
+
+            // 2. Available on shelf AND nobody in queue -> non-clickable "Available" status + highlight Locate on floor map
+            if (available > 0 && !hasQueue)
+            {
+                _btnPrimaryAction.Enabled = false;
+                _btnPrimaryAction.Cursor = Cursors.Default;
+                _btnPrimaryAction.Text = "Available";
+                BooklatTheme.ApplyButtonStyle(_btnPrimaryAction, ButtonRole.Secondary);
+                _btnPrimaryAction.Font = BooklatTheme.BoldFont;
+                _btnPrimaryAction.BackColor = Color.FromArgb(222, 245, 231);
+                _btnPrimaryAction.ForeColor = BooklatTheme.Success;
+                _btnPrimaryAction.FlatAppearance.BorderColor = BooklatTheme.Success;
+                _btnPrimaryAction.FlatAppearance.BorderSize = 1;
+
+                _lblAvailabilityBadge.BackColor = Color.FromArgb(222, 245, 231);
+                _lblAvailabilityBadge.ForeColor = BooklatTheme.Success;
+                _lblAvailabilityBadge.Text = "Available";
+                _lblCopiesBreakdown.Text = $"{available} of {total} copies on the shelf\nLocate on shelf and scan at kiosk";
+
+                _lblDetailPickupValue.Text = "On shelf";
+                _lblDetailPickupSub.Text = "No queue — ready to scan";
+
+                StyleLocateButton(highlight: true);
+                return;
+            }
+
+            // 3. Someone is in queue OR 0 copies left -> clickable Join queue / Request
+            _btnPrimaryAction.Enabled = true;
+            _btnPrimaryAction.Cursor = Cursors.Hand;
+            _btnPrimaryAction.Text = "Join queue / Request";
+            BooklatTheme.ApplyButtonStyle(_btnPrimaryAction, ButtonRole.Primary);
+            _btnPrimaryAction.Font = BooklatTheme.BoldFont;
+            _btnPrimaryAction.BackColor = BooklatTheme.AccentGold;
+            _btnPrimaryAction.ForeColor = BooklatTheme.Primary;
+            _btnPrimaryAction.FlatAppearance.BorderColor = BooklatTheme.Primary;
+            _btnPrimaryAction.FlatAppearance.BorderSize = 1;
+
+            if (available > 0)
+            {
+                bool lastCopy = available == 1;
+                _lblAvailabilityBadge.BackColor = Color.FromArgb(254, 243, 199);
+                _lblAvailabilityBadge.ForeColor = BooklatTheme.Primary;
+                _lblAvailabilityBadge.Text = lastCopy ? "Last copy • Queue active" : "Queue active";
+                _lblCopiesBreakdown.Text = $"{available} of {total} copies on the shelf\n{_queue.Count} waiting in queue";
+            }
+            else
+            {
+                _lblAvailabilityBadge.BackColor = Color.FromArgb(254, 243, 199);
+                _lblAvailabilityBadge.ForeColor = BooklatTheme.Primary;
+                _lblAvailabilityBadge.Text = "Queue available";
+                _lblCopiesBreakdown.Text = $"0 of {total} copies on the shelf\nJoin queue to reserve next copy";
+            }
+
+            _lblDetailPickupValue.Text = "Pending admin";
+            _lblDetailPickupSub.Text = "12-hr hold once approved";
+
+            StyleLocateButton(highlight: false);
         }
 
         private void BtnPrimaryAction_Click(object? sender, EventArgs e)
         {
-            if (_book == null || _book.AvailableCopies <= 0)
+            if (_book == null || IsRestrictedSection(_book.SectionName))
             {
                 return;
             }
 
-            if (_book.AvailableCopies > 1)
+            if (_book.AvailableCopies > 0 && _queue.Count == 0)
             {
-                BorrowRequested?.Invoke(this, _book);
+                return;
             }
-            else
-            {
-                QueueRequested?.Invoke(this, _book);
-            }
+
+            QueueRequested?.Invoke(this, _book);
 
             _queue.Add(new BookQueueEntry(
                 _queue.Count + 1,
@@ -256,13 +319,13 @@ namespace BOOKLAT.UI.Browse
                 "Pending admin approval",
                 false));
 
-            _lblDetailPickupValue.Text = "Pending admin";
+            UpdateActionButtonState(_book);
             RenderQueueSection();
 
             MessageBox.Show(
                 this,
-                $"Queue/borrow request submitted at position #{_queue.Count} for \"{_book.Title}\".\n\nStatus: Pending admin approval — a librarian must approve it before pickup/checkout (12-hour pickup window once notified).",
-                "Request Submitted",
+                $"Queue request submitted at position #{_queue.Count} for \"{_book.Title}\".\n\nStatus: Pending admin approval (12-hour pickup window once notified).",
+                "Queue Request Submitted",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
         }
@@ -278,7 +341,7 @@ namespace BOOKLAT.UI.Browse
             _pnlPickupProgressFill.Visible = ready != null;
             _lblPickupTimer.Text = ready != null
                 ? "Pickup window: 7h 20m left of 12h once approved. Requests require librarian approval."
-                : "No borrowers waiting for this title.";
+                : "No borrowers waiting — locate the book on the floor map and scan it to borrow.";
 
             _tblQueueRows.RowStyles.Add(new RowStyle(SizeType.Absolute, 30F));
             string[] headers = { "#", "BORROWER", "JOINED", "STATUS" };
@@ -295,6 +358,23 @@ namespace BOOKLAT.UI.Browse
                     },
                     c,
                     0);
+            }
+
+            if (_queue.Count == 0)
+            {
+                _tblQueueRows.RowStyles.Add(new RowStyle(SizeType.Absolute, 42F));
+                _tblQueueRows.Controls.Add(
+                    new Label
+                    {
+                        Text = "No active queue entries for this title.",
+                        Font = BooklatTheme.BodyFont,
+                        ForeColor = BooklatTheme.TextSecondary,
+                        AutoSize = true,
+                        Margin = new Padding(0, 10, 0, 0)
+                    },
+                    1,
+                    1);
+                return;
             }
 
             for (int i = 0; i < Math.Min(4, _queue.Count); i++)
@@ -327,11 +407,26 @@ namespace BOOKLAT.UI.Browse
             s.Contains("Reference", StringComparison.OrdinalIgnoreCase) ? ("In-library", "Reference only") :
             ("5 days", "Circulation rule");
 
-        private static List<BookQueueEntry> GetDefaultPreviewQueue() => new()
+        private static List<BookQueueEntry> GetDefaultPreviewQueue(BookDisplayItem book)
         {
-            new BookQueueEntry(1, "Maria L.", "Dec 6, 2:10 PM", "Ready for pickup", true),
-            new BookQueueEntry(2, "Ana C.", "Dec 6, 3:10 PM", "Waiting", false),
-            new BookQueueEntry(3, "J. Reyes", "Dec 7, 8:45 AM", "Waiting", false)
-        };
+            if (IsRestrictedSection(book.SectionName))
+            {
+                return new List<BookQueueEntry>();
+            }
+
+            // Sample preview: books with >1 available copy start with an empty queue so "Available" + highlighted "Locate on floor map" can be tested;
+            // books with <=1 copy show an active sample queue so "Join queue / Request" can be tested.
+            if (book.AvailableCopies > 1)
+            {
+                return new List<BookQueueEntry>();
+            }
+
+            return new List<BookQueueEntry>
+            {
+                new BookQueueEntry(1, "Maria L.", "Dec 6, 2:10 PM", "Ready for pickup", true),
+                new BookQueueEntry(2, "Ana C.", "Dec 6, 3:10 PM", "Waiting", false),
+                new BookQueueEntry(3, "J. Reyes", "Dec 7, 8:45 AM", "Waiting", false)
+            };
+        }
     }
 }
