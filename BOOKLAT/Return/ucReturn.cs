@@ -32,7 +32,6 @@ namespace BOOKLAT.UI.Return
 
     public partial class ucReturn : UserControl
     {
-        private const int HistoryRowHeight = 280;
         private const string LookupPrompt = "Enter your student number (11 digits, e.g., 02000123456), then press Look up.";
 
         // 11 digits, e.g. 02000123456
@@ -124,6 +123,11 @@ namespace BOOKLAT.UI.Return
             StyleGrid(dgvLoans);
             StyleGrid(dgvHistory);
             dgvLoans.RowTemplate.Height = 58;
+            AutoScroll = true;
+            tlpLeft.AutoScroll = true;
+            pnlChooseCard.AutoScroll = true;
+            pnlChooseCard.MinimumSize = Size.Empty;
+            dgvLoans.MinimumSize = new Size(0, 140);
             dgvHistory.RowTemplate.MinimumHeight = 48;
             colBook.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
             hColBook.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
@@ -181,29 +185,27 @@ namespace BOOKLAT.UI.Return
             UpdateSubmitState();
         }
 
-        /// <summary>The history card only exists after a valid student number was looked up.</summary>
-        /// <summary>The history card only exists after a valid student number was looked up.</summary>
-        /// <summary>The history card sits below the loans card and only exists after a valid lookup.</summary>
+        /// <summary>Keeps the history card on the right side (tlpBody col 1) and shows it only after a valid lookup.</summary>
         private void ShowHistory(bool show)
         {
-            // Make sure tlpLeft really has a third row for the history card.
-            if (tlpLeft.RowCount < 3) tlpLeft.RowCount = 3;
-            while (tlpLeft.RowStyles.Count < 3)
+            if (tlpBody.ColumnCount < 2) tlpBody.ColumnCount = 2;
+            while (tlpBody.ColumnStyles.Count < 2)
             {
-                tlpLeft.RowStyles.Add(new RowStyle(SizeType.Absolute, 0F));
+                tlpBody.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38F));
             }
 
-            if (tlpLeft.GetControlFromPosition(0, 2) != pnlHistoryCard)
+            if (tlpBody.GetControlFromPosition(1, 0) != pnlHistoryCard)
             {
                 pnlHistoryCard.Dock = DockStyle.Fill;
                 pnlHistoryCard.Margin = new Padding(0);
-                tlpLeft.Controls.Add(pnlHistoryCard, 0, 2);   // moves it here if it was somewhere else
+                tlpBody.Controls.Add(pnlHistoryCard, 1, 0);
             }
 
             pnlHistoryCard.Visible = show;
-            tlpLeft.RowStyles[2].SizeType = SizeType.Absolute;
-            tlpLeft.RowStyles[2].Height = show ? HistoryRowHeight : 0;
-            pnlChooseCard.Margin = new Padding(0, 0, 0, show ? 14 : 0);
+            tlpBody.ColumnStyles[0].SizeType = SizeType.Percent;
+            tlpBody.ColumnStyles[0].Width = show ? 62F : 100F;
+            tlpBody.ColumnStyles[1].SizeType = SizeType.Percent;
+            tlpBody.ColumnStyles[1].Width = show ? 38F : 0F;
         }
 
         // ───────────────────────── Loans grid ─────────────────────────
@@ -214,6 +216,12 @@ namespace BOOKLAT.UI.Return
             dgvLoans.SuspendLayout();
             dgvLoans.CurrentCell = null;
             dgvLoans.Rows.Clear();
+
+            dgvLoans.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            colSelect.FillWeight = 8;
+            colBook.FillWeight = 52;
+            colDue.FillWeight = 18;
+            colState.FillWeight = 22;
 
             string query = txtFilterQuery.Text.Trim();
 

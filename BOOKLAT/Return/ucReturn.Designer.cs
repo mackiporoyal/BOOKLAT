@@ -101,11 +101,11 @@ namespace BOOKLAT.UI.Return
             lblPageTitle.Name = "lblPageTitle";
             lblPageTitle.Text = "Return book";
             //
-            // tlpBody : loans column | history column
+            // tlpBody : loans column (left) | history column (right)
             //
             tlpBody.ColumnCount = 2;
-            tlpBody.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            tlpBody.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 380F));
+            tlpBody.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 62F));
+            tlpBody.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38F));
             tlpBody.RowCount = 1;
             tlpBody.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             tlpBody.Controls.Add(tlpLeft, 0, 0);
@@ -115,6 +115,7 @@ namespace BOOKLAT.UI.Return
             //
             // tlpLeft : find card | choose card
             //
+            tlpLeft.AutoScroll = true;
             tlpLeft.ColumnCount = 1;
             tlpLeft.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             tlpLeft.RowCount = 2;
@@ -205,6 +206,7 @@ namespace BOOKLAT.UI.Return
             //
             // pnlChooseCard
             //
+            pnlChooseCard.AutoScroll = true;
             pnlChooseCard.Controls.Add(tlpChoose);
             pnlChooseCard.Dock = DockStyle.Fill;
             pnlChooseCard.Margin = new Padding(0);
@@ -212,6 +214,7 @@ namespace BOOKLAT.UI.Return
             //
             // tlpChoose : heading / loans grid / note caption / note / instruction / submit
             //
+            tlpChoose.AutoScroll = true;
             tlpChoose.ColumnCount = 1;
             tlpChoose.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             tlpChoose.RowCount = 6;
@@ -219,7 +222,7 @@ namespace BOOKLAT.UI.Return
             tlpChoose.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             tlpChoose.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             tlpChoose.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            tlpChoose.RowStyles.Add(new RowStyle(SizeType.Absolute, 52F));
+            tlpChoose.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             tlpChoose.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             tlpChoose.Controls.Add(lblChooseHeading, 0, 0);
             tlpChoose.Controls.Add(dgvLoans, 0, 1);
@@ -246,6 +249,7 @@ namespace BOOKLAT.UI.Return
             dgvLoans.Columns.AddRange(new DataGridViewColumn[] { colSelect, colBook, colDue, colState });
             dgvLoans.Dock = DockStyle.Fill;
             dgvLoans.Margin = new Padding(0, 0, 0, 10);
+            dgvLoans.MinimumSize = new Size(0, 110);
             dgvLoans.MultiSelect = false;
             dgvLoans.Name = "dgvLoans";
             dgvLoans.RowHeadersVisible = false;
@@ -257,25 +261,29 @@ namespace BOOKLAT.UI.Return
             //
             colSelect.AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
             colSelect.HeaderText = "";
+            colSelect.MinimumWidth = 36;
             colSelect.Name = "colSelect";
             colSelect.Resizable = DataGridViewTriState.False;
             colSelect.SortMode = DataGridViewColumnSortMode.NotSortable;
             colSelect.Width = 52;
             //
-            colBook.FillWeight = 52F;
+            colBook.FillWeight = 48F;
             colBook.HeaderText = "Book";
+            colBook.MinimumWidth = 140;
             colBook.Name = "colBook";
             colBook.ReadOnly = true;
             colBook.SortMode = DataGridViewColumnSortMode.NotSortable;
             //
-            colDue.FillWeight = 18F;
+            colDue.FillWeight = 20F;
             colDue.HeaderText = "Due";
+            colDue.MinimumWidth = 85;
             colDue.Name = "colDue";
             colDue.ReadOnly = true;
             colDue.SortMode = DataGridViewColumnSortMode.NotSortable;
             //
-            colState.FillWeight = 30F;
+            colState.FillWeight = 32F;
             colState.HeaderText = "Status";
+            colState.MinimumWidth = 105;
             colState.Name = "colState";
             colState.ReadOnly = true;
             colState.SortMode = DataGridViewColumnSortMode.NotSortable;
@@ -286,13 +294,14 @@ namespace BOOKLAT.UI.Return
             lblNoteCaption.Text = "NOTE FOR THE LIBRARIAN";
             //
             txtLibrarianNote.BorderStyle = BorderStyle.FixedSingle;
-            txtLibrarianNote.Dock = DockStyle.Fill;
+            txtLibrarianNote.Dock = DockStyle.Top;
             txtLibrarianNote.Margin = new Padding(0);
             txtLibrarianNote.Name = "txtLibrarianNote";
             txtLibrarianNote.PlaceholderText = "Optional";
             //
-            lblReturnInstruction.Dock = DockStyle.Fill;
-            lblReturnInstruction.Margin = new Padding(0, 8, 0, 0);
+            lblReturnInstruction.AutoSize = true;
+            lblReturnInstruction.Dock = DockStyle.Top;
+            lblReturnInstruction.Margin = new Padding(0, 8, 0, 6);
             lblReturnInstruction.Name = "lblReturnInstruction";
             lblReturnInstruction.Text = "Bring the books to the circulation desk. A librarian checks each book's condition and applies any fine before it counts as returned.";
             //
@@ -305,8 +314,9 @@ namespace BOOKLAT.UI.Return
             btnSubmitReturn.UseVisualStyleBackColor = false;
             btnSubmitReturn.Click += btnSubmitReturn_Click;
             //
-            // pnlHistoryCard
+            // pnlHistoryCard (right column)
             //
+            pnlHistoryCard.AutoScroll = true;
             pnlHistoryCard.Controls.Add(tlpHistory);
             pnlHistoryCard.Dock = DockStyle.Fill;
             pnlHistoryCard.Margin = new Padding(0);
@@ -345,25 +355,30 @@ namespace BOOKLAT.UI.Return
             //
             hColBook.FillWeight = 40F;
             hColBook.HeaderText = "Book";
+            hColBook.MinimumWidth = 110;
             hColBook.Name = "hColBook";
             hColBook.SortMode = DataGridViewColumnSortMode.NotSortable;
             //
             hColStatus.FillWeight = 36F;
             hColStatus.HeaderText = "Status";
+            hColStatus.MinimumWidth = 85;
             hColStatus.Name = "hColStatus";
             hColStatus.SortMode = DataGridViewColumnSortMode.NotSortable;
             //
             hColDate.FillWeight = 24F;
             hColDate.HeaderText = "Date";
+            hColDate.MinimumWidth = 65;
             hColDate.Name = "hColDate";
             hColDate.SortMode = DataGridViewColumnSortMode.NotSortable;
             //
             // ucReturn
             //
             AutoScaleMode = AutoScaleMode.None;
+            AutoScroll = true;
             Controls.Add(tlpRoot);
+            MinimumSize = new Size(860, 480);
             Name = "ucReturn";
-            Size = new Size(1100, 760);
+            Size = new Size(1200, 760);
 
             tlpRoot.ResumeLayout(false);
             pnlHeader.ResumeLayout(false);
