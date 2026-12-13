@@ -1,20 +1,23 @@
 #nullable enable
+using BOOKLAT.UI.Browse;
+using BOOKLAT.UI.Common;
+using BOOKLAT.UI.Dashboard;
+using BOOKLAT.UI.Manage;
+using BOOKLAT.UI.Return;
+using BOOKLAT.UI.Scan;
+using BOOKLAT.UI.Styling;
 using System;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
-using BOOKLAT.UI.Manage;
-using BOOKLAT.UI.Return;
-using BOOKLAT.UI.Scan;
-using BOOKLAT.UI.Dashboard;
 
 namespace BOOKLAT.UI
 {
     public partial class frmMain : Form
     {
-        private static readonly Color NavActiveBack = Color.FromArgb(250, 246, 238);
-        private static readonly Color NavActiveFore = Color.FromArgb(16, 35, 72);
-        private static readonly Color NavIdleBack = Color.FromArgb(16, 35, 72);
+        private static readonly Color NavActiveBack = BooklatTheme.Canvas;
+        private static readonly Color NavActiveFore = BooklatTheme.Primary;
+        private static readonly Color NavIdleBack = BooklatTheme.Primary;
         private static readonly Color NavIdleFore = Color.White;
 
         private readonly Font _navRegularFont;
@@ -25,6 +28,7 @@ namespace BOOKLAT.UI
         private ucScan? _scanView;
         private ucReturn? _returnView;
         private ucManage? _manageView;
+        private ucBookDetails? _bookDetailsView;
 
         public frmMain()
         {
@@ -64,13 +68,13 @@ namespace BOOKLAT.UI
             }
         }
 
-        private void SetActiveNavButton(Button activeButton)
+        private void SetActiveNavButton(Button? activeButton)
         {
             Button[] navButtons = { btnDashboard, btnBrowse, btnScan, btnReturn, btnManage };
 
             foreach (Button btn in navButtons)
             {
-                bool isActive = ReferenceEquals(btn, activeButton);
+                bool isActive = activeButton != null && ReferenceEquals(btn, activeButton);
                 btn.BackColor = isActive ? NavActiveBack : NavIdleBack;
                 btn.ForeColor = isActive ? NavActiveFore : NavIdleFore;
                 btn.Font = isActive ? _navBoldFont : _navRegularFont;
@@ -87,7 +91,7 @@ namespace BOOKLAT.UI
         public void openBrowse()
         {
             SetActiveNavButton(btnBrowse);
-            ShowView(ref _browseView);
+            ShowView(ref _browseView, WireBrowseToDetails);
         }
 
         public void openScan()
@@ -108,10 +112,38 @@ namespace BOOKLAT.UI
             ShowView(ref _manageView);
         }
 
+        private void WireBrowseToDetails(ucBrowse browseView)
+        {
+            browseView.BookSelected -= BrowseView_BookSelected;
+            browseView.BookSelected += BrowseView_BookSelected;
+        }
+
+        private void BrowseView_BookSelected(object? sender, BookDisplayItem book)
+        {
+            ShowBookDetails(book);
+        }
+
+        private void ShowBookDetails(BookDisplayItem book)
+        {
+            SetActiveNavButton(btnBrowse);
+            ShowView(ref _bookDetailsView, view =>
+            {
+                view.BackToBrowseRequested -= BookDetails_BackToBrowseRequested;
+                view.BackToBrowseRequested += BookDetails_BackToBrowseRequested;
+                view.LoadBook(book);
+            });
+        }
+
+        private void BookDetails_BackToBrowseRequested(object? sender, EventArgs e)
+        {
+            openBrowse();
+        }
+
         private void ShowView<T>(ref T? view, Action<T>? onShown = null) where T : UserControl, new()
         {
             Control host = GetContentHost();
             view ??= new T { Dock = DockStyle.Fill };
+            view.Dock = DockStyle.Fill;
 
             if (!host.Controls.Contains(view))
             {
@@ -141,6 +173,7 @@ namespace BOOKLAT.UI
             _scanView?.Dispose();
             _returnView?.Dispose();
             _manageView?.Dispose();
+            _bookDetailsView?.Dispose();
             _navRegularFont.Dispose();
             _navBoldFont.Dispose();
             base.OnFormClosed(e);

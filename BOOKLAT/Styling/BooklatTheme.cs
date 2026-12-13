@@ -9,166 +9,102 @@ namespace BOOKLAT.UI.Styling
     {
         Primary,
         Secondary,
-        Ghost,
-        Danger
+        Ghost
     }
-
-    public readonly record struct ButtonStyleSpec(
-        Color BackColor,
-        Color ForeColor,
-        Color HoverBackColor,
-        Color BorderColor,
-        int BorderSize);
 
     public static class BooklatTheme
     {
-        // Core palette aligned with BOOKLAT navy, cream canvas, and warm surface styling
-        public static readonly Color Canvas = Color.FromArgb(250, 246, 238);
-        public static readonly Color Surface = Color.FromArgb(255, 253, 249);
-        public static readonly Color SurfaceSubtle = Color.FromArgb(232, 237, 246);
-        public static readonly Color Primary = Color.FromArgb(16, 35, 72);
-        public static readonly Color PrimaryHover = Color.FromArgb(30, 54, 102);
-        public static readonly Color AccentGold = Color.FromArgb(245, 184, 0);
-        public static readonly Color BorderWarm = Color.FromArgb(224, 219, 208);
-        public static readonly Color FeatureBorder = Color.FromArgb(168, 178, 198);
-        public static readonly Color TextSecondary = Color.FromArgb(95, 108, 128);
-        public static readonly Color Danger = Color.FromArgb(185, 28, 28);
-        public static readonly Color DangerHover = Color.FromArgb(153, 27, 27);
+        // Global font multiplier — adjust this single value (e.g., 1.15f, 1.25f, 1.35f) to scale fonts app-wide
+        public static float FontScale { get; set; } = 1.20f;
 
-        // Shared typography
-        public static readonly Font BodyFont = new Font("Segoe UI", 9.5F, FontStyle.Regular);
-        public static readonly Font BoldFont = new Font("Segoe UI", 9.5F, FontStyle.Bold);
-        public static readonly Font HeadingFont = new Font("Georgia", 14F, FontStyle.Bold);
+        private static float S(float basePt) => (float)Math.Round(basePt * FontScale, 1);
 
-        private sealed record BorderSpec(Color Color, float Thickness);
+        // Core Palette (STI Navy, Warm Canvas, Gold Accent)
+        public static Color Primary => Color.FromArgb(15, 33, 71);
+        public static Color AccentGold => Color.FromArgb(242, 183, 5);
+        public static Color Canvas => Color.FromArgb(248, 246, 241);
+        public static Color Surface => Color.White;
+        public static Color SurfaceSubtle => Color.FromArgb(238, 242, 248);
+        public static Color TextPrimary => Color.FromArgb(24, 32, 48);
+        public static Color TextSecondary => Color.FromArgb(95, 105, 122);
+        public static Color BorderWarm => Color.FromArgb(224, 219, 209);
+        public static Color Success => Color.FromArgb(22, 128, 68);
+        public static Color Danger => Color.FromArgb(185, 28, 28);
 
-        public static ButtonStyleSpec GetButtonStyle(ButtonRole role) => role switch
+        // Centralized Typography Tokens
+        public static Font HeroTitleFont => new("Georgia", S(20f), FontStyle.Bold);
+        public static Font PageTitleFont => new("Georgia", S(16f), FontStyle.Bold);
+        public static Font HeadingFont => new("Segoe UI", S(13f), FontStyle.Bold);
+        public static Font SubHeadingFont => new("Segoe UI", S(11f), FontStyle.Bold);
+        public static Font BodyFont => new("Segoe UI", S(10f), FontStyle.Regular);
+        public static Font BoldFont => new("Segoe UI", S(10f), FontStyle.Bold);
+        public static Font SmallFont => new("Segoe UI", S(9f), FontStyle.Regular);
+        public static Font SmallBoldFont => new("Segoe UI", S(9f), FontStyle.Bold);
+        public static Font CaptionFont => new("Segoe UI", S(8.5f), FontStyle.Bold);
+        public static Font CoverTitleFont => new("Georgia", S(13.5f), FontStyle.Bold);
+        public static Font CoverAuthorFont => new("Segoe UI", S(9.5f), FontStyle.Regular);
+        public static Font MapZoneFont => new("Segoe UI", S(9f), FontStyle.Bold);
+
+        // Surface & Container Helpers
+        public static void ApplyViewCanvas(Control control)
         {
-            ButtonRole.Primary => new ButtonStyleSpec(
-                BackColor: Primary,
-                ForeColor: Color.White,
-                HoverBackColor: PrimaryHover,
-                BorderColor: Primary,
-                BorderSize: 0),
-
-            ButtonRole.Secondary => new ButtonStyleSpec(
-                BackColor: Surface,
-                ForeColor: Primary,
-                HoverBackColor: SurfaceSubtle,
-                BorderColor: BorderWarm,
-                BorderSize: 1),
-
-            ButtonRole.Ghost => new ButtonStyleSpec(
-                BackColor: PrimaryHover,
-                ForeColor: Color.White,
-                HoverBackColor: Primary,
-                BorderColor: BorderWarm,
-                BorderSize: 1),
-
-            ButtonRole.Danger => new ButtonStyleSpec(
-                BackColor: Danger,
-                ForeColor: Color.White,
-                HoverBackColor: DangerHover,
-                BorderColor: Danger,
-                BorderSize: 0),
-
-            _ => new ButtonStyleSpec(
-                BackColor: Primary,
-                ForeColor: Color.White,
-                HoverBackColor: PrimaryHover,
-                BorderColor: Primary,
-                BorderSize: 0)
-        };
-
-        public static void ApplyButtonStyle(Button? button, ButtonRole role)
-        {
-            if (button == null) throw new ArgumentNullException(nameof(button));
-
-            ButtonStyleSpec spec = GetButtonStyle(role);
-            int borderSize = Math.Max(0, spec.BorderSize);
-
-            // ButtonBase rejects Color.Transparent on FlatAppearance.BorderColor
-            Color effectiveBorderColor = (borderSize <= 0 || spec.BorderColor == Color.Transparent || spec.BorderColor.A == 0)
-                ? spec.BackColor
-                : spec.BorderColor;
-
-            button.FlatStyle = FlatStyle.Flat;
-            button.Font = BoldFont;
-            button.BackColor = spec.BackColor;
-            button.ForeColor = spec.ForeColor;
-            button.FlatAppearance.BorderColor = effectiveBorderColor;
-            button.FlatAppearance.BorderSize = borderSize;
-            button.FlatAppearance.MouseOverBackColor = spec.HoverBackColor;
-            button.FlatAppearance.MouseDownBackColor = spec.HoverBackColor;
-        }
-
-        public static void ApplyCanvas(Control? control)
-        {
-            if (control == null) throw new ArgumentNullException(nameof(control));
-
             control.BackColor = Canvas;
-            control.ForeColor = Primary;
+            control.ForeColor = TextPrimary;
+            control.Font = BodyFont;
         }
 
-        public static void ApplySurface(Control? control, bool subtle = false)
+        public static void ApplyCanvas(Control control)
         {
-            if (control == null) throw new ArgumentNullException(nameof(control));
-
-            control.BackColor = subtle ? SurfaceSubtle : Surface;
-            control.ForeColor = Primary;
+            control.BackColor = Canvas;
+            control.ForeColor = TextPrimary;
         }
 
-        public static void StyleSectionHeader(Label? label, float? fontSize = null)
+        public static void ApplySurface(Control control)
         {
-            if (label == null) throw new ArgumentNullException(nameof(label));
-
-            label.Font = fontSize.HasValue
-                ? new Font(HeadingFont.FontFamily, fontSize.Value, HeadingFont.Style)
-                : HeadingFont;
-            label.ForeColor = Primary;
+            control.BackColor = Surface;
+            control.ForeColor = TextPrimary;
         }
 
-        public static void StyleMutedLabel(Label? label, bool bold = false)
+        public static void ApplyCardBorder(Panel panel)
         {
-            if (label == null) throw new ArgumentNullException(nameof(label));
+            panel.BackColor = Surface;
+            panel.BorderStyle = BorderStyle.FixedSingle;
+        }
 
-            label.Font = bold ? BoldFont : BodyFont;
+        public static void StyleMutedLabel(Label label)
+        {
+            label.Font = SmallFont;
             label.ForeColor = TextSecondary;
         }
 
-        public static void ApplyWarmBorder(Panel? panel, float thickness = 1F)
+        public static void ApplyButtonStyle(Button button, ButtonRole role)
         {
-            ApplyCustomBorder(panel, BorderWarm, thickness);
-        }
+            button.FlatStyle = FlatStyle.Flat;
+            button.Font = BoldFont;
+            button.Cursor = Cursors.Hand;
 
-        public static void ApplyFeatureBorder(Panel? panel, float thickness = 1F, Color? borderColor = null)
-        {
-            ApplyCustomBorder(panel, borderColor ?? FeatureBorder, thickness);
-        }
+            switch (role)
+            {
+                case ButtonRole.Primary:
+                    button.BackColor = Primary;
+                    button.ForeColor = Color.White;
+                    button.FlatAppearance.BorderColor = Primary;
+                    button.FlatAppearance.BorderSize = 1;
+                    break;
 
-        private static void ApplyCustomBorder(Panel? panel, Color color, float thickness)
-        {
-            if (panel == null) throw new ArgumentNullException(nameof(panel));
+                case ButtonRole.Secondary:
+                    button.BackColor = Surface;
+                    button.ForeColor = Primary;
+                    button.FlatAppearance.BorderColor = Primary;
+                    button.FlatAppearance.BorderSize = 1;
+                    break;
 
-            panel.BackColor = Surface;
-            panel.Tag = new BorderSpec(color, thickness);
-            panel.Paint -= BorderPaintHandler;
-            panel.Paint += BorderPaintHandler;
-            panel.Invalidate();
-        }
-
-        private static void BorderPaintHandler(object? sender, PaintEventArgs e)
-        {
-            if (sender is not Control c) return;
-
-            BorderSpec spec = c.Tag is BorderSpec s
-                ? s
-                : c.Tag is float f
-                    ? new BorderSpec(BorderWarm, f)
-                    : new BorderSpec(BorderWarm, 1F);
-
-            using Pen pen = new Pen(spec.Color, spec.Thickness);
-            e.Graphics.DrawRectangle(pen, 0.5F, 0.5F, Math.Max(1F, c.Width - 1F), Math.Max(1F, c.Height - 1F));
+                case ButtonRole.Ghost:
+                    button.BackColor = Color.Transparent;
+                    button.ForeColor = Primary;
+                    button.FlatAppearance.BorderSize = 0;
+                    break;
+            }
         }
     }
 }

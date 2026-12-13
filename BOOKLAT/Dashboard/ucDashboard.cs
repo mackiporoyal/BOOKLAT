@@ -7,6 +7,9 @@ using System.Windows.Forms;
 using BOOKLAT.UI.Common;
 using BOOKLAT.UI.Dashboard;
 using BOOKLAT.UI.Styling;
+using Control = System.Windows.Forms.Control;
+using Label = System.Windows.Forms.Label;
+using Panel = System.Windows.Forms.Panel;
 
 namespace BOOKLAT.UI
 {
@@ -16,12 +19,8 @@ namespace BOOKLAT.UI
 
         private static readonly Color HeroTint = Color.FromArgb(236, 240, 249);
         private static readonly Color RankFirstAccent = Color.FromArgb(24, 72, 168);
-        private static readonly Color RankOtherAccent = Color.FromArgb(16, 35, 72);
         private static readonly Color TealAccent = Color.FromArgb(14, 116, 144);
         private static readonly Color SlateAccent = Color.FromArgb(43, 66, 108);
-        private static readonly Color CardOutlineColor = Color.FromArgb(168, 178, 198);
-
-        private readonly DashboardVisualHelper _visualHelper = new();
 
         public ucDashboard()
         {
@@ -29,13 +28,16 @@ namespace BOOKLAT.UI
             ApplyTheme();
             SetupEligibilityInput();
             AddStatTopBars();
+            pnlMostBorrowed.Resize += (_, _) => PositionViewAllLink();
         }
 
         private void ucDashboard_Load(object? sender, EventArgs e) => displayLibraryStats();
 
         private void ApplyTheme()
         {
-            BooklatTheme.ApplyCanvas(this);
+            Font browseOriginalFont = btnQuickBrowse.Font;
+
+            BooklatTheme.ApplyViewCanvas(this);
 
             Control[] surfaces =
             {
@@ -46,15 +48,114 @@ namespace BOOKLAT.UI
             };
             foreach (Control c in surfaces) BooklatTheme.ApplySurface(c);
 
-            _visualHelper.ApplyCardOutline(pnlMostBorrowed, CardOutlineColor, 2F);
-            _visualHelper.ApplyCardOutline(pnlRecentAdditions, CardOutlineColor, 2F);
+            // Universal card border on feature cards
+            BooklatTheme.ApplyCardBorder(pnlStatBooks);
+            BooklatTheme.ApplyCardBorder(pnlStatBorrowed);
+            BooklatTheme.ApplyCardBorder(pnlStatTheses);
+            BooklatTheme.ApplyCardBorder(pnlStatStudents);
+            BooklatTheme.ApplyCardBorder(pnlMostBorrowed);
+            BooklatTheme.ApplyCardBorder(pnlRecentAdditions);
 
+            // Typography aligned with BooklatTheme
+            ApplyStatTileTypography();
+
+            // Leave custom-colored Quick Actions container untouched; style buttons directly
             BooklatTheme.ApplyButtonStyle(btnCheckEligibility, ButtonRole.Secondary);
+            btnCheckEligibility.Font = BooklatTheme.SmallBoldFont;
+
             BooklatTheme.ApplyButtonStyle(btnQuickBrowse, ButtonRole.Primary);
+            btnQuickBrowse.Font = browseOriginalFont;
             btnQuickBrowse.BackColor = BooklatTheme.AccentGold;
             btnQuickBrowse.ForeColor = BooklatTheme.Primary;
             btnQuickBrowse.FlatAppearance.BorderColor = BooklatTheme.AccentGold;
-            BooklatTheme.ApplyButtonStyle(btnQuickReturn, ButtonRole.Ghost);
+
+            BooklatTheme.ApplyButtonStyle(btnQuickReturn, ButtonRole.Secondary);
+            btnQuickReturn.Font = browseOriginalFont;
+            btnQuickReturn.Size = btnQuickBrowse.Size;
+            btnQuickReturn.BackColor = Color.White;
+            btnQuickReturn.ForeColor = BooklatTheme.Primary;
+            btnQuickReturn.FlatAppearance.BorderColor = Color.White;
+            btnQuickReturn.FlatAppearance.MouseOverBackColor = BooklatTheme.SurfaceSubtle;
+            btnQuickReturn.FlatAppearance.MouseDownBackColor = BooklatTheme.AccentGold;
+
+            PositionViewAllLink();
+        }
+
+        private void PositionViewAllLink()
+        {
+            LinkLabel? lnk = pnlMostBorrowed.Controls.OfType<LinkLabel>().FirstOrDefault()
+                             ?? Controls.Find("lnkViewAll", true).OfType<LinkLabel>().FirstOrDefault();
+            if (lnk == null) return;
+
+            lnk.AutoSize = true;
+            lnk.Font = BooklatTheme.SmallBoldFont;
+            lnk.LinkColor = BooklatTheme.Primary;
+            lnk.ActiveLinkColor = BooklatTheme.AccentGold;
+
+            if (lnk.Parent != pnlMostBorrowed)
+            {
+                lnk.Parent?.Controls.Remove(lnk);
+                pnlMostBorrowed.Controls.Add(lnk);
+            }
+
+            const int rightPadding = 22;
+            int topY = pnlMostBorrowed.Controls.OfType<Label>()
+                .FirstOrDefault(l => l.Text.Contains("Most borrowed", StringComparison.OrdinalIgnoreCase))?.Top ?? 18;
+
+            lnk.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            lnk.Location = new Point(
+                Math.Max(120, pnlMostBorrowed.ClientSize.Width - lnk.Width - rightPadding),
+                topY);
+            lnk.BringToFront();
+        }
+
+        private void ApplyStatTileTypography()
+        {
+            Panel[] statCards = { pnlStatBooks, pnlStatBorrowed, pnlStatTheses, pnlStatStudents };
+            Label[] valueLabels = { lblStatBooksValue, lblStatBorrowedValue, lblStatThesesValue, lblStatStudentsValue };
+
+            foreach (Panel card in statCards)
+            {
+                foreach (Label lbl in card.Controls.OfType<Label>())
+                {
+                    if (valueLabels.Contains(lbl))
+                    {
+                        lbl.Font = BooklatTheme.HeroTitleFont;
+                        lbl.ForeColor = BooklatTheme.TextPrimary;
+                    }
+                    else
+                    {
+                        lbl.Font = BooklatTheme.SmallFont;
+                        lbl.ForeColor = BooklatTheme.TextSecondary;
+                    }
+                }
+            }
+
+            foreach (Label lbl in Controls.OfType<Label>())
+            {
+                if (lbl.Text.Contains("Welcome", StringComparison.OrdinalIgnoreCase))
+                {
+                    lbl.Font = BooklatTheme.HeroTitleFont;
+                    lbl.ForeColor = BooklatTheme.Primary;
+                }
+                else if (lbl.Text.Contains("overview", StringComparison.OrdinalIgnoreCase))
+                {
+                    lbl.Font = BooklatTheme.SmallFont;
+                    lbl.ForeColor = BooklatTheme.TextSecondary;
+                }
+            }
+
+            foreach (Label lbl in pnlMostBorrowed.Controls.OfType<Label>())
+            {
+                lbl.Font = BooklatTheme.SubHeadingFont;
+                lbl.ForeColor = BooklatTheme.Primary;
+            }
+
+            foreach (Label lbl in pnlRecentAdditions.Controls.OfType<Label>())
+            {
+                lbl.Font = BooklatTheme.SubHeadingFont;
+                lbl.ForeColor = BooklatTheme.Primary;
+            }
         }
 
         private void AddStatTopBars()
@@ -83,6 +184,7 @@ namespace BOOKLAT.UI
 
         private void SetupEligibilityInput()
         {
+            txtEligibilityId.Font = BooklatTheme.BodyFont;
             txtEligibilityId.PlaceholderText = EligibilityPlaceholder;
             if (string.IsNullOrWhiteSpace(txtEligibilityId.Text))
             {
@@ -124,10 +226,12 @@ namespace BOOKLAT.UI
             RenderMostBorrowedTitles(catalog.Take(5).Select(b =>
             {
                 int loans = Math.Max(0, b.TotalCopies - b.AvailableCopies);
-                return (b.Title, $"{b.Author} • {b.SectionName}", loans == 1 ? "1 loan" : $"{loans} loans", (string?)null);
+                string coverPath = BookCoverService.GetCachedCoverPath(b.Isbn);
+                return (b.Title, $"{b.Author} • {b.SectionName}", loans == 1 ? "1 loan" : $"{loans} loans", (string?)coverPath);
             }));
 
-            RenderRecentBooks(catalog.Take(3).Select(b => (b.Title, b.SectionName, (string?)null)));
+            RenderRecentBooks(catalog.Take(3).Select(b =>
+                (b.Title, b.SectionName, (string?)BookCoverService.GetCachedCoverPath(b.Isbn))));
         }
 
         public void RenderMostBorrowedTitles(IEnumerable<(string Title, string Subtitle, string LoansLabel, string? CoverPath)> titles)
@@ -141,12 +245,13 @@ namespace BOOKLAT.UI
                 Label empty = new() { Text = "No borrowed title records yet.", AutoSize = true, Location = new Point(0, 8) };
                 BooklatTheme.StyleMutedLabel(empty);
                 pnlTopListHost.Controls.Add(empty);
+                PositionViewAllLink();
                 return;
             }
 
             pnlTopListHost.SuspendLayout();
             var first = list[0];
-            const int heroHeight = 144;
+            const int heroHeight = 148;
 
             Panel hero = new()
             {
@@ -157,47 +262,47 @@ namespace BOOKLAT.UI
             };
             hero.Controls.AddRange(new Control[]
             {
-                DashboardVisualHelper.CreateCoverBox(first.CoverPath, "Cover #1", new Point(12, 10), new Size(90, 122)),
+                DashboardVisualHelper.CreateCoverBox(first.CoverPath, "Cover #1", new Point(12, 12), new Size(90, 124)),
                 new Label
                 {
                     Text = "MOST BORROWED",
                     AutoSize = true,
                     BackColor = BooklatTheme.AccentGold,
                     ForeColor = BooklatTheme.Primary,
-                    Font = new Font("Segoe UI", 7.5F, FontStyle.Bold),
-                    Padding = new Padding(6, 2, 6, 2),
+                    Font = BooklatTheme.CaptionFont,
+                    Padding = new Padding(7, 3, 7, 3),
                     Location = new Point(116, 12)
                 },
                 new Label
                 {
                     Text = first.Title,
-                    Font = new Font("Georgia", 13.5F, FontStyle.Bold),
+                    Font = BooklatTheme.HeadingFont,
                     ForeColor = BooklatTheme.Primary,
-                    Location = new Point(116, 40),
-                    Size = new Size(Math.Max(140, width - 180), 26),
+                    Location = new Point(116, 42),
+                    Size = new Size(Math.Max(140, width - 180), 28),
                     AutoEllipsis = true,
                     Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
                 },
                 new Label
                 {
                     Text = first.Subtitle,
-                    Font = new Font("Segoe UI", 8.5F),
+                    Font = BooklatTheme.SmallFont,
                     ForeColor = BooklatTheme.TextSecondary,
                     AutoSize = true,
-                    Location = new Point(116, 70)
+                    Location = new Point(116, 74)
                 },
                 new Label
                 {
                     Text = first.LoansLabel,
-                    Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
+                    Font = BooklatTheme.SmallBoldFont,
                     ForeColor = BooklatTheme.Primary,
                     AutoSize = true,
-                    Location = new Point(116, 94)
+                    Location = new Point(116, 100)
                 },
                 new Label
                 {
                     Text = "1",
-                    Font = new Font("Georgia", 28F, FontStyle.Bold),
+                    Font = BooklatTheme.HeroTitleFont,
                     ForeColor = RankFirstAccent,
                     Size = new Size(44, 48),
                     Location = new Point(width - 52, 36),
@@ -208,7 +313,7 @@ namespace BOOKLAT.UI
             if (list.Count > 1) hero.Controls.Add(DashboardVisualHelper.CreateDivider(width, heroHeight - 2));
             pnlTopListHost.Controls.Add(hero);
 
-            const int rowHeight = 64;
+            const int rowHeight = 66;
             for (int i = 1; i < list.Count; i++)
             {
                 var item = list[i];
@@ -224,40 +329,40 @@ namespace BOOKLAT.UI
                     new Label
                     {
                         Text = (i + 1).ToString(),
-                        Font = new Font("Georgia", 13F, FontStyle.Bold),
-                        ForeColor = RankOtherAccent,
-                        Size = new Size(24, 42),
+                        Font = BooklatTheme.PageTitleFont,
+                        ForeColor = BooklatTheme.Primary,
+                        Size = new Size(28, 44),
                         Location = new Point(0, 11),
                         TextAlign = ContentAlignment.MiddleLeft
                     },
-                    DashboardVisualHelper.CreateCoverBox(item.CoverPath, string.Empty, new Point(34, 11), new Size(34, 42)),
+                    DashboardVisualHelper.CreateCoverBox(item.CoverPath, string.Empty, new Point(36, 12), new Size(34, 42)),
                     new Label
                     {
                         Text = item.Title,
-                        Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
+                        Font = BooklatTheme.BoldFont,
                         ForeColor = BooklatTheme.Primary,
-                        Location = new Point(80, 9),
-                        Size = new Size(Math.Max(130, width - 166), 20),
+                        Location = new Point(82, 9),
+                        Size = new Size(Math.Max(130, width - 172), 22),
                         AutoEllipsis = true,
                         Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
                     },
                     new Label
                     {
                         Text = item.Subtitle,
-                        Font = new Font("Segoe UI", 8F),
+                        Font = BooklatTheme.SmallFont,
                         ForeColor = BooklatTheme.TextSecondary,
-                        Location = new Point(80, 30),
-                        Size = new Size(Math.Max(130, width - 166), 18),
+                        Location = new Point(82, 32),
+                        Size = new Size(Math.Max(130, width - 172), 20),
                         AutoEllipsis = true,
                         Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
                     },
                     new Label
                     {
                         Text = item.LoansLabel,
-                        Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
+                        Font = BooklatTheme.SmallBoldFont,
                         ForeColor = BooklatTheme.Primary,
-                        Size = new Size(76, 42),
-                        Location = new Point(width - 80, 11),
+                        Size = new Size(80, 44),
+                        Location = new Point(width - 84, 11),
                         TextAlign = ContentAlignment.MiddleRight,
                         Anchor = AnchorStyles.Top | AnchorStyles.Right
                     }
@@ -267,6 +372,7 @@ namespace BOOKLAT.UI
             }
 
             pnlTopListHost.ResumeLayout(true);
+            PositionViewAllLink();
         }
 
         public void RenderRecentBooks(IEnumerable<(string Title, string Meta, string? CoverPath)> recentBooks)
@@ -285,7 +391,7 @@ namespace BOOKLAT.UI
             }
 
             pnlRecentListHost.SuspendLayout();
-            int rowHeight = Math.Max(48, height / list.Count);
+            int rowHeight = Math.Max(50, height / list.Count);
 
             for (int i = 0; i < list.Count; i++)
             {
@@ -303,20 +409,20 @@ namespace BOOKLAT.UI
                     new Label
                     {
                         Text = book.Title,
-                        Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+                        Font = BooklatTheme.SmallBoldFont,
                         ForeColor = BooklatTheme.Primary,
                         Location = new Point(40, 7),
-                        Size = new Size(Math.Max(120, width - 44), 19),
+                        Size = new Size(Math.Max(120, width - 44), 21),
                         AutoEllipsis = true,
                         Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
                     },
                     new Label
                     {
                         Text = book.Meta,
-                        Font = new Font("Segoe UI", 8F),
+                        Font = BooklatTheme.SmallFont,
                         ForeColor = BooklatTheme.TextSecondary,
-                        Location = new Point(40, 27),
-                        Size = new Size(Math.Max(120, width - 44), 17),
+                        Location = new Point(40, 29),
+                        Size = new Size(Math.Max(120, width - 44), 19),
                         AutoEllipsis = true,
                         Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
                     }
