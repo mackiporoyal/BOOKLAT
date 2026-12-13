@@ -1,4 +1,5 @@
 using BOOKLAT.Database;
+using BOOKLAT.DataRetrieval;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Diagnostics;
@@ -21,6 +22,8 @@ namespace BOOKLAT
             await BooklatDbSeeder.SeedAsync(db);
 
             _ = new BOOKLAT.Database.DashboardService();
+
+            await new ConsoleReport(db).PrintAllAsync();
             Application.Run(new Form1());
         }
     }
