@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using BOOKLAT.UI.Styling;
 
@@ -32,7 +34,12 @@ namespace BOOKLAT.UI.Return
 
     public partial class ucReturn : UserControl
     {
-        private const string LookupPrompt = "Enter your student number (11 digits, e.g., 02000123456), then press Look up.";
+        private sealed record SampleLookupResult(
+            string StudentName,
+            IReadOnlyList<ReturnLoanItem> Loans,
+            IReadOnlyList<ReturnHistoryItem> History);
+
+        private const string LookupPrompt = "Enter borrower ID (11 digits, e.g., 02000123456), then press Look up.";
 
         // 11 digits, e.g. 02000123456
         private static readonly Regex StudentNoPattern = new(@"^\d{11}$", RegexOptions.Compiled);
@@ -44,6 +51,8 @@ namespace BOOKLAT.UI.Return
         private string _studentName = string.Empty;
         private string _lookedUpNo = string.Empty;
         private bool _rendering;
+        private bool _isLoadingLookup;
+        private int _lookupVersion;
 
         /// <summary>Raised on a valid Look up. Handle it to load real data with SetLoans / SetHistory.</summary>
         public event EventHandler<string>? LoansLookupRequested;
@@ -54,8 +63,17 @@ namespace BOOKLAT.UI.Return
         public ucReturn()
         {
             InitializeComponent();
+            txtStudentNo.KeyPress += txtStudentNo_KeyPress;
+            txtStudentNo.TextChanged += txtStudentNo_TextChanged;
             ApplyTheme();
             ResetLookup();
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            if (Width <= 0 || Height <= 0) return;
+            SyncFindCardLayout(!string.IsNullOrEmpty(_lookedUpNo));
         }
 
         // ───────────────────────── Public API ─────────────────────────
@@ -66,6 +84,10 @@ namespace BOOKLAT.UI.Return
             _loans.Clear();
             _loans.AddRange(loans);
             _selected.Clear();
+
+            bool hasBorrower = !string.IsNullOrEmpty(_lookedUpNo);
+            pnlChooseCard.Visible = hasBorrower;
+            SyncFindCardLayout(hasBorrower);
             RenderLoans();
         }
 
@@ -86,6 +108,9 @@ namespace BOOKLAT.UI.Return
             BooklatTheme.ApplyCardBorder(pnlFindCard);
             BooklatTheme.ApplyCardBorder(pnlChooseCard);
             BooklatTheme.ApplyCardBorder(pnlHistoryCard);
+
+            lblStudentNoCaption.Text = "BORROWER ID";
+            txtStudentNo.PlaceholderText = "e.g., 02000123456";
 
             lblEyebrow.Font = BooklatTheme.SmallFont;
             lblEyebrow.ForeColor = BooklatTheme.TextSecondary;
@@ -167,6 +192,7 @@ namespace BOOKLAT.UI.Return
 
         private void ResetLookup()
         {
+            _lookupVersion++;
             _lookedUpNo = string.Empty;
             _studentName = string.Empty;
             _loans.Clear();
@@ -181,8 +207,34 @@ namespace BOOKLAT.UI.Return
             lblStudentSummary.ForeColor = BooklatTheme.TextSecondary;
             lblStudentSummary.Text = LookupPrompt;
 
+            pnlChooseCard.Visible = false;
             ShowHistory(false);
+            SyncFindCardLayout(hasBorrower: false);
             UpdateSubmitState();
+        }
+
+        private void SyncFindCardLayout(bool hasBorrower)
+        {
+            pnlFindCard.AutoSize = false;
+            int cardHeight = tlpFind.PreferredSize.Height + pnlFindCard.Padding.Vertical;
+
+            if (!hasBorrower)
+            {
+                int availableWidth = Math.Max(420, tlpLeft.ClientSize.Width - tlpLeft.Padding.Horizontal);
+                int cardWidth = Math.Min(980, availableWidth);
+                int sideMargin = Math.Max(0, (availableWidth - cardWidth) / 2);
+
+                pnlFindCard.Dock = DockStyle.None;
+                pnlFindCard.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+                pnlFindCard.Size = new Size(cardWidth, cardHeight);
+                pnlFindCard.Margin = new Padding(sideMargin, 0, sideMargin, 14);
+            }
+            else
+            {
+                pnlFindCard.Dock = DockStyle.Top;
+                pnlFindCard.Height = cardHeight;
+                pnlFindCard.Margin = new Padding(0, 0, 0, 14);
+            }
         }
 
         /// <summary>Keeps the history card on the right side (tlpBody col 1) and shows it only after a valid lookup.</summary>
@@ -206,6 +258,22 @@ namespace BOOKLAT.UI.Return
             tlpBody.ColumnStyles[0].Width = show ? 62F : 100F;
             tlpBody.ColumnStyles[1].SizeType = SizeType.Percent;
             tlpBody.ColumnStyles[1].Width = show ? 38F : 0F;
+        }
+
+        private void SetLookupLoading(bool loading, string? borrowerId = null)
+        {
+            _isLoadingLookup = loading;
+            btnLookup.Enabled = !loading;
+            txtStudentNo.Enabled = !loading;
+            txtFilterQuery.Enabled = !loading;
+            btnLookup.Text = loading ? "Looking up..." : "Look up";
+            Cursor = loading ? Cursors.WaitCursor : Cursors.Default;
+
+            if (loading && !string.IsNullOrEmpty(borrowerId))
+            {
+                lblStudentSummary.ForeColor = BooklatTheme.TextSecondary;
+                lblStudentSummary.Text = $"Looking up borrower {borrowerId}...";
+            }
         }
 
         // ───────────────────────── Loans grid ─────────────────────────
@@ -373,7 +441,7 @@ namespace BOOKLAT.UI.Return
 
         private void txtStudentNo_TextChanged(object? sender, EventArgs e)
         {
-            // Editing the number invalidates the previous lookup and hides the history.
+            // Editing or clearing the ID invalidates the previous lookup and hides loans + history.
             if (!string.Equals(txtStudentNo.Text.Trim(), _lookedUpNo, StringComparison.Ordinal))
             {
                 ResetLookup();
@@ -389,28 +457,71 @@ namespace BOOKLAT.UI.Return
             }
         }
 
-        private void btnLookup_Click(object? sender, EventArgs e)
+        private async void btnLookup_Click(object? sender, EventArgs e)
         {
+            if (_isLoadingLookup) return;
+
             string studentNo = txtStudentNo.Text.Trim();
 
             if (!StudentNoPattern.IsMatch(studentNo))
             {
                 ResetLookup();
                 lblStudentSummary.ForeColor = BooklatTheme.Danger;
-                lblStudentSummary.Text = "Student number must be 11 digits, e.g., 02000123456.";
+                lblStudentSummary.Text = "Borrower ID must be 11 digits, e.g., 02000123456.";
                 txtStudentNo.Focus();
                 return;
             }
 
-            _lookedUpNo = studentNo;
+            int requestId = ++_lookupVersion;
+            SetLookupLoading(true, studentNo);
 
-            if (LoansLookupRequested != null)
+            try
             {
-                LoansLookupRequested.Invoke(this, studentNo);   // parent calls SetLoans / SetHistory
+                if (LoansLookupRequested != null)
+                {
+                    _lookedUpNo = studentNo;
+                    await Task.Run(() =>
+                    {
+                        if (!IsDisposed && IsHandleCreated)
+                        {
+                            BeginInvoke(() =>
+                            {
+                                if (requestId == _lookupVersion && !IsDisposed)
+                                {
+                                    LoansLookupRequested.Invoke(this, studentNo);
+                                }
+                            });
+                        }
+                    });
+                }
+                else
+                {
+                    SampleLookupResult sample = await Task.Run(() =>
+                    {
+                        Thread.Sleep(450);
+                        return BuildSampleData();
+                    });
+
+                    if (requestId != _lookupVersion || IsDisposed) return;
+
+                    _lookedUpNo = studentNo;
+                    SetLoans(sample.StudentName, sample.Loans);
+                    SetHistory(sample.History);
+                }
             }
-            else
+            catch (Exception ex)
             {
-                LoadSampleData();                               // preview only
+                if (requestId != _lookupVersion || IsDisposed) return;
+                ResetLookup();
+                lblStudentSummary.ForeColor = BooklatTheme.Danger;
+                lblStudentSummary.Text = $"Could not load borrower records: {ex.Message}";
+            }
+            finally
+            {
+                if (!IsDisposed)
+                {
+                    SetLookupLoading(false);
+                }
             }
         }
 
@@ -498,23 +609,24 @@ namespace BOOKLAT.UI.Return
 
         // ───────────────────────── Sample data (remove when connected to the database) ─────────────────────────
 
-        private void LoadSampleData()
+        private static SampleLookupResult BuildSampleData()
         {
             DateTime today = DateTime.Today;
 
-            SetLoans("Juan Dela Cruz", new[]
-            {
-                new ReturnLoanItem("Physics for Scientists", "ACC-2026-0142", "Circulation", today.AddDays(-2)),
-                new ReturnLoanItem("Database Systems",       "ACC-2026-0088", "Circulation", today.AddDays(2)),
-                new ReturnLoanItem("Python Basics",          "ACC-2026-0201", "Filipiniana", today.AddDays(-1), ReturnPending: true)
-            });
-
-            SetHistory(new[]
-            {
-                new ReturnHistoryItem("Database Systems", ReturnRequestState.Returned, today.AddDays(-9)),
-                new ReturnHistoryItem("Python Basics",    ReturnRequestState.Returned, today.AddDays(-15)),
-                new ReturnHistoryItem("Astronomy",        ReturnRequestState.Rejected, today.AddDays(-23), "Book not received")
-            });
+            return new SampleLookupResult(
+                "Juan Dela Cruz",
+                new[]
+                {
+                    new ReturnLoanItem("Physics for Scientists", "ACC-2026-0142", "Circulation", today.AddDays(-2)),
+                    new ReturnLoanItem("Database Systems",       "ACC-2026-0088", "Circulation", today.AddDays(2)),
+                    new ReturnLoanItem("Python Basics",          "ACC-2026-0201", "Filipiniana", today.AddDays(-1), ReturnPending: true)
+                },
+                new[]
+                {
+                    new ReturnHistoryItem("Database Systems", ReturnRequestState.Returned, today.AddDays(-9)),
+                    new ReturnHistoryItem("Python Basics",    ReturnRequestState.Returned, today.AddDays(-15)),
+                    new ReturnHistoryItem("Astronomy",        ReturnRequestState.Rejected, today.AddDays(-23), "Book not received")
+                });
         }
     }
 }
