@@ -12,11 +12,15 @@ namespace BOOKLAT.UI.Common
             "Circulation = 5-day limit  •  Filipiniana = 3-day limit  •  " +
             "Teacher accounts = No time limit  •  1 copy left queues (12-hr pickup)";
 
-        public static Panel CreateBanner(string? customRulesText = null)
+        public const string QueueRulesText =
+            "1 copy left or 0 copies on shelf enters the queue  •  " +
+            "Requests require admin approval  •  12-hr pickup window once notified";
+
+        public static Panel CreateBanner(string? customRulesText = null, string badgeText = "BORROW RULES")
         {
             Panel banner = new()
             {
-                Height = 38,
+                Height = 46,
                 BackColor = BooklatTheme.Surface
             };
             BooklatTheme.ApplyCardBorder(banner);
@@ -24,21 +28,21 @@ namespace BOOKLAT.UI.Common
             Panel leftAccent = new()
             {
                 Name = "pnlLeftAccent",
-                Location = new Point(0, 0),
-                Size = new Size(4, 38),
+                Dock = DockStyle.Left,
+                Width = 5,
                 BackColor = BooklatTheme.AccentGold
             };
 
             Label badge = new()
             {
                 Name = "lblBorrowRulesBadge",
-                Text = "BORROW RULES",
+                Text = string.IsNullOrWhiteSpace(badgeText) ? "BORROW RULES" : badgeText.Trim(),
                 Font = BooklatTheme.CaptionFont,
                 BackColor = BooklatTheme.AccentGold,
                 ForeColor = BooklatTheme.Primary,
                 AutoSize = true,
                 Padding = new Padding(8, 4, 8, 4),
-                Location = new Point(14, 7)
+                Location = new Point(16, 10)
             };
 
             Label text = new()
@@ -47,11 +51,15 @@ namespace BOOKLAT.UI.Common
                 Text = string.IsNullOrWhiteSpace(customRulesText) ? DefaultRulesText : customRulesText.Trim(),
                 Font = BooklatTheme.SmallBoldFont,
                 ForeColor = BooklatTheme.Primary,
-                AutoSize = true,
-                Location = new Point(130, 10)
+                AutoSize = false,
+                AutoEllipsis = true,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Location = new Point(138, 0),
+                Size = new Size(840, 46)
             };
 
-            banner.Controls.AddRange(new Control[] { leftAccent, badge, text });
+            banner.Controls.AddRange(new Control[] { text, badge, leftAccent });
+            leftAccent.BringToFront();
             banner.Resize += (_, _) => LayoutBanner(banner);
             LayoutBanner(banner);
             return banner;
@@ -64,9 +72,10 @@ namespace BOOKLAT.UI.Common
                 banner.Location = new Point(x.Value, y.Value);
             }
 
+            int h = banner.Height > 0 ? banner.Height : 46;
             if (width.HasValue)
             {
-                banner.Size = new Size(Math.Max(220, width.Value), 38);
+                banner.Size = new Size(Math.Max(220, width.Value), h);
             }
 
             Panel? leftAccent = banner.Controls["pnlLeftAccent"] as Panel;
@@ -75,21 +84,22 @@ namespace BOOKLAT.UI.Common
 
             if (leftAccent != null)
             {
-                leftAccent.Location = new Point(0, 0);
-                leftAccent.Size = new Size(4, banner.Height);
+                leftAccent.Dock = DockStyle.Left;
+                leftAccent.Width = 5;
+                leftAccent.BringToFront();
             }
 
             if (badge != null)
             {
-                badge.Location = new Point(14, Math.Max(4, (banner.Height - badge.Height) / 2));
+                badge.Location = new Point(16, Math.Max(4, (banner.Height - badge.Height) / 2));
             }
 
             if (text != null)
             {
-                int leftOffset = (badge?.Right ?? 118) + 12;
-                int topOffset = Math.Max(4, (banner.Height - text.Height) / 2);
-                text.Location = new Point(leftOffset, topOffset);
-                text.MaximumSize = new Size(Math.Max(120, banner.Width - leftOffset - 12), banner.Height - 8);
+                int leftOffset = (badge?.Right ?? 126) + 12;
+                text.TextAlign = ContentAlignment.MiddleLeft;
+                text.Location = new Point(leftOffset, 0);
+                text.Size = new Size(Math.Max(140, banner.Width - leftOffset - 16), banner.Height);
             }
         }
     }
