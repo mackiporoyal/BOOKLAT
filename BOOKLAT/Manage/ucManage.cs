@@ -1,143 +1,535 @@
 ﻿#nullable enable
 using System;
+using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Linq;
 using System.Windows.Forms;
-using BOOKLAT.UI.Styling;
 
 namespace BOOKLAT.UI.Manage
 {
-    public partial class ucManage : UserControl
+    public sealed partial class ucManage : UserControl
     {
-        private static readonly Color Navy = Color.FromArgb(16, 35, 72);
-        private static readonly Color GoldAccent = Color.FromArgb(245, 184, 0);
-        private static readonly Color TabIdleFill = Color.FromArgb(244, 240, 232);
-        private static readonly Color TabIdleBorder = Color.FromArgb(215, 210, 198);
+        private sealed record SeededStaffUser(
+            int StaffId,
+            string Username,
+            string Password,
+            string DisplayName,
+            string Role);
 
-        private ucManageBooksThesis? _booksThesisView;
-        private ucManageUsers? _usersView;
-        private ucManageRequests? _requestsView;
-        private ucManageReports? _reportsView;
-        private ucManageActivityLog? _activityLogView;
+        private static readonly IReadOnlyList<SeededStaffUser> SeededStaff =
+        [
+            new(1, "1", "1", "bSales", "Librarian"),
+            new(2, "librarian", "Booklat@123", "Maria Santos", "Librarian"),
+            new(3, "admin", "Admin@123", "Juan Dela Cruz", "Admin")
+        ];
+
+        private readonly Color _navy = Color.FromArgb(16, 35, 72);
+        private readonly Color _cream = Color.FromArgb(250, 246, 238);
+        private readonly Color _muted = Color.FromArgb(95, 108, 128);
+        private readonly Color _borderTan = Color.FromArgb(224, 218, 206);
+
+        private readonly Panel _pnlManageLogin = new();
+        private readonly Panel _pnlManageWorkspace = new();
+        private readonly Panel _pnlSubTabs = new();
+        private readonly Panel _pnlTabHost = new();
+        private readonly ucManageBooksThesis _manageBooksThesis = new();
+        private readonly ucManageUsers _manageUsers = new();
+        private readonly ucManageRequests _manageRequests = new();
+        private readonly ucManageReports _manageReports = new();
+        private readonly Label _lblPlaceholder = new();
+
+        private Button? _btnRequestsTab;
+        private string _activeSubTab = "Books & Thesis";
+
+        private TextBox _txtUsername = null!;
+        private TextBox _txtPassword = null!;
+        private Button _btnShowPass = null!;
+        private Label _lblError = null!;
+        private Label _lblSessionPill = null!;
+        private Panel _pnlSignInCard = null!;
+
+        private bool _isSignedIn;
+        private string _currentUser = "bSales";
+        private string _currentRole = "Librarian";
+
+        public bool IsSignedIn => _isSignedIn;
+        public string CurrentUser => _currentUser;
+        public string CurrentRole => _currentRole;
 
         public ucManage()
         {
-            InitializeComponent();
-            BooklatTheme.ApplyViewCanvas(this);
-            BooklatTheme.ApplyCanvas(pnlSubViewHost);
+            Dock = DockStyle.Fill;
+            BackColor = _cream;
 
-            ConfigureTabs();
+            BuildLoginPanel();
+            BuildWorkspacePanel();
+            WireChildViews();
 
-            btnTabBooksThesis.Click += (_, _) => ShowSubView(ManageTab.BooksAndThesis);
-            btnTabUsers.Click += (_, _) => ShowSubView(ManageTab.Users);
-            btnTabRequests.Click += (_, _) => ShowSubView(ManageTab.Requests);
-            btnTabReports.Click += (_, _) => ShowSubView(ManageTab.Reports);
-            btnTabActivityLog.Click += (_, _) => ShowSubView(ManageTab.ActivityLog);
-
-            ShowSubView(ManageTab.BooksAndThesis);
+            Controls.AddRange(new Control[] { _pnlManageWorkspace, _pnlManageLogin });
+            ApplyState();
         }
 
-        private enum ManageTab
+        public void FocusLoginIfSignedOut()
         {
-            BooksAndThesis,
-            Users,
-            Requests,
-            Reports,
-            ActivityLog
-        }
-
-        private void ConfigureTabs()
-        {
-            foreach (Button tab in GetAllTabs())
+            if (!_isSignedIn)
             {
-                tab.FlatStyle = FlatStyle.Flat;
-                tab.FlatAppearance.BorderSize = 1;
-                tab.UseMnemonic = false;
-                tab.UseVisualStyleBackColor = false;
-                tab.Cursor = Cursors.Hand;
-                tab.Paint += Tab_Paint;
+                _txtUsername.Focus();
             }
         }
 
-        private Button[] GetAllTabs() => new[]
+        private void WireChildViews()
         {
-            btnTabBooksThesis,
-            btnTabUsers,
-            btnTabRequests,
-            btnTabReports,
-            btnTabActivityLog
-        };
-
-        private void Tab_Paint(object? sender, PaintEventArgs e)
-        {
-            if (sender is not Button tab) return;
-
-            bool isSelected = tab.BackColor == Navy;
-            if (isSelected)
+            _manageUsers.ActivityRecorded += (_, entry) =>
             {
-                using var goldBrush = new SolidBrush(GoldAccent);
-                e.Graphics.FillRectangle(goldBrush, 0, tab.Height - 3, tab.Width, 3);
-            }
-        }
-
-        private void SetActiveTab(Button activeTab)
-        {
-            foreach (Button tab in GetAllTabs())
-            {
-                bool selected = ReferenceEquals(tab, activeTab);
-                tab.BackColor = selected ? Navy : TabIdleFill;
-                tab.ForeColor = selected ? Color.White : Navy;
-                tab.FlatAppearance.BorderColor = selected ? Navy : TabIdleBorder;
-                tab.FlatAppearance.MouseOverBackColor = selected ? Navy : Color.FromArgb(236, 231, 220);
-                tab.FlatAppearance.MouseDownBackColor = selected ? Navy : Color.FromArgb(226, 220, 208);
-                tab.Invalidate();
-            }
-        }
-
-        public void SetRequestsBadge(int pendingCount)
-        {
-            btnTabRequests.Text = pendingCount > 0 ? $"Requests  {pendingCount}" : "Requests";
-        }
-
-        private void ShowSubView(ManageTab tab)
-        {
-            UserControl target = tab switch
-            {
-                ManageTab.BooksAndThesis => _booksThesisView ??= new ucManageBooksThesis(),
-                ManageTab.Users => _usersView ??= new ucManageUsers(),
-                ManageTab.Requests => _requestsView ??= new ucManageRequests(),
-                ManageTab.Reports => _reportsView ??= new ucManageReports(),
-                ManageTab.ActivityLog => _activityLogView ??= new ucManageActivityLog(),
-                _ => _booksThesisView ??= new ucManageBooksThesis()
+                _ = entry;
             };
 
-            SetActiveTab(tab switch
+            _manageRequests.ActivityRecorded += (_, entry) =>
             {
-                ManageTab.BooksAndThesis => btnTabBooksThesis,
-                ManageTab.Users => btnTabUsers,
-                ManageTab.Requests => btnTabRequests,
-                ManageTab.Reports => btnTabReports,
-                ManageTab.ActivityLog => btnTabActivityLog,
-                _ => btnTabBooksThesis
+                _ = entry;
+            };
+
+            _manageReports.ActivityRecorded += (_, entry) =>
+            {
+                _ = entry;
+            };
+
+            _manageRequests.PendingCountChanged += (_, pendingCount) =>
+            {
+                if (_btnRequestsTab != null)
+                {
+                    _btnRequestsTab.Text = $"Requests  {pendingCount}";
+                }
+            };
+        }
+
+        private void BuildLoginPanel()
+        {
+            _pnlManageLogin.Dock = DockStyle.Fill;
+            _pnlManageLogin.BackColor = _cream;
+
+            var lblEyebrow = new Label
+            {
+                Text = "Library administration",
+                Font = new Font("Segoe UI", 8.75F),
+                ForeColor = _muted,
+                AutoSize = true
+            };
+
+            var lblTitle = new Label
+            {
+                Text = "Manage",
+                Font = new Font("Georgia", 22F, FontStyle.Bold),
+                ForeColor = _navy,
+                AutoSize = true
+            };
+
+            _pnlSignInCard = new Panel
+            {
+                Size = new Size(440, 368),
+                BackColor = Color.White,
+                BorderStyle = BorderStyle.FixedSingle
+            };
+
+            var topNavyBar = new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = 3,
+                BackColor = _navy
+            };
+
+            var lblCardTitle = new Label
+            {
+                Text = "Staff sign in",
+                Font = new Font("Georgia", 15F, FontStyle.Bold),
+                ForeColor = _navy,
+                Location = new Point(26, 24),
+                AutoSize = true
+            };
+
+            var lblCardSub = new Label
+            {
+                Text = "Librarians, staff and student assistants only.",
+                Font = new Font("Segoe UI", 8.75F),
+                ForeColor = _muted,
+                Location = new Point(26, 56),
+                AutoSize = true
+            };
+
+            var lblUser = new Label
+            {
+                Text = "USERNAME",
+                Font = new Font("Segoe UI", 7.5F, FontStyle.Bold),
+                ForeColor = _navy,
+                Location = new Point(26, 94),
+                AutoSize = true
+            };
+
+            _txtUsername = new TextBox
+            {
+                Location = new Point(26, 114),
+                Size = new Size(386, 34),
+                Font = new Font("Segoe UI", 9.75F),
+                ForeColor = _navy,
+                BackColor = Color.White,
+                BorderStyle = BorderStyle.FixedSingle
+            };
+
+            var lblPass = new Label
+            {
+                Text = "PASSWORD",
+                Font = new Font("Segoe UI", 7.5F, FontStyle.Bold),
+                ForeColor = _navy,
+                Location = new Point(26, 160),
+                AutoSize = true
+            };
+
+            _txtPassword = new TextBox
+            {
+                Location = new Point(26, 180),
+                Size = new Size(312, 34),
+                Font = new Font("Segoe UI", 9.75F),
+                ForeColor = _navy,
+                BackColor = Color.White,
+                BorderStyle = BorderStyle.FixedSingle,
+                UseSystemPasswordChar = true
+            };
+            _txtPassword.KeyDown += (_, e) =>
+            {
+                if (e.KeyCode == Keys.Enter)
+                {
+                    e.SuppressKeyPress = true;
+                    SignIn();
+                }
+            };
+
+            _btnShowPass = new Button
+            {
+                Text = "Show",
+                Location = new Point(346, 180),
+                Size = new Size(66, 34),
+                BackColor = Color.White,
+                ForeColor = _navy,
+                Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
+                FlatStyle = FlatStyle.Flat,
+                Cursor = Cursors.Hand,
+                UseVisualStyleBackColor = false
+            };
+            _btnShowPass.FlatAppearance.BorderColor = _navy;
+            _btnShowPass.FlatAppearance.BorderSize = 1;
+            _btnShowPass.Click += (_, _) =>
+            {
+                bool reveal = _txtPassword.UseSystemPasswordChar;
+                _txtPassword.UseSystemPasswordChar = !reveal;
+                _btnShowPass.Text = reveal ? "Hide" : "Show";
+            };
+
+            var btnSignIn = new Button
+            {
+                Text = "Sign in",
+                Location = new Point(26, 228),
+                Size = new Size(386, 40),
+                BackColor = _navy,
+                ForeColor = Color.White,
+                Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
+                FlatStyle = FlatStyle.Flat,
+                Cursor = Cursors.Hand,
+                UseVisualStyleBackColor = false
+            };
+            btnSignIn.FlatAppearance.BorderSize = 0;
+            btnSignIn.Click += (_, _) => SignIn();
+
+            _lblError = new Label
+            {
+                Text = string.Empty,
+                Font = new Font("Segoe UI", 8.25F),
+                ForeColor = Color.FromArgb(182, 54, 42),
+                Location = new Point(26, 274),
+                Size = new Size(386, 18)
+            };
+
+            var lblHelp = new Label
+            {
+                Text = "You stay signed in while you use other menus. Coming back to\nManage asks for your own PIN, which you set after your first\nsign-in. No account yet? An admin adds staff accounts.",
+                Font = new Font("Segoe UI", 8.25F),
+                ForeColor = _muted,
+                Location = new Point(26, 294),
+                Size = new Size(386, 56)
+            };
+
+            _pnlSignInCard.Controls.AddRange(new Control[]
+            {
+                topNavyBar,
+                lblCardTitle,
+                lblCardSub,
+                lblUser,
+                _txtUsername,
+                lblPass,
+                _txtPassword,
+                _btnShowPass,
+                btnSignIn,
+                _lblError,
+                lblHelp
             });
 
-            if (tab == ManageTab.ActivityLog && target is ucManageActivityLog activityLog)
+            _pnlManageLogin.Resize += (_, _) =>
             {
-                activityLog.RefreshLog();
+                int centerX = Math.Max(32, (_pnlManageLogin.Width - _pnlSignInCard.Width) / 2);
+                int topY = Math.Max(28, (_pnlManageLogin.Height - (_pnlSignInCard.Height + 68)) / 2);
+                lblEyebrow.Location = new Point(centerX, topY);
+                lblTitle.Location = new Point(centerX - 1, topY + 18);
+                _pnlSignInCard.Location = new Point(centerX, topY + 66);
+            };
+
+            _pnlManageLogin.Controls.AddRange(new Control[] { lblEyebrow, lblTitle, _pnlSignInCard });
+        }
+
+        private void BuildWorkspacePanel()
+        {
+            _pnlManageWorkspace.Dock = DockStyle.Fill;
+            _pnlManageWorkspace.BackColor = _cream;
+
+            var pnlHeader = new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = 82,
+                BackColor = _cream
+            };
+
+            var lblEyebrow = new Label
+            {
+                Text = "Library administration",
+                Font = new Font("Segoe UI", 8.5F),
+                ForeColor = _muted,
+                Location = new Point(32, 12),
+                AutoSize = true
+            };
+
+            var lblTitle = new Label
+            {
+                Text = "Manage",
+                Font = new Font("Georgia", 21F, FontStyle.Bold),
+                ForeColor = _navy,
+                Location = new Point(30, 30),
+                AutoSize = true
+            };
+
+            _lblSessionPill = new Label
+            {
+                Size = new Size(165, 34),
+                TextAlign = ContentAlignment.MiddleCenter
+            };
+            _lblSessionPill.Paint += (_, e) =>
+            {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                var rect = new RectangleF(0.5F, 0.5F, _lblSessionPill.Width - 1F, _lblSessionPill.Height - 1F);
+                using GraphicsPath path = RoundedRect(rect, 6F);
+                using var brush = new SolidBrush(_navy);
+                e.Graphics.Clear(_cream);
+                e.Graphics.FillPath(brush, path);
+                using var font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
+                using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                e.Graphics.DrawString($"•  {_currentUser} · {_currentRole}", font, Brushes.White, rect, sf);
+            };
+
+            var btnSignOut = new Button
+            {
+                Text = "Sign out",
+                Size = new Size(88, 34),
+                BackColor = Color.White,
+                ForeColor = _navy,
+                Font = new Font("Segoe UI", 8.75F, FontStyle.Bold),
+                FlatStyle = FlatStyle.Flat,
+                Cursor = Cursors.Hand,
+                UseVisualStyleBackColor = false
+            };
+            btnSignOut.FlatAppearance.BorderColor = _navy;
+            btnSignOut.FlatAppearance.BorderSize = 1;
+            btnSignOut.Click += (_, _) => SignOut();
+
+            pnlHeader.Resize += (_, _) =>
+            {
+                btnSignOut.Location = new Point(pnlHeader.Width - 32 - btnSignOut.Width, 24);
+                _lblSessionPill.Location = new Point(btnSignOut.Left - 10 - _lblSessionPill.Width, 24);
+            };
+
+            pnlHeader.Controls.AddRange(new Control[] { lblEyebrow, lblTitle, _lblSessionPill, btnSignOut });
+
+            _pnlSubTabs.Dock = DockStyle.Top;
+            _pnlSubTabs.Height = 40;
+            _pnlSubTabs.BackColor = _cream;
+
+            string[] tabs = { "Books & Thesis", "Users", "Requests  4", "Reports", "Activity Log" };
+            int left = 32;
+            foreach (string tab in tabs)
+            {
+                bool isBooksThesis = tab == "Books & Thesis";
+                var btnTab = new Button
+                {
+                    Text = tab,
+                    Tag = tab.StartsWith("Requests", StringComparison.Ordinal) ? "Requests" : tab,
+                    Location = new Point(left, 2),
+                    Size = new Size(124, 38),
+                    FlatStyle = FlatStyle.Flat,
+                    Cursor = Cursors.Hand,
+                    Font = new Font("Segoe UI", 8.75F, FontStyle.Bold),
+                    BackColor = isBooksThesis ? _navy : Color.FromArgb(245, 240, 230),
+                    ForeColor = isBooksThesis ? Color.White : _navy,
+                    UseVisualStyleBackColor = false
+                };
+                btnTab.FlatAppearance.BorderColor = _borderTan;
+                btnTab.FlatAppearance.BorderSize = isBooksThesis ? 0 : 1;
+
+                if (tab.StartsWith("Requests", StringComparison.Ordinal))
+                {
+                    _btnRequestsTab = btnTab;
+                }
+
+                string tabKey = (string)btnTab.Tag;
+                btnTab.Click += (_, _) => SelectSubTab(tabKey);
+
+                _pnlSubTabs.Controls.Add(btnTab);
+                left += 128;
             }
 
-            if (!pnlSubViewHost.Controls.Contains(target))
+            var pnlRule = new Panel
             {
-                target.Dock = DockStyle.Fill;
-                pnlSubViewHost.Controls.Add(target);
+                Dock = DockStyle.Top,
+                Height = 1,
+                BackColor = _borderTan
+            };
+
+            _pnlTabHost.Dock = DockStyle.Fill;
+            _pnlTabHost.BackColor = _cream;
+
+            _manageBooksThesis.Dock = DockStyle.Fill;
+            _manageUsers.Dock = DockStyle.Fill;
+            _manageRequests.Dock = DockStyle.Fill;
+            _manageReports.Dock = DockStyle.Fill;
+
+            _lblPlaceholder.Dock = DockStyle.Fill;
+            _lblPlaceholder.TextAlign = ContentAlignment.MiddleCenter;
+            _lblPlaceholder.Font = new Font("Segoe UI", 10F);
+            _lblPlaceholder.ForeColor = _muted;
+            _lblPlaceholder.Visible = false;
+
+            _pnlTabHost.Controls.AddRange(new Control[]
+            {
+                _lblPlaceholder,
+                _manageReports,
+                _manageRequests,
+                _manageUsers,
+                _manageBooksThesis
+            });
+
+            _pnlManageWorkspace.Controls.AddRange(new Control[]
+            {
+                _pnlTabHost,
+                pnlRule,
+                _pnlSubTabs,
+                pnlHeader
+            });
+
+            SelectSubTab("Books & Thesis");
+        }
+
+        private void SelectSubTab(string tabKey)
+        {
+            _activeSubTab = tabKey;
+
+            foreach (Control ctrl in _pnlSubTabs.Controls)
+            {
+                if (ctrl is not Button btn) continue;
+                string btnKey = btn.Tag as string ?? btn.Text;
+                bool active = string.Equals(btnKey, tabKey, StringComparison.Ordinal);
+                btn.BackColor = active ? _navy : Color.FromArgb(245, 240, 230);
+                btn.ForeColor = active ? Color.White : _navy;
+                btn.FlatAppearance.BorderSize = active ? 0 : 1;
             }
 
-            foreach (Control child in pnlSubViewHost.Controls)
+            bool isBooksThesis = string.Equals(tabKey, "Books & Thesis", StringComparison.Ordinal)
+                              || string.Equals(tabKey, "Books_Thesis", StringComparison.Ordinal);
+            bool isUsers = string.Equals(tabKey, "Users", StringComparison.Ordinal);
+            bool isRequests = string.Equals(tabKey, "Requests", StringComparison.Ordinal);
+            bool isReports = string.Equals(tabKey, "Reports", StringComparison.Ordinal);
+
+            _manageBooksThesis.Visible = isBooksThesis;
+            _manageUsers.Visible = isUsers;
+            _manageRequests.Visible = isRequests;
+            _manageReports.Visible = isReports;
+            _lblPlaceholder.Visible = !isBooksThesis && !isUsers && !isRequests && !isReports;
+
+            if (!isBooksThesis && !isUsers && !isRequests && !isReports)
             {
-                child.Visible = ReferenceEquals(child, target);
+                _lblPlaceholder.Text = $"{tabKey} content placeholder";
+            }
+        }
+
+        private void SignIn()
+        {
+            _lblError.Text = string.Empty;
+            string userInput = _txtUsername.Text.Trim();
+            string passInput = _txtPassword.Text;
+
+            if (string.IsNullOrWhiteSpace(userInput) || string.IsNullOrWhiteSpace(passInput))
+            {
+                _lblError.Text = "Please enter both username and password.";
+                return;
             }
 
-            target.BringToFront();
-            pnlSubViewHost.PerformLayout();
+            SeededStaffUser? matched = SeededStaff.FirstOrDefault(u =>
+                string.Equals(u.Username, userInput, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(u.Password, passInput, StringComparison.Ordinal));
+
+            if (matched == null)
+            {
+                _lblError.Text = "Invalid username or password.";
+                return;
+            }
+
+            _currentUser = matched.DisplayName;
+            _currentRole = matched.Role;
+            _isSignedIn = true;
+
+            _txtPassword.Clear();
+            _txtPassword.UseSystemPasswordChar = true;
+            _btnShowPass.Text = "Show";
+            _lblSessionPill.Invalidate();
+
+            SelectSubTab("Books & Thesis");
+            ApplyState();
+        }
+
+        private void SignOut()
+        {
+            _isSignedIn = false;
+            _txtUsername.Clear();
+            _txtPassword.Clear();
+            _txtPassword.UseSystemPasswordChar = true;
+            _btnShowPass.Text = "Show";
+            _lblError.Text = string.Empty;
+
+            ApplyState();
+            _txtUsername.Focus();
+        }
+
+        private void ApplyState()
+        {
+            _pnlManageLogin.Visible = !_isSignedIn;
+            _pnlManageWorkspace.Visible = _isSignedIn;
+        }
+
+        private static GraphicsPath RoundedRect(RectangleF rect, float radius)
+        {
+            float d = Math.Min(radius * 2F, Math.Min(rect.Width, rect.Height));
+            var path = new GraphicsPath();
+            path.AddArc(rect.X, rect.Y, d, d, 180, 90);
+            path.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
+            path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90);
+            path.AddArc(rect.X, rect.Bottom - d, d, d, 90, 90);
+            path.CloseFigure();
+            return path;
         }
     }
-}
+} 

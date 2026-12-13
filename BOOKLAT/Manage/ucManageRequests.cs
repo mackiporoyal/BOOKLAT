@@ -1,114 +1,475 @@
 ﻿#nullable enable
 using System;
+using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace BOOKLAT.UI.Manage
 {
-    public partial class ucManageRequests : UserControl
+    public sealed record SampleRequestItem(
+        string RequestId,
+        string RequestType,
+        string BorrowerIdNo,
+        string BorrowerName,
+        string ItemOrDetail,
+        string SubmittedDate,
+        string Status,
+        string Notes);
+
+    public sealed partial class ucManageRequests : UserControl
     {
-        private static readonly Color Navy = Color.FromArgb(16, 35, 72);
-        private static readonly Color CardBorder = Color.FromArgb(168, 178, 198);
-        private static readonly Color SelectedRowBg = Color.FromArgb(236, 241, 249);
+        private readonly List<SampleRequestItem> _requests = new();
+        private string? _selectedRequestId;
+        private string _activeFilter = "All";
+        private bool _isPopulatingGrid;
+
+        public event EventHandler<string>? ActivityRecorded;
+        public event EventHandler<int>? PendingCountChanged;
 
         public ucManageRequests()
         {
             InitializeComponent();
-
-            AttachCardBorder(pnlMainCard);
-            AttachCardBorder(pnlReportsCard);
-            AttachCardBorder(pnlFinesCard);
-
-            btnFilterAll.Click += (_, _) => SetFilter(btnFilterAll);
-            btnFilterBorrow.Click += (_, _) => SetFilter(btnFilterBorrow);
-            btnFilterReturn.Click += (_, _) => SetFilter(btnFilterReturn);
-
-            WireRowClick(pnlRow1, "0413", "Juan Dela Cruz", "2026-00123 · Credit 92", "Organic Chemistry", "ACC-2026-0118 · Due Dec 15", "On time");
-            WireRowClick(pnlRow2, "0414", "Maria Lopez", "2026-00148 · Credit 98", "Web Development", "ACC-2026-0129 · Due Dec 16", "On time");
-            WireRowClick(pnlRow3, "0416", "Juan Dela Cruz", "2026-00123 · Credit 92", "Physics for Scientists", "ACC-2026-0142 · Due Dec 5", "2 days overdue");
-            WireRowClick(pnlRow4, "0417", "Ana Cruz", "2026-00161 · Credit 85", "Astronomy", "ACC-2026-0104 · Due Dec 8", "4 days overdue");
-
-            rdoGoodCondition.CheckedChanged += (_, _) => UpdateConditionPreview();
-            rdoDamaged.CheckedChanged += (_, _) => UpdateConditionPreview();
-            rdoLost.CheckedChanged += (_, _) => UpdateConditionPreview();
+            ConfigureRequestsGrid();
+            SeedSampleRequests();
+            WireEvents();
+            ApplyFilter("All");
         }
 
-        private static void AttachCardBorder(Panel card)
+        private void ConfigureRequestsGrid()
         {
-            card.Paint += (_, e) =>
+            dgvRequests.Columns.Clear();
+
+            dgvRequests.Columns.Add(new DataGridViewCheckBoxColumn
             {
-                using var pen = new Pen(CardBorder, 1);
-                e.Graphics.DrawRectangle(pen, 0, 0, card.Width - 1, card.Height - 1);
-            };
+                Name = "Select",
+                HeaderText = "",
+                FillWeight = 6,
+                MinimumWidth = 26
+            });
+            dgvRequests.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                Name = "ReqId",
+                HeaderText = "REQ ID",
+                FillWeight = 13,
+                MinimumWidth = 58
+            });
+            dgvRequests.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                Name = "Type",
+                HeaderText = "TYPE",
+                FillWeight = 20,
+                MinimumWidth = 86
+            });
+            dgvRequests.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                Name = "Borrower",
+                HeaderText = "BORROWER",
+                FillWeight = 23,
+                MinimumWidth = 92
+            });
+            dgvRequests.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                Name = "Detail",
+                HeaderText = "ITEM / DETAIL",
+                FillWeight = 21,
+                MinimumWidth = 92
+            });
+            dgvRequests.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                Name = "Submitted",
+                HeaderText = "DATE",
+                FillWeight = 8,
+                MinimumWidth = 42
+            });
+            dgvRequests.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                Name = "Status",
+                HeaderText = "STATUS",
+                FillWeight = 9,
+                MinimumWidth = 52
+            });
         }
 
-        private void SetFilter(Button active)
+        private void SeedSampleRequests()
         {
-            foreach (Button btn in new[] { btnFilterAll, btnFilterBorrow, btnFilterReturn })
+            _requests.Clear();
+            _requests.AddRange(new[]
             {
-                bool isActive = ReferenceEquals(btn, active);
-                btn.BackColor = isActive ? Navy : Color.White;
-                btn.ForeColor = isActive ? Color.White : Navy;
-                btn.FlatAppearance.BorderSize = isActive ? 0 : 1;
-            }
+                new SampleRequestItem(
+                    RequestId: "REQ-1041",
+                    RequestType: "Borrow Request",
+                    BorrowerIdNo: "2026-00123",
+                    BorrowerName: "Juan Dela Cruz",
+                    ItemOrDetail: "Operating System Concepts (Copy #2)",
+                    SubmittedDate: "Dec 13",
+                    Status: "Pending",
+                    Notes: "Standard 7-day student loan. 0 unreturned books, 92 credit score."),
+
+                new SampleRequestItem(
+                    RequestId: "REQ-1042",
+                    RequestType: "Return Request",
+                    BorrowerIdNo: "2026-00456",
+                    BorrowerName: "Maria Santos",
+                    ItemOrDetail: "Clean Code (Copy #1)",
+                    SubmittedDate: "Dec 13",
+                    Status: "Pending",
+                    Notes: "Return request at circulation desk; check copy condition and fees."),
+
+                new SampleRequestItem(
+                    RequestId: "REQ-1043",
+                    RequestType: "Borrow Request",
+                    BorrowerIdNo: "2026-00781",
+                    BorrowerName: "Angela Reyes",
+                    ItemOrDetail: "Introduction to Algorithms (Copy #1)",
+                    SubmittedDate: "Dec 12",
+                    Status: "Pending",
+                    Notes: "Requested pickup at main circulation desk for BSCS coursework."),
+
+                new SampleRequestItem(
+                    RequestId: "REQ-1044",
+                    RequestType: "User Register Request",
+                    BorrowerIdNo: "2026-00812",
+                    BorrowerName: "Carlo Villanueva",
+                    ItemOrDetail: "BSCS 2-A Student Registration",
+                    SubmittedDate: "Dec 12",
+                    Status: "Pending",
+                    Notes: "New borrower registration request awaiting staff verification.")
+            });
         }
 
-        private void WireRowClick(
-            Panel row,
-            string requestId,
-            string student,
-            string studentMeta,
-            string book,
-            string bookMeta,
-            string overdueText)
+        private void WireEvents()
         {
-            void SelectRow(object? sender, EventArgs e)
+            btnFilterAll.Click += (_, _) => ApplyFilter("All");
+            btnFilterBorrow.Click += (_, _) => ApplyFilter("Borrow Request");
+            btnFilterReturn.Click += (_, _) => ApplyFilter("Return Request");
+            btnFilterRegister.Click += (_, _) => ApplyFilter("User Register Request");
+
+            btnSearchReq.Click += (_, _) => ApplyFilter(_activeFilter);
+            txtSearchReq.KeyDown += (_, e) =>
             {
-                foreach (Panel r in new[] { pnlRow1, pnlRow2, pnlRow3, pnlRow4 })
+                if (e.KeyCode == Keys.Enter)
                 {
-                    r.BackColor = ReferenceEquals(r, row) ? SelectedRowBg : Color.White;
+                    e.SuppressKeyPress = true;
+                    ApplyFilter(_activeFilter);
                 }
+            };
 
-                lblSelectedHeading.Text = $"RETURN REQUEST #{requestId}";
-                lblSelectedStudent.Text = student;
-                lblSelectedStudentMeta.Text = studentMeta;
-                lblSelectedBook.Text = book;
-                lblSelectedBookMeta.Text = bookMeta;
-                lblSelectedOverdue.Text = overdueText;
-                lblSelectedOverdue.ForeColor = overdueText.Contains("overdue", StringComparison.OrdinalIgnoreCase)
-                    ? Color.FromArgb(185, 38, 38)
-                    : Color.FromArgb(24, 128, 68);
+            dgvRequests.CurrentCellDirtyStateChanged += (_, _) =>
+            {
+                if (dgvRequests.IsCurrentCellDirty && dgvRequests.CurrentCell is DataGridViewCheckBoxCell)
+                {
+                    dgvRequests.CommitEdit(DataGridViewDataErrorContexts.Commit);
+                }
+            };
 
-                UpdateConditionPreview();
+            dgvRequests.CellValueChanged += (_, e) =>
+            {
+                if (_isPopulatingGrid || e.RowIndex < 0) return;
+                if (dgvRequests.Columns[e.ColumnIndex].Name == "Select")
+                {
+                    RenderCheckedRequestsList();
+                    RefreshActionButtonsState();
+                }
+            };
+
+            dgvRequests.SelectionChanged += (_, _) =>
+            {
+                if (_isPopulatingGrid) return;
+                if (dgvRequests.CurrentRow?.Cells["ReqId"]?.Value is string reqId)
+                {
+                    _selectedRequestId = reqId;
+                }
+            };
+
+            pnlDetailBox.Resize += (_, _) => ResizeCheckedItemCards();
+            pnlDetailCard.Resize += (_, _) => LayoutDetailCardButtons();
+
+            btnApproveReq.Click += (_, _) => ProcessRequests("Approved");
+            btnRejectReq.Click += (_, _) => ProcessRequests("Rejected");
+        }
+
+        private void LayoutDetailCardButtons()
+        {
+            int pad = 14;
+            int gap = 10;
+            int availableWidth = Math.Max(160, pnlDetailCard.ClientSize.Width - (pad * 2));
+            int btnWidth = Math.Max(70, (availableWidth - gap) / 2);
+            int btnHeight = 36;
+            int btnY = Math.Max(120, pnlDetailCard.ClientSize.Height - pad - btnHeight);
+
+            btnApproveReq.SetBounds(pad, btnY, btnWidth, btnHeight);
+            btnRejectReq.SetBounds(pad + btnWidth + gap, btnY, availableWidth - btnWidth - gap, btnHeight);
+
+            int boxTop = lblCheckedSummary.Bottom + 8;
+            int boxHeight = Math.Max(90, btnY - 12 - boxTop);
+            pnlDetailBox.SetBounds(pad, boxTop, availableWidth, boxHeight);
+
+            ResizeCheckedItemCards();
+        }
+
+        private void ApplyFilter(string filter)
+        {
+            _activeFilter = filter;
+            UpdateFilterButtonStyles();
+
+            string query = txtSearchReq.Text.Trim();
+            IEnumerable<SampleRequestItem> filtered = _requests;
+
+            if (!string.Equals(filter, "All", StringComparison.OrdinalIgnoreCase))
+            {
+                filtered = filtered.Where(r => r.RequestType.Equals(filter, StringComparison.OrdinalIgnoreCase));
             }
 
-            row.Click += SelectRow;
-            foreach (Control child in row.Controls)
+            if (!string.IsNullOrWhiteSpace(query))
             {
-                child.Click += SelectRow;
+                filtered = filtered.Where(r =>
+                    r.RequestId.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                    r.RequestType.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                    r.BorrowerIdNo.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                    r.BorrowerName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                    r.ItemOrDetail.Contains(query, StringComparison.OrdinalIgnoreCase));
+            }
+
+            List<SampleRequestItem> rows = filtered.ToList();
+
+            _isPopulatingGrid = true;
+            dgvRequests.Rows.Clear();
+
+            foreach (SampleRequestItem req in rows)
+            {
+                int idx = dgvRequests.Rows.Add(
+                    false,
+                    req.RequestId,
+                    req.RequestType,
+                    $"{req.BorrowerName} ({req.BorrowerIdNo})",
+                    req.ItemOrDetail,
+                    req.SubmittedDate,
+                    req.Status);
+
+                DataGridViewCell statusCell = dgvRequests.Rows[idx].Cells["Status"];
+                statusCell.Style.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
+                statusCell.Style.ForeColor = req.Status switch
+                {
+                    "Approved" => Color.FromArgb(24, 128, 68),
+                    "Rejected" => Color.FromArgb(182, 54, 42),
+                    _ => Color.FromArgb(180, 110, 0)
+                };
+            }
+            _isPopulatingGrid = false;
+
+            int pendingCount = _requests.Count(r => r.Status == "Pending");
+            lblPendingBadge.Text = $"{pendingCount} Pending";
+            PendingCountChanged?.Invoke(this, pendingCount);
+
+            _selectedRequestId = rows.Count > 0 ? rows[0].RequestId : null;
+
+            RenderCheckedRequestsList();
+            RefreshActionButtonsState();
+            LayoutDetailCardButtons();
+        }
+
+        private void UpdateFilterButtonStyles()
+        {
+            Color navy = Color.FromArgb(16, 35, 72);
+            Button[] buttons = { btnFilterAll, btnFilterBorrow, btnFilterReturn, btnFilterRegister };
+            string[] names = { "All", "Borrow Request", "Return Request", "User Register Request" };
+
+            for (int i = 0; i < buttons.Length; i++)
+            {
+                bool active = string.Equals(_activeFilter, names[i], StringComparison.OrdinalIgnoreCase);
+                buttons[i].BackColor = active ? navy : Color.White;
+                buttons[i].ForeColor = active ? Color.White : navy;
             }
         }
 
-        private void UpdateConditionPreview()
+        private List<string> GetCheckedRequestIds()
         {
-            if (rdoDamaged.Checked)
+            var ids = new List<string>();
+            foreach (DataGridViewRow row in dgvRequests.Rows)
             {
-                lblFineCaption.Text = "Overdue + damage fine";
-                lblFineValue.Text = "₱170.00";
-                lblCreditValue.Text = "92 → 82 (-10 pts)";
+                if (row.Cells["Select"]?.Value is bool isChecked && isChecked &&
+                    row.Cells["ReqId"]?.Value is string reqId)
+                {
+                    ids.Add(reqId);
+                }
             }
-            else if (rdoLost.Checked)
+            return ids;
+        }
+
+        private void RenderCheckedRequestsList()
+        {
+            flpCheckedRequests.SuspendLayout();
+            flpCheckedRequests.Controls.Clear();
+
+            List<string> checkedIds = GetCheckedRequestIds();
+            if (checkedIds.Count == 0)
             {
-                lblFineCaption.Text = "Overdue + replacement fine";
-                lblFineValue.Text = "₱520.00";
-                lblCreditValue.Text = "92 → 77 (-15 pts)";
+                lblCheckedSummary.Text = "No requests checked";
+                flpCheckedRequests.ResumeLayout(true);
+                return;
             }
-            else
+
+            lblCheckedSummary.Text = $"{checkedIds.Count} checked request(s) listed top to bottom";
+
+            List<SampleRequestItem> checkedItems = checkedIds
+                .Select(id => _requests.FirstOrDefault(r => r.RequestId == id))
+                .Where(r => r != null)
+                .Cast<SampleRequestItem>()
+                .ToList();
+
+            Color navy = Color.FromArgb(16, 35, 72);
+            Color muted = Color.FromArgb(95, 108, 128);
+
+            foreach (SampleRequestItem req in checkedItems)
             {
-                lblFineCaption.Text = "Overdue fine (2 days)";
-                lblFineValue.Text = "₱20.00";
-                lblCreditValue.Text = "92 → 87 (-5 pts)";
+                var card = new Panel
+                {
+                    BackColor = Color.White,
+                    BorderStyle = BorderStyle.FixedSingle,
+                    Margin = new Padding(0, 0, 0, 8),
+                    AutoSize = false
+                };
+
+                var lblTop = new Label
+                {
+                    Text = $"{req.RequestId} · {req.RequestType} [{req.Status}]",
+                    Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
+                    ForeColor = navy,
+                    Location = new Point(8, 8),
+                    AutoSize = true
+                };
+
+                var lblBorrower = new Label
+                {
+                    Text = $"Borrower: {req.BorrowerName} ({req.BorrowerIdNo})",
+                    Font = new Font("Segoe UI", 8.25F, FontStyle.Bold),
+                    ForeColor = navy,
+                    Location = new Point(8, 26),
+                    AutoSize = true
+                };
+
+                var lblItem = new Label
+                {
+                    Text = $"Item / Detail: {req.ItemOrDetail}",
+                    Font = new Font("Segoe UI", 8.25F),
+                    ForeColor = navy,
+                    Location = new Point(8, 44),
+                    AutoSize = true
+                };
+
+                var lblMeta = new Label
+                {
+                    Text = $"Date: {req.SubmittedDate} · {req.Notes}",
+                    Font = new Font("Segoe UI", 8F),
+                    ForeColor = muted,
+                    Location = new Point(8, 62),
+                    AutoSize = true
+                };
+
+                card.Controls.AddRange(new Control[] { lblTop, lblBorrower, lblItem, lblMeta });
+                flpCheckedRequests.Controls.Add(card);
             }
+
+            flpCheckedRequests.ResumeLayout(true);
+            ResizeCheckedItemCards();
+        }
+
+        private void ResizeCheckedItemCards()
+        {
+            if (flpCheckedRequests.Controls.Count == 0) return;
+
+            int usableBoxWidth = Math.Max(150, pnlDetailBox.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 16);
+            flpCheckedRequests.MaximumSize = new Size(usableBoxWidth, 0);
+            flpCheckedRequests.Width = usableBoxWidth;
+
+            int cardWidth = Math.Max(140, usableBoxWidth - 4);
+            int textMaxWidth = Math.Max(110, cardWidth - 20);
+
+            foreach (Control ctrl in flpCheckedRequests.Controls)
+            {
+                if (ctrl is not Panel card) continue;
+
+                Label? lblTop = card.Controls.Count > 0 ? card.Controls[0] as Label : null;
+                Label? lblBorrower = card.Controls.Count > 1 ? card.Controls[1] as Label : null;
+                Label? lblItem = card.Controls.Count > 2 ? card.Controls[2] as Label : null;
+                Label? lblMeta = card.Controls.Count > 3 ? card.Controls[3] as Label : null;
+
+                if (lblTop != null)
+                {
+                    lblTop.MaximumSize = new Size(textMaxWidth, 0);
+                }
+                if (lblBorrower != null)
+                {
+                    lblBorrower.MaximumSize = new Size(textMaxWidth, 0);
+                    if (lblTop != null) lblBorrower.Top = lblTop.Bottom + 2;
+                }
+                if (lblItem != null)
+                {
+                    lblItem.MaximumSize = new Size(textMaxWidth, 0);
+                    if (lblBorrower != null) lblItem.Top = lblBorrower.Bottom + 2;
+                }
+                if (lblMeta != null)
+                {
+                    lblMeta.MaximumSize = new Size(textMaxWidth, 0);
+                    if (lblItem != null) lblMeta.Top = lblItem.Bottom + 3;
+                    card.Size = new Size(cardWidth, lblMeta.Bottom + 10);
+                }
+            }
+        }
+
+        private void RefreshActionButtonsState()
+        {
+            List<string> checkedIds = GetCheckedRequestIds();
+            bool hasActionableSelection = checkedIds.Count > 0 &&
+                _requests.Any(r =>
+                    checkedIds.Contains(r.RequestId) &&
+                    string.Equals(r.Status, "Pending", StringComparison.OrdinalIgnoreCase));
+
+            btnApproveReq.Enabled = hasActionableSelection;
+            btnRejectReq.Enabled = hasActionableSelection;
+
+            btnApproveReq.BackColor = hasActionableSelection
+                ? Color.FromArgb(24, 128, 68)
+                : Color.FromArgb(168, 204, 182);
+
+            btnRejectReq.BackColor = hasActionableSelection
+                ? Color.FromArgb(182, 54, 42)
+                : Color.FromArgb(228, 168, 162);
+        }
+
+        private void ProcessRequests(string newStatus)
+        {
+            List<string> targetIds = GetCheckedRequestIds();
+            if (targetIds.Count == 0)
+                return;
+
+            int updatedCount = 0;
+            for (int i = 0; i < _requests.Count; i++)
+            {
+                SampleRequestItem item = _requests[i];
+                if (targetIds.Contains(item.RequestId) &&
+                    string.Equals(item.Status, "Pending", StringComparison.OrdinalIgnoreCase))
+                {
+                    _requests[i] = item with { Status = newStatus };
+                    ActivityRecorded?.Invoke(this, $"{newStatus} {item.RequestType} {item.RequestId} for {item.BorrowerName}");
+                    updatedCount++;
+                }
+            }
+
+            if (updatedCount == 0)
+                return;
+
+            ApplyFilter(_activeFilter);
+
+            MessageBox.Show(
+                this,
+                updatedCount == 1
+                    ? $"1 checked request marked as {newStatus}."
+                    : $"{updatedCount} checked requests marked as {newStatus}.",
+                $"Requests {newStatus}",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
         }
     }
 }
