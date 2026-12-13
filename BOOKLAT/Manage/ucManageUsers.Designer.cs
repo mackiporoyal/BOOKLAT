@@ -42,9 +42,12 @@ namespace BOOKLAT.UI.Manage
             lblEditEmailCaption = new Label();
             txtEditEmail = new TextBox();
             btnConfirmUpdate = new Button();
+
             pnlBorrowingCard = new Panel();
             lblBorrowingHeader = new Label();
-            lblBorrowingBody = new Label();
+            lblBorrowingSub = new Label();
+            dgvBorrowing = new DataGridView();
+
             pnlAddUserCard = new Panel();
             lblAddUserHeader = new Label();
             lblAddIdCaption = new Label();
@@ -60,7 +63,9 @@ namespace BOOKLAT.UI.Manage
             lblOtpCaption = new Label();
             txtOtpCode = new TextBox();
             btnSendOtp = new Button();
+            lblOtpStatus = new Label();
             btnVerifyAddUser = new Button();
+
             pnlDeactivateCard = new Panel();
             lblDeactivateHeader = new Label();
             lblDeactivateBody = new Label();
@@ -68,6 +73,7 @@ namespace BOOKLAT.UI.Manage
 
             pnlSearchUserCard.SuspendLayout();
             pnlBorrowingCard.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)dgvBorrowing).BeginInit();
             pnlAddUserCard.SuspendLayout();
             pnlDeactivateCard.SuspendLayout();
             SuspendLayout();
@@ -99,25 +105,32 @@ namespace BOOKLAT.UI.Manage
             pnlSearchUserCard.Controls.Add(txtSearchUser);
             pnlSearchUserCard.Controls.Add(lblSearchQueryCaption);
             pnlSearchUserCard.Controls.Add(lblSearchHeader);
-            pnlSearchUserCard.Location = new Point(36, 20);
-            pnlSearchUserCard.Size = new Size(642, 290);
+            pnlSearchUserCard.Location = new Point(28, 16);
+            pnlSearchUserCard.Name = "pnlSearchUserCard";
+            pnlSearchUserCard.Size = new Size(654, 294);
+            pnlSearchUserCard.TabIndex = 0;
 
             lblSearchHeader.AutoSize = true;
             lblSearchHeader.Font = new Font("Georgia", 13F, FontStyle.Bold);
             lblSearchHeader.ForeColor = navy;
-            lblSearchHeader.Location = new Point(22, 20);
+            lblSearchHeader.Location = new Point(22, 18);
+            lblSearchHeader.Name = "lblSearchHeader";
             lblSearchHeader.Text = "Search user";
 
             lblSearchQueryCaption.AutoSize = true;
             lblSearchQueryCaption.Font = capFont;
             lblSearchQueryCaption.ForeColor = capColor;
-            lblSearchQueryCaption.Location = new Point(22, 54);
+            lblSearchQueryCaption.Location = new Point(22, 52);
+            lblSearchQueryCaption.Name = "lblSearchQueryCaption";
             lblSearchQueryCaption.Text = "ID NO. OR NAME";
 
             txtSearchUser.BorderStyle = BorderStyle.FixedSingle;
             txtSearchUser.Font = new Font("Segoe UI", 9.5F);
-            txtSearchUser.Location = new Point(22, 72);
-            txtSearchUser.Size = new Size(274, 28);
+            txtSearchUser.ForeColor = navy;
+            txtSearchUser.Location = new Point(22, 70);
+            txtSearchUser.Name = "txtSearchUser";
+            txtSearchUser.PlaceholderText = "Search ID number or full name...";
+            txtSearchUser.Size = new Size(292, 28);
             txtSearchUser.Text = "2026-00123";
 
             btnSearchUser.BackColor = navy;
@@ -126,95 +139,112 @@ namespace BOOKLAT.UI.Manage
             btnSearchUser.FlatStyle = FlatStyle.Flat;
             btnSearchUser.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
             btnSearchUser.ForeColor = Color.White;
-            btnSearchUser.Location = new Point(312, 70);
-            btnSearchUser.Size = new Size(308, 32);
+            btnSearchUser.Location = new Point(326, 68);
+            btnSearchUser.Name = "btnSearchUser";
+            btnSearchUser.Size = new Size(306, 32);
             btnSearchUser.Text = "Search";
             btnSearchUser.UseVisualStyleBackColor = false;
 
             lblProfileCaption.AutoSize = true;
             lblProfileCaption.Font = capFont;
             lblProfileCaption.ForeColor = capColor;
-            lblProfileCaption.Location = new Point(22, 114);
+            lblProfileCaption.Location = new Point(22, 112);
+            lblProfileCaption.Name = "lblProfileCaption";
             lblProfileCaption.Text = "PROFILE";
 
             lblUserFullName.AutoSize = true;
             lblUserFullName.Font = new Font("Georgia", 12F, FontStyle.Bold);
             lblUserFullName.ForeColor = navy;
-            lblUserFullName.Location = new Point(22, 132);
+            lblUserFullName.Location = new Point(22, 130);
+            lblUserFullName.Name = "lblUserFullName";
             lblUserFullName.Text = "Juan Dela Cruz";
 
             lblUserSubInfo.AutoSize = true;
             lblUserSubInfo.Font = new Font("Segoe UI", 8.5F);
             lblUserSubInfo.ForeColor = capColor;
-            lblUserSubInfo.Location = new Point(22, 154);
+            lblUserSubInfo.Location = new Point(22, 152);
+            lblUserSubInfo.Name = "lblUserSubInfo";
             lblUserSubInfo.Text = "2026-00123 · juan@email.com";
 
             lblRoleStatusCaption.AutoSize = true;
             lblRoleStatusCaption.Font = capFont;
             lblRoleStatusCaption.ForeColor = capColor;
-            lblRoleStatusCaption.Location = new Point(196, 114);
+            lblRoleStatusCaption.Location = new Point(204, 112);
+            lblRoleStatusCaption.Name = "lblRoleStatusCaption";
             lblRoleStatusCaption.Text = "ROLE · STATUS";
 
             lblRoleBadge.AutoSize = true;
             lblRoleBadge.BackColor = Color.FromArgb(234, 240, 250);
             lblRoleBadge.Font = new Font("Segoe UI", 8F, FontStyle.Bold);
             lblRoleBadge.ForeColor = navy;
-            lblRoleBadge.Location = new Point(196, 134);
+            lblRoleBadge.Location = new Point(204, 132);
+            lblRoleBadge.Name = "lblRoleBadge";
             lblRoleBadge.Padding = new Padding(6, 2, 6, 2);
             lblRoleBadge.Text = "Student";
 
             lblRegisteredLabel.AutoSize = true;
             lblRegisteredLabel.Font = new Font("Segoe UI", 8.75F, FontStyle.Bold);
             lblRegisteredLabel.ForeColor = Color.FromArgb(24, 128, 68);
-            lblRegisteredLabel.Location = new Point(256, 136);
+            lblRegisteredLabel.Location = new Point(264, 134);
+            lblRegisteredLabel.Name = "lblRegisteredLabel";
             lblRegisteredLabel.Text = "Registered";
 
             lblCreditCaption.AutoSize = true;
             lblCreditCaption.Font = capFont;
             lblCreditCaption.ForeColor = capColor;
-            lblCreditCaption.Location = new Point(350, 114);
+            lblCreditCaption.Location = new Point(362, 112);
+            lblCreditCaption.Name = "lblCreditCaption";
             lblCreditCaption.Text = "CREDIT SCORE";
 
             lblCreditScore.AutoSize = true;
             lblCreditScore.Font = new Font("Segoe UI", 8.75F);
             lblCreditScore.ForeColor = navy;
-            lblCreditScore.Location = new Point(350, 136);
+            lblCreditScore.Location = new Point(362, 134);
+            lblCreditScore.Name = "lblCreditScore";
             lblCreditScore.Text = "92 · Good standing";
 
             lblEmailStatusCaption.AutoSize = true;
             lblEmailStatusCaption.Font = capFont;
             lblEmailStatusCaption.ForeColor = capColor;
-            lblEmailStatusCaption.Location = new Point(494, 114);
+            lblEmailStatusCaption.Location = new Point(512, 112);
+            lblEmailStatusCaption.Name = "lblEmailStatusCaption";
             lblEmailStatusCaption.Text = "EMAIL";
 
             lblEmailVerified.AutoSize = true;
             lblEmailVerified.Font = new Font("Segoe UI", 8.75F, FontStyle.Bold);
             lblEmailVerified.ForeColor = Color.FromArgb(24, 128, 68);
-            lblEmailVerified.Location = new Point(494, 136);
+            lblEmailVerified.Location = new Point(512, 134);
+            lblEmailVerified.Name = "lblEmailVerified";
             lblEmailVerified.Text = "Verified";
 
             lblEditNameCaption.AutoSize = true;
             lblEditNameCaption.Font = capFont;
             lblEditNameCaption.ForeColor = capColor;
             lblEditNameCaption.Location = new Point(22, 192);
+            lblEditNameCaption.Name = "lblEditNameCaption";
             lblEditNameCaption.Text = "NAME";
 
             txtEditName.BorderStyle = BorderStyle.FixedSingle;
             txtEditName.Font = new Font("Segoe UI", 9F);
+            txtEditName.ForeColor = navy;
             txtEditName.Location = new Point(22, 210);
-            txtEditName.Size = new Size(176, 28);
+            txtEditName.Name = "txtEditName";
+            txtEditName.Size = new Size(184, 28);
             txtEditName.Text = "Juan Dela Cruz";
 
             lblEditEmailCaption.AutoSize = true;
             lblEditEmailCaption.Font = capFont;
             lblEditEmailCaption.ForeColor = capColor;
-            lblEditEmailCaption.Location = new Point(210, 192);
+            lblEditEmailCaption.Location = new Point(218, 192);
+            lblEditEmailCaption.Name = "lblEditEmailCaption";
             lblEditEmailCaption.Text = "EMAIL";
 
             txtEditEmail.BorderStyle = BorderStyle.FixedSingle;
             txtEditEmail.Font = new Font("Segoe UI", 9F);
-            txtEditEmail.Location = new Point(210, 210);
-            txtEditEmail.Size = new Size(176, 28);
+            txtEditEmail.ForeColor = navy;
+            txtEditEmail.Location = new Point(218, 210);
+            txtEditEmail.Name = "txtEditEmail";
+            txtEditEmail.Size = new Size(184, 28);
             txtEditEmail.Text = "juan@email.com";
 
             btnConfirmUpdate.BackColor = navy;
@@ -223,8 +253,9 @@ namespace BOOKLAT.UI.Manage
             btnConfirmUpdate.FlatStyle = FlatStyle.Flat;
             btnConfirmUpdate.Font = new Font("Segoe UI", 8.75F, FontStyle.Bold);
             btnConfirmUpdate.ForeColor = Color.White;
-            btnConfirmUpdate.Location = new Point(398, 208);
-            btnConfirmUpdate.Size = new Size(222, 32);
+            btnConfirmUpdate.Location = new Point(414, 208);
+            btnConfirmUpdate.Name = "btnConfirmUpdate";
+            btnConfirmUpdate.Size = new Size(218, 32);
             btnConfirmUpdate.Text = "Confirm update";
             btnConfirmUpdate.UseVisualStyleBackColor = false;
 
@@ -232,32 +263,59 @@ namespace BOOKLAT.UI.Manage
             // pnlBorrowingCard (Left Bottom)
             //
             pnlBorrowingCard.BackColor = Color.White;
-            pnlBorrowingCard.Controls.Add(lblBorrowingBody);
+            pnlBorrowingCard.Controls.Add(dgvBorrowing);
+            pnlBorrowingCard.Controls.Add(lblBorrowingSub);
             pnlBorrowingCard.Controls.Add(lblBorrowingHeader);
-            pnlBorrowingCard.Location = new Point(36, 328);
-            pnlBorrowingCard.Size = new Size(642, 210);
+            pnlBorrowingCard.Location = new Point(28, 326);
+            pnlBorrowingCard.Name = "pnlBorrowingCard";
+            pnlBorrowingCard.Size = new Size(654, 268);
+            pnlBorrowingCard.TabIndex = 1;
 
             lblBorrowingHeader.AutoSize = true;
             lblBorrowingHeader.Font = new Font("Georgia", 13F, FontStyle.Bold);
             lblBorrowingHeader.ForeColor = navy;
-            lblBorrowingHeader.Location = new Point(22, 20);
+            lblBorrowingHeader.Location = new Point(22, 18);
+            lblBorrowingHeader.Name = "lblBorrowingHeader";
             lblBorrowingHeader.Text = "Borrowing records";
 
-            lblBorrowingBody.Font = new Font("Segoe UI", 8.75F);
-            lblBorrowingBody.ForeColor = Color.FromArgb(55, 68, 90);
-            lblBorrowingBody.Location = new Point(22, 58);
-            lblBorrowingBody.Size = new Size(598, 130);
-            lblBorrowingBody.Text =
-                "BOOK                        BORROWED    DUE       STATUS      PENALTY\r\n\r\n" +
-                "Physics for Scientists        Nov 30      Dec 5     Overdue     ₱20.00\r\n" +
-                "Database Systems            Dec 4       Dec 9     Active      -\r\n" +
-                "Astronomy                   Oct 12      Oct 17    Returned    -";
+            lblBorrowingSub.AutoSize = true;
+            lblBorrowingSub.Font = new Font("Segoe UI", 8.25F);
+            lblBorrowingSub.ForeColor = capColor;
+            lblBorrowingSub.Location = new Point(22, 42);
+            lblBorrowingSub.Name = "lblBorrowingSub";
+            lblBorrowingSub.Text = "Active loans, due dates, return status, and penalties for the selected user.";
+
+            dgvBorrowing.AllowUserToAddRows = false;
+            dgvBorrowing.AllowUserToDeleteRows = false;
+            dgvBorrowing.AllowUserToResizeColumns = false;
+            dgvBorrowing.AllowUserToResizeRows = false;
+            dgvBorrowing.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            dgvBorrowing.BackgroundColor = Color.White;
+            dgvBorrowing.BorderStyle = BorderStyle.FixedSingle;
+            dgvBorrowing.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
+            dgvBorrowing.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
+            dgvBorrowing.ColumnHeadersHeight = 32;
+            dgvBorrowing.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+            dgvBorrowing.EnableHeadersVisualStyles = false;
+            dgvBorrowing.Font = new Font("Segoe UI", 8.75F);
+            dgvBorrowing.GridColor = Color.FromArgb(215, 210, 198);
+            dgvBorrowing.Location = new Point(22, 68);
+            dgvBorrowing.MultiSelect = false;
+            dgvBorrowing.Name = "dgvBorrowing";
+            dgvBorrowing.ReadOnly = true;
+            dgvBorrowing.RowHeadersVisible = false;
+            dgvBorrowing.RowTemplate.Height = 36;
+            dgvBorrowing.ScrollBars = ScrollBars.Vertical;
+            dgvBorrowing.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            dgvBorrowing.Size = new Size(610, 178);
+            dgvBorrowing.TabIndex = 2;
 
             //
             // pnlAddUserCard (Right Top)
             //
             pnlAddUserCard.BackColor = Color.White;
             pnlAddUserCard.Controls.Add(btnVerifyAddUser);
+            pnlAddUserCard.Controls.Add(lblOtpStatus);
             pnlAddUserCard.Controls.Add(btnSendOtp);
             pnlAddUserCard.Controls.Add(txtOtpCode);
             pnlAddUserCard.Controls.Add(lblOtpCaption);
@@ -272,63 +330,79 @@ namespace BOOKLAT.UI.Manage
             pnlAddUserCard.Controls.Add(txtAddIdNo);
             pnlAddUserCard.Controls.Add(lblAddIdCaption);
             pnlAddUserCard.Controls.Add(lblAddUserHeader);
-            pnlAddUserCard.Location = new Point(698, 20);
-            pnlAddUserCard.Size = new Size(310, 446);
+            pnlAddUserCard.Location = new Point(700, 16);
+            pnlAddUserCard.Name = "pnlAddUserCard";
+            pnlAddUserCard.Size = new Size(318, 466);
+            pnlAddUserCard.TabIndex = 2;
 
             lblAddUserHeader.AutoSize = true;
             lblAddUserHeader.Font = new Font("Georgia", 13F, FontStyle.Bold);
             lblAddUserHeader.ForeColor = navy;
-            lblAddUserHeader.Location = new Point(20, 20);
+            lblAddUserHeader.Location = new Point(20, 18);
+            lblAddUserHeader.Name = "lblAddUserHeader";
             lblAddUserHeader.Text = "Add user";
 
             lblAddIdCaption.AutoSize = true;
             lblAddIdCaption.Font = capFont;
             lblAddIdCaption.ForeColor = capColor;
-            lblAddIdCaption.Location = new Point(20, 54);
+            lblAddIdCaption.Location = new Point(20, 52);
+            lblAddIdCaption.Name = "lblAddIdCaption";
             lblAddIdCaption.Text = "ID NO.";
 
             txtAddIdNo.BorderStyle = BorderStyle.FixedSingle;
             txtAddIdNo.Font = new Font("Segoe UI", 9F);
-            txtAddIdNo.Location = new Point(20, 72);
-            txtAddIdNo.Size = new Size(270, 26);
+            txtAddIdNo.ForeColor = navy;
+            txtAddIdNo.Location = new Point(20, 70);
+            txtAddIdNo.Name = "txtAddIdNo";
+            txtAddIdNo.Size = new Size(278, 26);
 
             lblLastNameCaption.AutoSize = true;
             lblLastNameCaption.Font = capFont;
             lblLastNameCaption.ForeColor = capColor;
-            lblLastNameCaption.Location = new Point(20, 106);
+            lblLastNameCaption.Location = new Point(20, 104);
+            lblLastNameCaption.Name = "lblLastNameCaption";
             lblLastNameCaption.Text = "LAST NAME";
 
             txtLastName.BorderStyle = BorderStyle.FixedSingle;
             txtLastName.Font = new Font("Segoe UI", 9F);
-            txtLastName.Location = new Point(20, 124);
-            txtLastName.Size = new Size(270, 26);
+            txtLastName.ForeColor = navy;
+            txtLastName.Location = new Point(20, 122);
+            txtLastName.Name = "txtLastName";
+            txtLastName.Size = new Size(278, 26);
 
             lblFirstNameCaption.AutoSize = true;
             lblFirstNameCaption.Font = capFont;
             lblFirstNameCaption.ForeColor = capColor;
-            lblFirstNameCaption.Location = new Point(20, 158);
+            lblFirstNameCaption.Location = new Point(20, 156);
+            lblFirstNameCaption.Name = "lblFirstNameCaption";
             lblFirstNameCaption.Text = "FIRST NAME";
 
             txtFirstName.BorderStyle = BorderStyle.FixedSingle;
             txtFirstName.Font = new Font("Segoe UI", 9F);
-            txtFirstName.Location = new Point(20, 176);
-            txtFirstName.Size = new Size(270, 26);
+            txtFirstName.ForeColor = navy;
+            txtFirstName.Location = new Point(20, 174);
+            txtFirstName.Name = "txtFirstName";
+            txtFirstName.Size = new Size(278, 26);
 
             lblAddEmailCaption.AutoSize = true;
             lblAddEmailCaption.Font = capFont;
             lblAddEmailCaption.ForeColor = capColor;
-            lblAddEmailCaption.Location = new Point(20, 210);
+            lblAddEmailCaption.Location = new Point(20, 208);
+            lblAddEmailCaption.Name = "lblAddEmailCaption";
             lblAddEmailCaption.Text = "EMAIL";
 
             txtAddEmail.BorderStyle = BorderStyle.FixedSingle;
             txtAddEmail.Font = new Font("Segoe UI", 9F);
-            txtAddEmail.Location = new Point(20, 228);
-            txtAddEmail.Size = new Size(270, 26);
+            txtAddEmail.ForeColor = navy;
+            txtAddEmail.Location = new Point(20, 226);
+            txtAddEmail.Name = "txtAddEmail";
+            txtAddEmail.Size = new Size(278, 26);
 
             lblRoleCaption.AutoSize = true;
             lblRoleCaption.Font = capFont;
             lblRoleCaption.ForeColor = capColor;
-            lblRoleCaption.Location = new Point(20, 262);
+            lblRoleCaption.Location = new Point(20, 260);
+            lblRoleCaption.Name = "lblRoleCaption";
             lblRoleCaption.Text = "ROLE";
 
             cmbRole.DropDownStyle = ComboBoxStyle.DropDownList;
@@ -337,20 +411,25 @@ namespace BOOKLAT.UI.Manage
             cmbRole.ForeColor = navy;
             cmbRole.Items.AddRange(new object[] { "Student", "Faculty", "Librarian" });
             cmbRole.SelectedIndex = 0;
-            cmbRole.Location = new Point(20, 280);
-            cmbRole.Size = new Size(270, 26);
+            cmbRole.Location = new Point(20, 278);
+            cmbRole.Name = "cmbRole";
+            cmbRole.Size = new Size(278, 26);
 
             lblOtpCaption.AutoSize = true;
             lblOtpCaption.Font = capFont;
             lblOtpCaption.ForeColor = capColor;
-            lblOtpCaption.Location = new Point(20, 314);
+            lblOtpCaption.Location = new Point(20, 312);
+            lblOtpCaption.Name = "lblOtpCaption";
             lblOtpCaption.Text = "OTP CODE";
 
             txtOtpCode.BorderStyle = BorderStyle.FixedSingle;
             txtOtpCode.Font = new Font("Segoe UI", 9F);
-            txtOtpCode.Location = new Point(20, 332);
+            txtOtpCode.ForeColor = navy;
+            txtOtpCode.Location = new Point(20, 330);
+            txtOtpCode.MaxLength = 6;
+            txtOtpCode.Name = "txtOtpCode";
             txtOtpCode.PlaceholderText = "6 digits";
-            txtOtpCode.Size = new Size(134, 28);
+            txtOtpCode.Size = new Size(138, 28);
 
             btnSendOtp.BackColor = Color.White;
             btnSendOtp.Cursor = Cursors.Hand;
@@ -359,10 +438,18 @@ namespace BOOKLAT.UI.Manage
             btnSendOtp.FlatStyle = FlatStyle.Flat;
             btnSendOtp.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
             btnSendOtp.ForeColor = navy;
-            btnSendOtp.Location = new Point(162, 331);
-            btnSendOtp.Size = new Size(128, 30);
+            btnSendOtp.Location = new Point(166, 329);
+            btnSendOtp.Name = "btnSendOtp";
+            btnSendOtp.Size = new Size(132, 30);
             btnSendOtp.Text = "Send OTP";
             btnSendOtp.UseVisualStyleBackColor = false;
+
+            lblOtpStatus.AutoSize = true;
+            lblOtpStatus.Font = new Font("Segoe UI", 8F);
+            lblOtpStatus.ForeColor = capColor;
+            lblOtpStatus.Location = new Point(20, 364);
+            lblOtpStatus.Name = "lblOtpStatus";
+            lblOtpStatus.Text = "Enter email and request a 6-digit OTP.";
 
             btnVerifyAddUser.BackColor = navy;
             btnVerifyAddUser.Cursor = Cursors.Hand;
@@ -370,8 +457,9 @@ namespace BOOKLAT.UI.Manage
             btnVerifyAddUser.FlatStyle = FlatStyle.Flat;
             btnVerifyAddUser.Font = new Font("Segoe UI", 8.75F, FontStyle.Bold);
             btnVerifyAddUser.ForeColor = Color.White;
-            btnVerifyAddUser.Location = new Point(20, 376);
-            btnVerifyAddUser.Size = new Size(270, 36);
+            btnVerifyAddUser.Location = new Point(20, 392);
+            btnVerifyAddUser.Name = "btnVerifyAddUser";
+            btnVerifyAddUser.Size = new Size(278, 38);
             btnVerifyAddUser.Text = "Verify & add user";
             btnVerifyAddUser.UseVisualStyleBackColor = false;
 
@@ -382,30 +470,37 @@ namespace BOOKLAT.UI.Manage
             pnlDeactivateCard.Controls.Add(btnConfirmDeletion);
             pnlDeactivateCard.Controls.Add(lblDeactivateBody);
             pnlDeactivateCard.Controls.Add(lblDeactivateHeader);
-            pnlDeactivateCard.Location = new Point(698, 484);
-            pnlDeactivateCard.Size = new Size(310, 184);
+            pnlDeactivateCard.Location = new Point(700, 498);
+            pnlDeactivateCard.Name = "pnlDeactivateCard";
+            pnlDeactivateCard.Size = new Size(318, 192);
+            pnlDeactivateCard.TabIndex = 3;
 
             lblDeactivateHeader.AutoSize = true;
             lblDeactivateHeader.Font = new Font("Georgia", 13F, FontStyle.Bold);
             lblDeactivateHeader.ForeColor = navy;
-            lblDeactivateHeader.Location = new Point(20, 20);
+            lblDeactivateHeader.Location = new Point(20, 18);
+            lblDeactivateHeader.Name = "lblDeactivateHeader";
             lblDeactivateHeader.Text = "Deactivate user";
 
+            lblDeactivateBody.AutoSize = true;
             lblDeactivateBody.Font = new Font("Segoe UI", 8.5F);
             lblDeactivateBody.ForeColor = capColor;
-            lblDeactivateBody.Location = new Point(20, 54);
-            lblDeactivateBody.Size = new Size(270, 66);
+            lblDeactivateBody.Location = new Point(20, 52);
+            lblDeactivateBody.MaximumSize = new Size(278, 0);
+            lblDeactivateBody.Name = "lblDeactivateBody";
             lblDeactivateBody.Text =
-                "0 unreturned books\r\nBlocked: 1 unreturned\r\n\r\n" +
-                "0 pending penalties\r\nBlocked: ₱20.00 pending";
+                "• 0 unreturned books required (1 unreturned blocks deactivation)\r\n" +
+                "• ₱0.00 pending penalties required (₱20.00 pending blocks deactivation)";
 
-            btnConfirmDeletion.BackColor = Color.FromArgb(228, 148, 140);
+            btnConfirmDeletion.BackColor = Color.FromArgb(182, 54, 42);
+            btnConfirmDeletion.Cursor = Cursors.Hand;
             btnConfirmDeletion.FlatAppearance.BorderSize = 0;
             btnConfirmDeletion.FlatStyle = FlatStyle.Flat;
             btnConfirmDeletion.Font = new Font("Segoe UI", 8.75F, FontStyle.Bold);
             btnConfirmDeletion.ForeColor = Color.White;
-            btnConfirmDeletion.Location = new Point(20, 132);
-            btnConfirmDeletion.Size = new Size(270, 34);
+            btnConfirmDeletion.Location = new Point(20, 134);
+            btnConfirmDeletion.Name = "btnConfirmDeletion";
+            btnConfirmDeletion.Size = new Size(278, 36);
             btnConfirmDeletion.Text = "Confirm deletion";
             btnConfirmDeletion.UseVisualStyleBackColor = false;
 
@@ -414,18 +509,20 @@ namespace BOOKLAT.UI.Manage
             //
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
+            AutoScroll = true;
             BackColor = Color.FromArgb(250, 246, 238);
             Controls.Add(pnlDeactivateCard);
             Controls.Add(pnlAddUserCard);
             Controls.Add(pnlBorrowingCard);
             Controls.Add(pnlSearchUserCard);
             Name = "ucManageUsers";
-            Size = new Size(1048, 700);
+            Size = new Size(1048, 718);
 
             pnlSearchUserCard.ResumeLayout(false);
             pnlSearchUserCard.PerformLayout();
             pnlBorrowingCard.ResumeLayout(false);
             pnlBorrowingCard.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)dgvBorrowing).EndInit();
             pnlAddUserCard.ResumeLayout(false);
             pnlAddUserCard.PerformLayout();
             pnlDeactivateCard.ResumeLayout(false);
@@ -455,9 +552,12 @@ namespace BOOKLAT.UI.Manage
         private Label lblEditEmailCaption;
         private TextBox txtEditEmail;
         private Button btnConfirmUpdate;
+
         private Panel pnlBorrowingCard;
         private Label lblBorrowingHeader;
-        private Label lblBorrowingBody;
+        private Label lblBorrowingSub;
+        private DataGridView dgvBorrowing;
+
         private Panel pnlAddUserCard;
         private Label lblAddUserHeader;
         private Label lblAddIdCaption;
@@ -473,7 +573,9 @@ namespace BOOKLAT.UI.Manage
         private Label lblOtpCaption;
         private TextBox txtOtpCode;
         private Button btnSendOtp;
+        private Label lblOtpStatus;
         private Button btnVerifyAddUser;
+
         private Panel pnlDeactivateCard;
         private Label lblDeactivateHeader;
         private Label lblDeactivateBody;
