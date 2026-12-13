@@ -231,6 +231,9 @@ namespace BOOKLAT.UI.Browse
                 _lblAvailabilityBadge.BackColor = Color.FromArgb(254, 226, 226);
                 _lblAvailabilityBadge.ForeColor = BooklatTheme.Danger;
                 _lblAvailabilityBadge.Text = "Unavailable";
+
+                _lblCopiesBreakdown.AutoSize = true;
+                _lblCopiesBreakdown.MaximumSize = new Size(220, 0);
                 _lblCopiesBreakdown.Text = $"{section} section\nNot available for borrowing or queue";
 
                 _lblDetailPickupValue.Text = "Unavailable";

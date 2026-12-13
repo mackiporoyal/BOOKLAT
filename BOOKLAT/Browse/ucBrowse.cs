@@ -44,6 +44,7 @@ namespace BOOKLAT.UI
         };
 
         private readonly IReadOnlyList<BookDisplayItem> _seededBooks = SampleUiData.GetCatalogBooks();
+        private readonly Panel _pnlBorrowRulesBar;
 
         private CatalogFilterSelection _activeFilters = new();
         private BookDisplayItem? _selectedBook;
@@ -57,7 +58,6 @@ namespace BOOKLAT.UI
             InitializeComponent();
             BooklatTheme.ApplyViewCanvas(this);
 
-            // Header
             lblSectionKicker.Font = BooklatTheme.SmallFont;
             lblSectionKicker.ForeColor = BooklatTheme.TextSecondary;
             lblBrowseTitle.Font = BooklatTheme.HeroTitleFont;
@@ -65,7 +65,6 @@ namespace BOOKLAT.UI
             lblResultsCount.Font = BooklatTheme.SmallBoldFont;
             lblResultsCount.ForeColor = BooklatTheme.TextSecondary;
 
-            // Search bar
             txtSearchCatalog.Font = BooklatTheme.BodyFont;
             txtSearchCatalog.ForeColor = BooklatTheme.Primary;
             BooklatTheme.ApplyButtonStyle(btnSearchCatalog, ButtonRole.Primary);
@@ -74,18 +73,17 @@ namespace BOOKLAT.UI
             btnResetFilters.Font = BooklatTheme.SmallBoldFont;
             StyleFilterButton(false);
 
-            // Borrow rules strip
-            BooklatTheme.ApplyCardBorder(pnlBorrowRules);
-            pnlBorrowAccent.BackColor = BooklatTheme.AccentGold;
-            lblBorrowRulesTag.Font = BooklatTheme.CaptionFont;
-            lblBorrowRulesTag.ForeColor = BooklatTheme.Primary;
-            lblBorrowRulesTag.BackColor = BooklatTheme.AccentGold;
-            lblBorrowRulesText.Font = BooklatTheme.SmallBoldFont;
-            lblBorrowRulesText.ForeColor = BooklatTheme.TextPrimary;
+            // Replace legacy Designer strip with BorrowRulesBannerRenderer anchored below pnlCatalog
+            pnlBorrowRules.Visible = false;
+            _pnlBorrowRulesBar = BorrowRulesBannerRenderer.CreateBanner();
+            if (!Controls.Contains(_pnlBorrowRulesBar))
+            {
+                Controls.Add(_pnlBorrowRulesBar);
+            }
 
             BooklatTheme.ApplyCanvas(pnlCatalog);
+            pnlCatalog.AutoScroll = true;
 
-            // Events (btnResetFilters.Click and txtSearchCatalog.TextChanged are wired in the Designer)
             btnSearchCatalog.Click += (_, _) => { txtSearchCatalog.Focus(); RenderCatalog(); };
             btnUnifiedFilter.Click += (_, _) => OpenFilterDialog();
             txtSearchCatalog.KeyDown += (_, e) =>
@@ -93,17 +91,47 @@ namespace BOOKLAT.UI
                 if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; RenderCatalog(); }
             };
 
-            // Keep the navy/warm borders crisp when the bar resizes
             pnlSearchBox.Resize += (_, _) => pnlSearchBox.Invalidate();
             pnlFilterBar.Resize += (_, _) => pnlFilterBar.Invalidate();
 
-            // Re-render only when the catalog width actually changes
+            Resize += (_, _) => LayoutCatalogAndBanner();
             pnlCatalog.SizeChanged += (_, _) =>
             {
+                LayoutCatalogAndBanner();
                 if (pnlCatalog.ClientSize.Width != _lastCatalogWidth) RenderCatalog();
             };
 
+            LayoutCatalogAndBanner();
             RenderCatalog();
+        }
+
+        private void LayoutCatalogAndBanner()
+        {
+            if (_pnlBorrowRulesBar == null || pnlCatalog == null)
+            {
+                return;
+            }
+
+            const int sideMargin = 28;
+            const int gap = 12;
+            int contentWidth = Math.Max(320, ClientSize.Width - sideMargin * 2);
+
+            // Always snap pnlCatalog directly below pnlFilterBar so the gap never grows when maximized
+            int catalogTop = pnlFilterBar != null
+                ? pnlFilterBar.Bottom + gap
+                : 172;
+
+            int bannerTop = Math.Max(catalogTop + 140, ClientSize.Height - _pnlBorrowRulesBar.Height - 16);
+            BorrowRulesBannerRenderer.LayoutBanner(
+                _pnlBorrowRulesBar,
+                x: sideMargin,
+                y: bannerTop,
+                width: contentWidth);
+            _pnlBorrowRulesBar.BringToFront();
+
+            pnlCatalog.Anchor = AnchorStyles.None;
+            pnlCatalog.Location = new Point(sideMargin, catalogTop);
+            pnlCatalog.Size = new Size(contentWidth, Math.Max(140, bannerTop - catalogTop - gap));
         }
 
         private void OpenFilterDialog()
@@ -220,6 +248,7 @@ namespace BOOKLAT.UI
             _lastCatalogWidth = pnlCatalog.ClientSize.Width;
 
             pnlCatalog.SuspendLayout();
+            pnlCatalog.AutoScrollPosition = Point.Empty;
             pnlCatalog.Controls.Clear();
 
             List<BookDisplayItem> matches = GetFilteredBooks();
@@ -246,7 +275,7 @@ namespace BOOKLAT.UI
 
             int y = 8;
             int cardNumber = 0;
-            int rowWidth = Math.Max(600, pnlCatalog.ClientSize.Width - 24);
+            int rowWidth = Math.Max(200, pnlCatalog.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 8);
 
             foreach (var group in groups)
             {
@@ -290,7 +319,7 @@ namespace BOOKLAT.UI
                 }
 
                 pnlCatalog.Controls.Add(row);
-                y += 302;
+                y += 292;
             }
 
             pnlCatalog.ResumeLayout(true);
@@ -299,6 +328,10 @@ namespace BOOKLAT.UI
         // Designer-wired handlers
         private void btnResetFilters_Click(object? sender, EventArgs e) => ClearAllFilters();
         private void FilterControls_Changed(object? sender, EventArgs e) => RenderCatalog();
-        private void ucBrowse_Load(object? sender, EventArgs e) => RenderCatalog();
+        private void ucBrowse_Load(object? sender, EventArgs e)
+        {
+            LayoutCatalogAndBanner();
+            RenderCatalog();
+        }
     }
 }
