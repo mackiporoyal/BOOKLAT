@@ -37,6 +37,7 @@ namespace BOOKLAT.UI.Manage
         private readonly ucManageUsers _manageUsers = new();
         private readonly ucManageRequests _manageRequests = new();
         private readonly ucManageReports _manageReports = new();
+        private readonly ucManageActivitylog _manageActivityLog = new();
         private readonly Label _lblPlaceholder = new();
 
         private Button? _btnRequestsTab;
@@ -78,22 +79,21 @@ namespace BOOKLAT.UI.Manage
             }
         }
 
+        private string ActorLabel => $"{_currentUser} · {_currentRole}";
+
         private void WireChildViews()
         {
+            _manageBooksThesis.ActivityRecorded += (_, entry) =>
+                _manageActivityLog.RecordActivity(entry, category: "Book", actor: ActorLabel);
+
             _manageUsers.ActivityRecorded += (_, entry) =>
-            {
-                _ = entry;
-            };
+                _manageActivityLog.RecordActivity(entry, category: "Borrower", actor: ActorLabel);
 
             _manageRequests.ActivityRecorded += (_, entry) =>
-            {
-                _ = entry;
-            };
+                _manageActivityLog.RecordActivity(entry, category: "System", actor: ActorLabel);
 
             _manageReports.ActivityRecorded += (_, entry) =>
-            {
-                _ = entry;
-            };
+                _manageActivityLog.RecordActivity(entry, category: "Report", actor: ActorLabel);
 
             _manageRequests.PendingCountChanged += (_, pendingCount) =>
             {
@@ -287,9 +287,6 @@ namespace BOOKLAT.UI.Manage
 
         private void BuildWorkspacePanel()
         {
-            _pnlManageWorkspace.Dock = DockStyle.Fill;
-            _pnlManageWorkspace.BackColor = _cream;
-
             var pnlHeader = new Panel
             {
                 Dock = DockStyle.Top,
@@ -407,6 +404,7 @@ namespace BOOKLAT.UI.Manage
             _manageUsers.Dock = DockStyle.Fill;
             _manageRequests.Dock = DockStyle.Fill;
             _manageReports.Dock = DockStyle.Fill;
+            _manageActivityLog.Dock = DockStyle.Fill;
 
             _lblPlaceholder.Dock = DockStyle.Fill;
             _lblPlaceholder.TextAlign = ContentAlignment.MiddleCenter;
@@ -417,12 +415,15 @@ namespace BOOKLAT.UI.Manage
             _pnlTabHost.Controls.AddRange(new Control[]
             {
                 _lblPlaceholder,
+                _manageActivityLog,
                 _manageReports,
                 _manageRequests,
                 _manageUsers,
                 _manageBooksThesis
             });
 
+            _pnlManageWorkspace.Dock = DockStyle.Fill;
+            _pnlManageWorkspace.BackColor = _cream;
             _pnlManageWorkspace.Controls.AddRange(new Control[]
             {
                 _pnlTabHost,
@@ -453,14 +454,16 @@ namespace BOOKLAT.UI.Manage
             bool isUsers = string.Equals(tabKey, "Users", StringComparison.Ordinal);
             bool isRequests = string.Equals(tabKey, "Requests", StringComparison.Ordinal);
             bool isReports = string.Equals(tabKey, "Reports", StringComparison.Ordinal);
+            bool isActivityLog = string.Equals(tabKey, "Activity Log", StringComparison.Ordinal);
 
             _manageBooksThesis.Visible = isBooksThesis;
             _manageUsers.Visible = isUsers;
             _manageRequests.Visible = isRequests;
             _manageReports.Visible = isReports;
-            _lblPlaceholder.Visible = !isBooksThesis && !isUsers && !isRequests && !isReports;
+            _manageActivityLog.Visible = isActivityLog;
+            _lblPlaceholder.Visible = !isBooksThesis && !isUsers && !isRequests && !isReports && !isActivityLog;
 
-            if (!isBooksThesis && !isUsers && !isRequests && !isReports)
+            if (!isBooksThesis && !isUsers && !isRequests && !isReports && !isActivityLog)
             {
                 _lblPlaceholder.Text = $"{tabKey} content placeholder";
             }
@@ -497,12 +500,24 @@ namespace BOOKLAT.UI.Manage
             _btnShowPass.Text = "Show";
             _lblSessionPill.Invalidate();
 
+            _manageActivityLog.RecordActivity(
+                $"Signed in to Manage workspace as {ActorLabel}.",
+                category: "System",
+                action: "Staff Sign In",
+                actor: ActorLabel);
+
             SelectSubTab("Books & Thesis");
             ApplyState();
         }
 
         private void SignOut()
         {
+            _manageActivityLog.RecordActivity(
+                $"Signed out from Manage workspace ({ActorLabel}).",
+                category: "System",
+                action: "Staff Sign Out",
+                actor: ActorLabel);
+
             _isSignedIn = false;
             _txtUsername.Clear();
             _txtPassword.Clear();
@@ -532,4 +547,4 @@ namespace BOOKLAT.UI.Manage
             return path;
         }
     }
-} 
+}

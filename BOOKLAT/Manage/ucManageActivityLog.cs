@@ -2,277 +2,343 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.IO;
 using System.Linq;
+using System.Text;
 using System.Windows.Forms;
 
 namespace BOOKLAT.UI.Manage
 {
-    public partial class ucManageActivityLog : UserControl
+    public enum ActivityLogStream
     {
-        private static readonly Color Navy = Color.FromArgb(16, 35, 72);
-        private static readonly Color GoldAccent = Color.FromArgb(245, 184, 0);
-        private static readonly Color CardBorder = Color.FromArgb(168, 178, 198);
-        private static readonly Color WarmBorder = Color.FromArgb(215, 210, 198);
-        private static readonly Color SubtleFill = Color.FromArgb(244, 240, 232);
-        private static readonly Color MutedText = Color.FromArgb(95, 108, 128);
-        private static readonly Color BodyText = Color.FromArgb(40, 52, 72);
+        Borrower,
+        StaffLibrary
+    }
 
-        private enum LogScope
-        {
-            Borrower,
-            Staff
-        }
+    public sealed record ActivityLogEntry(
+        DateTime Timestamp,
+        ActivityLogStream Stream,
+        string Actor,
+        string Action,
+        string Details);
 
-        internal sealed record BorrowerLogEntry(
-            int Id,
-            string RequestNo,
-            string BorrowerName,
-            string BorrowerIdNo,
-            string ActionType,
-            string ActionedByStaff,
-            string Details,
-            DateTime Timestamp);
+    public sealed partial class ucManageActivitylog : UserControl
+    {
+        private readonly List<ActivityLogEntry> _entries = new();
+        private readonly Dictionary<string, System.Windows.Forms.Button> _switchButtons = new();
+        private string _activeFilter = "All"; // "All", "Borrower", "StaffLibrary"
 
-        internal sealed record StaffLogEntry(
-            int Id,
-            int StaffId,
-            string StaffName,
-            string ActionType,
-            string Details,
-            DateTime Timestamp);
+        public IReadOnlyList<ActivityLogEntry> Entries => _entries;
 
-        private LogScope _activeScope = LogScope.Borrower;
-
-        public ucManageActivityLog()
+        public ucManageActivitylog()
         {
             InitializeComponent();
-
-            AttachCardAccentAndBorder(pnlCard);
-            StyleGrid();
+            BuildSegmentedSwitch();
+            SeedInitialEntries();
             WireEvents();
-            SetScope(LogScope.Borrower);
+            ApplyFilter("All");
         }
-        private static void AttachCardAccentAndBorder(Panel card)
-        {
-            var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
-            typeof(Control).GetProperty("DoubleBuffered", flags)?.SetValue(card, true, null);
-            typeof(Control).GetProperty("ResizeRedraw", flags)?.SetValue(card, true, null);
 
-            card.Paint += (_, e) =>
+        private void BuildSegmentedSwitch()
+        {
+            pnlSwitchHost.Controls.Clear();
+            _switchButtons.Clear();
+
+            string[] options = { "All", "Borrower", "Staff / Library" };
+            string[] keys = { "All", "Borrower", "StaffLibrary" };
+
+            int width = pnlSwitchHost.Width;
+            int height = pnlSwitchHost.Height;
+            int segWidth = width / options.Length;
+
+            for (int i = 0; i < options.Length; i++)
             {
-                using var borderPen = new Pen(CardBorder, 1);
-                e.Graphics.DrawRectangle(borderPen, 0, 0, card.Width - 1, card.Height - 1);
+                int x = i * segWidth;
+                int w = (i == options.Length - 1) ? (width - x) : segWidth;
+                bool isFirst = i == 0;
+                bool isLast = i == options.Length - 1;
+                string key = keys[i];
 
-                using var topBarBrush = new SolidBrush(Navy);
-                e.Graphics.FillRectangle(topBarBrush, 0, 0, card.Width, 3);
-            };
+                var btn = new System.Windows.Forms.Button
+                {
+                    Text = options[i],
+                    Tag = key,
+                    Location = new Point(x, 0),
+                    Size = new Size(w, height),
+                    FlatStyle = FlatStyle.Flat,
+                    Cursor = Cursors.Hand,
+                    Font = new Font("Segoe UI", 8.75F, FontStyle.Bold),
+                    UseVisualStyleBackColor = false
+                };
+                btn.FlatAppearance.BorderSize = 0;
+
+                btn.Paint += (_, e) =>
+                {
+                    bool active = string.Equals(_activeFilter, key, StringComparison.Ordinal);
+                    Color navy = Color.FromArgb(16, 35, 72);
+                    Color fill = active ? navy : Color.White;
+                    Color text = active ? Color.White : navy;
+                    Color border = Color.FromArgb(205, 199, 187);
+
+                    var rect = new RectangleF(0.5F, 0.5F, btn.Width - 1F, btn.Height - 1F);
+                    float r = 16F;
+
+                    using GraphicsPath path = CreateSegmentPath(rect, r, isFirst, isLast);
+                    e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                    e.Graphics.Clear(Color.FromArgb(250, 246, 238));
+
+                    using var fillBrush = new SolidBrush(fill);
+                    e.Graphics.FillPath(fillBrush, path);
+
+                    using var borderPen = new Pen(active ? navy : border, 1F);
+                    e.Graphics.DrawPath(borderPen, path);
+
+                    using var textBrush = new SolidBrush(text);
+                    using var sf = new StringFormat
+                    {
+                        Alignment = StringAlignment.Center,
+                        LineAlignment = StringAlignment.Center
+                    };
+                    e.Graphics.DrawString(btn.Text, btn.Font, textBrush, rect, sf);
+                };
+
+                btn.Click += (_, _) => ApplyFilter(key);
+                pnlSwitchHost.Controls.Add(btn);
+                _switchButtons[key] = btn;
+            }
         }
 
-        private void StyleGrid()
+        private static GraphicsPath CreateSegmentPath(RectangleF rect, float radius, bool roundLeft, bool roundRight)
         {
-            dgvLog.ColumnHeadersDefaultCellStyle.BackColor = SubtleFill;
-            dgvLog.ColumnHeadersDefaultCellStyle.ForeColor = Navy;
-            dgvLog.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 7.5F, FontStyle.Bold);
-            dgvLog.ColumnHeadersDefaultCellStyle.SelectionBackColor = SubtleFill;
-            dgvLog.ColumnHeadersDefaultCellStyle.SelectionForeColor = Navy;
-            dgvLog.ColumnHeadersDefaultCellStyle.Padding = new Padding(6, 2, 6, 2);
+            float d = Math.Min(radius * 2F, Math.Min(rect.Width, rect.Height));
+            var path = new GraphicsPath();
 
-            dgvLog.DefaultCellStyle.BackColor = Color.White;
-            dgvLog.DefaultCellStyle.ForeColor = BodyText;
-            dgvLog.DefaultCellStyle.SelectionBackColor = Color.FromArgb(236, 241, 249);
-            dgvLog.DefaultCellStyle.SelectionForeColor = Navy;
-            dgvLog.DefaultCellStyle.Padding = new Padding(6, 4, 6, 4);
-            dgvLog.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+            if (roundLeft)
+                path.AddArc(rect.X, rect.Y, d, d, 180, 90);
+            else
+                path.AddLine(rect.X, rect.Y, rect.X, rect.Y);
+
+            if (roundRight)
+                path.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
+            else
+                path.AddLine(rect.Right, rect.Y, rect.Right, rect.Y);
+
+            if (roundRight)
+                path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90);
+            else
+                path.AddLine(rect.Right, rect.Bottom, rect.Right, rect.Bottom);
+
+            if (roundLeft)
+                path.AddArc(rect.X, rect.Bottom - d, d, d, 90, 90);
+            else
+                path.AddLine(rect.X, rect.Bottom, rect.X, rect.Bottom);
+
+            path.CloseFigure();
+            return path;
+        }
+
+        private void ApplyFilter(string filterKey)
+        {
+            _activeFilter = filterKey;
+            foreach (var kvp in _switchButtons)
+            {
+                kvp.Value.Invalidate();
+            }
+            ReloadLogGrid();
+        }
+
+        private void SeedInitialEntries()
+        {
+            _entries.Clear();
+            DateTime now = DateTime.Now;
+
+            _entries.AddRange(
+            [
+                new ActivityLogEntry(
+                    now.AddMinutes(-40),
+                    ActivityLogStream.StaffLibrary,
+                    "bSales · Librarian",
+                    "Added Book & Copy",
+                    "Added 'Physics for Scientists' | ISBN: 978-0-00-000001-0 | Acc No.: ACC-001 | Section: Circulation."),
+                new ActivityLogEntry(
+                    now.AddMinutes(-28),
+                    ActivityLogStream.Borrower,
+                    "Juan Dela Cruz (STU-2025-014)",
+                    "Borrowed Book",
+                    "Checked out 'Clean Code' (ISBN: 978-0-13-235088-4) | Due in 7 days."),
+                new ActivityLogEntry(
+                    now.AddMinutes(-19),
+                    ActivityLogStream.Borrower,
+                    "Maria Santos (STU-2025-089)",
+                    "Joined Pickup Queue",
+                    "Queued for 'Discrete Mathematics' (ISBN: 978-1-25-967651-2) | Queue position #1."),
+                new ActivityLogEntry(
+                    now.AddMinutes(-11),
+                    ActivityLogStream.StaffLibrary,
+                    "bSales · Librarian",
+                    "Generated Report",
+                    "Generated Daily book holdings summary for STI College Balagtas."),
+                new ActivityLogEntry(
+                    now.AddMinutes(-4),
+                    ActivityLogStream.Borrower,
+                    "Carlo Mendoza (STU-2024-112)",
+                    "Returned Book",
+                    "Returned 'Kasaysayan ng Pilipinas' (ISBN: 978-9-71-000042-1) | Condition: Good.")
+            ]);
         }
 
         private void WireEvents()
         {
-            btnBorrowerLog.Click += (_, _) => SetScope(LogScope.Borrower);
-            btnStaffLog.Click += (_, _) => SetScope(LogScope.Staff);
-            cboActionFilter.SelectedIndexChanged += (_, _) => RefreshLog();
-            txtSearch.TextChanged += (_, _) => RefreshLog();
-        }
-
-        private void SetScope(LogScope scope)
-        {
-            _activeScope = scope;
-
-            ApplyScopeButtonStyle(btnBorrowerLog, scope == LogScope.Borrower);
-            ApplyScopeButtonStyle(btnStaffLog, scope == LogScope.Staff);
-
-            dgvLog.Columns.Clear();
-            if (scope == LogScope.Borrower)
+            btnSearch.Click += (_, _) => ReloadLogGrid();
+            txtSearch.KeyDown += (_, e) =>
             {
-                AddColumns(
-                    ("Activity ID", 10f, 75),
-                    ("When", 14f, 110),
-                    ("Borrower", 18f, 130),
-                    ("Request / Action", 18f, 135),
-                    ("Actioned By", 14f, 110),
-                    ("Details", 26f, 200));
-            }
-            else
-            {
-                AddColumns(
-                    ("Activity ID", 10f, 75),
-                    ("When", 15f, 115),
-                    ("Staff", 15f, 110),
-                    ("Action", 18f, 130),
-                    ("Details", 42f, 240));
-            }
-
-            cboActionFilter.Items.Clear();
-            cboActionFilter.Items.Add("All actions");
-            if (scope == LogScope.Borrower)
-            {
-                cboActionFilter.Items.AddRange(new object[]
+                if (e.KeyCode == Keys.Enter)
                 {
-                    "REQUEST_SUBMITTED",
-                    "REQUEST_APPROVED",
-                    "REQUEST_REJECTED",
-                    "RETURN_REQUESTED",
-                    "RETURN_ACCEPTED"
-                });
-            }
-            else
-            {
-                cboActionFilter.Items.AddRange(new object[]
-                {
-                    "BOOK_ADDED",
-                    "BOOK_ARCHIVED",
-                    "THESIS_UPLOADED",
-                    "USER_UPDATED",
-                    "FINE_SETTLED"
-                });
-            }
-            cboActionFilter.SelectedIndex = 0;
-
-            RefreshLog();
-        }
-
-        private void AddColumns(params (string Header, float Weight, int MinWidth)[] columns)
-        {
-            foreach (var (header, weight, minWidth) in columns)
-            {
-                dgvLog.Columns.Add(new DataGridViewTextBoxColumn
-                {
-                    HeaderText = header.ToUpperInvariant(),
-                    FillWeight = weight,
-                    MinimumWidth = minWidth,
-                    SortMode = DataGridViewColumnSortMode.NotSortable
-                });
-            }
-        }
-
-        private static void ApplyScopeButtonStyle(Button button, bool active)
-        {
-            button.BackColor = active ? Navy : Color.White;
-            button.ForeColor = active ? Color.White : Navy;
-            button.FlatAppearance.BorderColor = active ? Navy : WarmBorder;
-            button.FlatAppearance.BorderSize = 1;
-        }
-
-        private static string FormatWhen(DateTime ts)
-        {
-            DateTime today = DateTime.Today;
-            if (ts.Date == today) return $"Today · {ts:h:mm tt}";
-            if (ts.Date == today.AddDays(-1)) return $"Yesterday · {ts:h:mm tt}";
-            return $"{ts:MMM d} · {ts:h:mm tt}";
-        }
-
-        private static IReadOnlyList<BorrowerLogEntry> SampleBorrowerEntries()
-        {
-            DateTime today = DateTime.Today;
-            return new List<BorrowerLogEntry>
-            {
-                new(106, "#0417", "Ana Cruz", "2026-00161", "RETURN_REQUESTED", "Pending review",
-                    "Requested return for \"Astronomy\" (ACC-2026-0104)", today.AddHours(11).AddMinutes(2)),
-                new(105, "#0416", "Juan Dela Cruz", "2026-00123", "RETURN_ACCEPTED", "bSales (Librarian)",
-                    "Accepted return for \"Physics for Scientists\" (ACC-2026-0142) • 2 days overdue", today.AddHours(10).AddMinutes(48)),
-                new(104, "#0415", "Carlos Mendoza", "2026-00174", "REQUEST_REJECTED", "jMandac (Staff)",
-                    "Rejected borrow request for \"Data Structures\" • Credit score below 60", today.AddHours(10).AddMinutes(35)),
-                new(103, "#0414", "Maria Lopez", "2026-00148", "REQUEST_SUBMITTED", "Pending review",
-                    "Submitted borrow request for \"Web Development\" (ACC-2026-0129)", today.AddHours(10).AddMinutes(22)),
-                new(102, "#0413", "Juan Dela Cruz", "2026-00123", "REQUEST_APPROVED", "bSales (Librarian)",
-                    "Approved borrow request for \"Organic Chemistry\" (ACC-2026-0118)", today.AddHours(10).AddMinutes(12)),
-                new(101, "#0412", "Juan Dela Cruz", "2026-00123", "REQUEST_APPROVED", "mreyes (Staff)",
-                    "Approved borrow request for \"Database Systems\"", today.AddDays(-1).AddHours(14).AddMinutes(20)),
+                    e.SuppressKeyPress = true;
+                    ReloadLogGrid();
+                }
             };
-        }
 
-        private static IReadOnlyList<StaffLogEntry> SampleStaffEntries()
-        {
-            DateTime today = DateTime.Today;
-            return new List<StaffLogEntry>
+            btnClearSearch.Click += (_, _) =>
             {
-                new(4, 12, "jMandac", "BOOK_ADDED", "Added book \"Cloud Computing\"", today.AddHours(10).AddMinutes(31)),
-                new(3, 15, "bCarpio", "THESIS_UPLOADED", "Uploaded thesis \"IoT Irrigation\"", today.AddHours(9).AddMinutes(50)),
-                new(2, 1, "admin", "BOOK_ARCHIVED", "Archived book ISBN 978-0-00-000412-3", today.AddDays(-1).AddHours(16)),
-                new(1, 9, "mreyes", "FINE_SETTLED", "Settled overdue fine for borrower 2026-00123", today.AddDays(-1).AddHours(14).AddMinutes(20)),
+                txtSearch.Clear();
+                ReloadLogGrid();
             };
+
+            btnExportCsv.Click += (_, _) => ExportVisibleEntriesToCsv();
         }
 
-        public void RefreshLog()
+        public void RecordActivity(
+            string details,
+            string category = "StaffLibrary",
+            string action = "Activity Recorded",
+            string? actor = null,
+            ActivityLogStream? stream = null)
         {
-            string selectedAction = cboActionFilter.SelectedItem?.ToString() ?? "All actions";
+            if (string.IsNullOrWhiteSpace(details))
+                return;
+
+            ActivityLogStream resolvedStream = stream ?? InferStream(category, details);
+            string resolvedAction = InferAction(action, details);
+
+            _entries.Insert(0, new ActivityLogEntry(
+                Timestamp: DateTime.Now,
+                Stream: resolvedStream,
+                Actor: string.IsNullOrWhiteSpace(actor) ? "bSales · Librarian" : actor.Trim(),
+                Action: resolvedAction,
+                Details: details.Trim()));
+
+            ReloadLogGrid();
+        }
+
+        private static ActivityLogStream InferStream(string category, string details)
+        {
+            if (string.Equals(category, "Borrower", StringComparison.OrdinalIgnoreCase) ||
+                details.Contains("borrow", StringComparison.OrdinalIgnoreCase) ||
+                details.Contains("return", StringComparison.OrdinalIgnoreCase) ||
+                details.Contains("queue", StringComparison.OrdinalIgnoreCase) ||
+                details.Contains("request", StringComparison.OrdinalIgnoreCase))
+            {
+                return ActivityLogStream.Borrower;
+            }
+
+            return ActivityLogStream.StaffLibrary;
+        }
+
+        private static string InferAction(string currentAction, string details)
+        {
+            if (!string.Equals(currentAction, "Activity Recorded", StringComparison.OrdinalIgnoreCase))
+                return currentAction;
+
+            if (details.StartsWith("Added ", StringComparison.OrdinalIgnoreCase))
+                return "Added Record";
+            if (details.StartsWith("Archived ", StringComparison.OrdinalIgnoreCase) ||
+                details.StartsWith("Deleted ", StringComparison.OrdinalIgnoreCase))
+                return "Archived Record";
+            if (details.Contains("export", StringComparison.OrdinalIgnoreCase))
+                return "Exported Statement";
+
+            return "Activity Recorded";
+        }
+
+        private void ReloadLogGrid()
+        {
             string query = txtSearch.Text.Trim();
 
-            dgvLog.Rows.Clear();
+            var filtered = _entries.Where(entry =>
+                (_activeFilter == "All" ||
+                 (_activeFilter == "Borrower" && entry.Stream == ActivityLogStream.Borrower) ||
+                 (_activeFilter == "StaffLibrary" && entry.Stream == ActivityLogStream.StaffLibrary)) &&
+                (string.IsNullOrWhiteSpace(query) ||
+                 FormatStreamLabel(entry.Stream).Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                 entry.Actor.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                 entry.Action.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                 entry.Details.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                 entry.Timestamp.ToString("yyyy-MM-dd HH:mm").Contains(query, StringComparison.OrdinalIgnoreCase)));
 
-            if (_activeScope == LogScope.Borrower)
+            dgvActivityLog.Rows.Clear();
+
+            foreach (ActivityLogEntry entry in filtered)
             {
-                var rows = SampleBorrowerEntries()
-                    .Where(e =>
-                        (selectedAction == "All actions" || string.Equals(e.ActionType, selectedAction, StringComparison.OrdinalIgnoreCase)) &&
-                        (string.IsNullOrWhiteSpace(query) ||
-                         e.Id.ToString().Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                         e.RequestNo.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                         e.BorrowerName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                         e.BorrowerIdNo.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                         e.ActionedByStaff.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                         e.ActionType.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                         e.Details.Contains(query, StringComparison.OrdinalIgnoreCase)))
-                    .ToList();
-
-                foreach (BorrowerLogEntry entry in rows)
-                {
-                    dgvLog.Rows.Add(
-                        $"#{entry.Id}",
-                        FormatWhen(entry.Timestamp),
-                        $"{entry.BorrowerName} ({entry.BorrowerIdNo})",
-                        $"{entry.RequestNo} · {entry.ActionType}",
-                        entry.ActionedByStaff,
-                        entry.Details);
-                }
-
-                lblSummary.ForeColor = MutedText;
-                lblSummary.Text = $"Showing {rows.Count} borrower {(rows.Count == 1 ? "entry" : "entries")}";
+                dgvActivityLog.Rows.Add(
+                    entry.Timestamp.ToString("MMM dd, yyyy hh:mm tt"),
+                    FormatStreamLabel(entry.Stream),
+                    entry.Actor,
+                    entry.Action,
+                    entry.Details);
             }
-            else
+
+            int borrowerCount = _entries.Count(e => e.Stream == ActivityLogStream.Borrower);
+            int staffCount = _entries.Count(e => e.Stream == ActivityLogStream.StaffLibrary);
+            lblSummary.Text = $"Showing {dgvActivityLog.Rows.Count} of {_entries.Count} log entries ({borrowerCount} borrower · {staffCount} staff / library)";
+        }
+
+        private static string FormatStreamLabel(ActivityLogStream stream) =>
+            stream == ActivityLogStream.Borrower ? "Borrower" : "Staff / Library";
+
+        private void ExportVisibleEntriesToCsv()
+        {
+            using var dialog = new SaveFileDialog
             {
-                var rows = SampleStaffEntries()
-                    .Where(e =>
-                        (selectedAction == "All actions" || string.Equals(e.ActionType, selectedAction, StringComparison.OrdinalIgnoreCase)) &&
-                        (string.IsNullOrWhiteSpace(query) ||
-                         e.Id.ToString().Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                         e.StaffName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                         e.ActionType.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                         e.Details.Contains(query, StringComparison.OrdinalIgnoreCase)))
-                    .ToList();
+                Title = "Export Activity Log",
+                Filter = "CSV Files (*.csv)|*.csv",
+                FileName = $"BOOKLAT_{_activeFilter}_ActivityLog_{DateTime.Now:yyyyMMdd_HHmm}.csv"
+            };
 
-                foreach (StaffLogEntry entry in rows)
+            if (dialog.ShowDialog(FindForm()) != DialogResult.OK)
+                return;
+
+            var sb = new StringBuilder();
+            sb.AppendLine("Timestamp,Log Type,Actor,Action,Details");
+
+            foreach (DataGridViewRow row in dgvActivityLog.Rows)
+            {
+                if (row.IsNewRow) continue;
+
+                string[] fields =
                 {
-                    dgvLog.Rows.Add(
-                        $"#{entry.Id}",
-                        FormatWhen(entry.Timestamp),
-                        entry.StaffName,
-                        entry.ActionType,
-                        entry.Details);
-                }
-
-                lblSummary.ForeColor = MutedText;
-                lblSummary.Text = $"Showing {rows.Count} staff {(rows.Count == 1 ? "entry" : "entries")}";
+                    EscapeCsv(row.Cells[colTimestamp.Name].Value?.ToString()),
+                    EscapeCsv(row.Cells[colStream.Name].Value?.ToString()),
+                    EscapeCsv(row.Cells[colActor.Name].Value?.ToString()),
+                    EscapeCsv(row.Cells[colAction.Name].Value?.ToString()),
+                    EscapeCsv(row.Cells[colDetails.Name].Value?.ToString())
+                };
+                sb.AppendLine(string.Join(",", fields));
             }
+
+            File.WriteAllText(dialog.FileName, sb.ToString(), Encoding.UTF8);
+            MessageBox.Show(this, "Activity log exported successfully.", "Export Complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        private static string EscapeCsv(string? value)
+        {
+            string safe = value ?? string.Empty;
+            if (safe.Contains('"') || safe.Contains(',') || safe.Contains('\n') || safe.Contains('\r'))
+            {
+                return $"\"{safe.Replace("\"", "\"\"")}\"";
+            }
+            return safe;
         }
     }
 }
