@@ -98,7 +98,6 @@ namespace BOOKLAT.UI
             pnlSearchBox.Name = "pnlSearchBox";
             pnlSearchBox.Size = new Size(584, 38);
             pnlSearchBox.TabIndex = 3;
-            pnlSearchBox.Paint += NavyBorder_Paint;
             // 
             // txtSearchCatalog
             // 

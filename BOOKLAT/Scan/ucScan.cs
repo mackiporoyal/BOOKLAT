@@ -94,8 +94,8 @@ namespace BOOKLAT.UI.Scan
             lblBorrowCardHeading.ForeColor = BooklatTheme.Primary;
             lblBorrowBadge.Font = BooklatTheme.CaptionFont;
             lblBorrowBadge.ForeColor = BooklatTheme.Primary;
-            lblBorrowCardHeading.Text = "Borrow this book";
-            lblBorrowBadge.Text = "LIBRARIAN REVIEW";
+            lblBorrowCardHeading.Text = "Borrow or join queue";
+            lblBorrowBadge.Text = "FIFO QUEUE";
             foreach (Label cap in new[] { lblStudentNoCaption, lblLastNameCaption, lblFirstNameCaption })
             {
                 cap.Visible = false;
@@ -104,9 +104,9 @@ namespace BOOKLAT.UI.Scan
             {
                 box.Visible = false;
             }
-            btnSubmitBorrowRequest.Text = "Open borrowing form";
+            btnSubmitBorrowRequest.Text = "Join book queue";
             btnSubmitBorrowRequest.Font = BooklatTheme.BoldFont;
-            lblBorrowRulesSummary.Text = "Enter the borrower's ID in the borrowing form to submit or cancel a request.";
+            lblBorrowRulesSummary.Text = "Enter the borrower's ID to join the queue directly or leave an existing queue entry.";
             lblBorrowRulesSummary.Font = BooklatTheme.SmallFont;
             lblBorrowRulesSummary.ForeColor = BooklatTheme.TextSecondary;
             foreach (Label step in new[] { lblStepSubmitted, lblStepPendingAdmin, lblStepApproved })
@@ -114,7 +114,7 @@ namespace BOOKLAT.UI.Scan
                 step.Font = BooklatTheme.CaptionFont;
             }
 
-            SetRequestStatusStage(hasBook: false, submittedPendingAdmin: false);
+            SetQueueStatus(hasBook: false, queueJoined: false);
         }
 
         /// <summary>Readable enabled/disabled look for flat buttons (disabled dark-on-dark was unreadable).</summary>
@@ -383,8 +383,8 @@ namespace BOOKLAT.UI.Scan
             using BorrowingForm form = new(_borrowingService, _scannedBook);
             if (form.ShowDialog(FindForm()) == DialogResult.OK)
             {
-                SetRequestStatusStage(hasBook: true, submittedPendingAdmin: true);
-                SetBorrowButton(enabled: false, text: "Request pending review");
+                SetQueueStatus(hasBook: true, queueJoined: true);
+                SetBorrowButton(enabled: false, text: "Queue entry added");
             }
         }
 
@@ -438,7 +438,7 @@ namespace BOOKLAT.UI.Scan
                     ApplyCoverFromBook(_currentBook);
                     SetDetailsButton(true);
                     SetLocateButton(true);
-                    SetRequestStatusStage(hasBook: true, submittedPendingAdmin: false);
+                    SetQueueStatus(hasBook: true, queueJoined: false);
                     lblBannerSub.Text = "Book details loaded from the library catalog.";
                 }
                 else
@@ -451,11 +451,11 @@ namespace BOOKLAT.UI.Scan
                     lblAvailabilityBanner.BackColor = BooklatTheme.SurfaceSubtle;
                     lblAvailabilityBanner.ForeColor = BooklatTheme.TextSecondary;
                     lblCopiesHint.Text = "Not in the catalog";
-                    SetBorrowButton(false, "Open borrowing form");
+                    SetBorrowButton(false, "Join book queue");
                     SetDetailsButton(false);
                     SetLocateButton(false);
                     ApplyCoverFromBook(null);
-                    SetRequestStatusStage(hasBook: false, submittedPendingAdmin: false);
+                    SetQueueStatus(hasBook: false, queueJoined: false);
                 }
             }
             catch (Exception ex)
@@ -463,7 +463,7 @@ namespace BOOKLAT.UI.Scan
                 if (requestId != _scanLookupVersion || IsDisposed) return;
                 _scannedBook = null;
                 _currentBook = null;
-                SetBorrowButton(false, "Open borrowing form");
+                SetBorrowButton(false, "Join book queue");
                 SetDetailsButton(false);
                 SetLocateButton(false);
                 lblScannerStatus.Text = "●  CATALOG ERROR";
@@ -489,7 +489,7 @@ namespace BOOKLAT.UI.Scan
                 lblAvailabilityBanner.BackColor = lastCopy ? Color.FromArgb(254, 243, 199) : Color.FromArgb(222, 245, 231);
                 lblAvailabilityBanner.ForeColor = lastCopy ? BooklatTheme.Primary : BooklatTheme.Success;
                 lblCopiesHint.Text = $"{available} of {total} copies on the shelf";
-                SetBorrowButton(true, lastCopy ? "Borrow the last copy" : "Open borrowing form");
+                SetBorrowButton(true, lastCopy ? "Join queue for last copy" : "Join book queue");
             }
             else
             {
@@ -497,7 +497,7 @@ namespace BOOKLAT.UI.Scan
                 lblAvailabilityBanner.BackColor = Color.FromArgb(254, 226, 226);
                 lblAvailabilityBanner.ForeColor = BooklatTheme.Danger;
                 lblCopiesHint.Text = $"0 of {total} copies on the shelf";
-                SetBorrowButton(true, "Join queue / Request");
+                SetBorrowButton(true, "Join queue");
             }
         }
 
@@ -508,18 +508,18 @@ namespace BOOKLAT.UI.Scan
                 : "Circulation books are lent for 5 days.";
 
             lblBorrowRulesSummary.Text =
-                $"{limit} Submit a request for librarian review, or join the queue if no copies are available.";
+                $"{limit} Queue entries are added directly in FIFO order. The library will notify the next borrower when a copy is ready.";
         }
 
-        private void SetRequestStatusStage(bool hasBook, bool submittedPendingAdmin)
+        private void SetQueueStatus(bool hasBook, bool queueJoined)
         {
-            lblStepSubmitted.Text = submittedPendingAdmin
-                ? "Request submitted · Pending review"
-                : hasBook ? "Ready to request" : "Scan a book to begin";
-            lblStepSubmitted.BackColor = submittedPendingAdmin
+            lblStepSubmitted.Text = queueJoined
+                ? "Queue entry added"
+                : hasBook ? "Ready to join queue" : "Scan a book to begin";
+            lblStepSubmitted.BackColor = queueJoined
                 ? Color.FromArgb(222, 245, 231)
                 : BooklatTheme.SurfaceSubtle;
-            lblStepSubmitted.ForeColor = submittedPendingAdmin
+            lblStepSubmitted.ForeColor = queueJoined
                 ? BooklatTheme.Success
                 : BooklatTheme.TextSecondary;
             lblStepPendingAdmin.Visible = false;
@@ -564,7 +564,7 @@ namespace BOOKLAT.UI.Scan
             SetDetailsButton(false);
             SetLocateButton(false);
             ApplyCoverFromBook(null);
-            SetRequestStatusStage(hasBook: false, submittedPendingAdmin: false);
+            SetQueueStatus(hasBook: false, queueJoined: false);
         }
 
         // ───────────────────────── Banner / camera helpers ─────────────────────────

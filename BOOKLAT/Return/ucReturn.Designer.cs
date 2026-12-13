@@ -40,6 +40,8 @@ namespace BOOKLAT.UI.Return
             pnlChooseCard = new Panel();
             tlpChoose = new TableLayoutPanel();
             lblChooseHeading = new Label();
+            pnlLoanStatusFilter = new Panel();
+            lblLoanStatusFilter = new Label();
             dgvLoans = new DataGridView();
             colSelect = new DataGridViewCheckBoxColumn();
             colBook = new DataGridViewTextBoxColumn();
@@ -218,7 +220,8 @@ namespace BOOKLAT.UI.Return
             tlpChoose.AutoScroll = true;
             tlpChoose.ColumnCount = 1;
             tlpChoose.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            tlpChoose.RowCount = 6;
+            tlpChoose.RowCount = 7;
+            tlpChoose.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             tlpChoose.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             tlpChoose.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             tlpChoose.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -226,11 +229,12 @@ namespace BOOKLAT.UI.Return
             tlpChoose.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             tlpChoose.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             tlpChoose.Controls.Add(lblChooseHeading, 0, 0);
-            tlpChoose.Controls.Add(dgvLoans, 0, 1);
-            tlpChoose.Controls.Add(lblNoteCaption, 0, 2);
-            tlpChoose.Controls.Add(txtLibrarianNote, 0, 3);
-            tlpChoose.Controls.Add(lblReturnInstruction, 0, 4);
-            tlpChoose.Controls.Add(btnSubmitReturn, 0, 5);
+            tlpChoose.Controls.Add(pnlLoanStatusFilter, 0, 1);
+            tlpChoose.Controls.Add(dgvLoans, 0, 2);
+            tlpChoose.Controls.Add(lblNoteCaption, 0, 3);
+            tlpChoose.Controls.Add(txtLibrarianNote, 0, 4);
+            tlpChoose.Controls.Add(lblReturnInstruction, 0, 5);
+            tlpChoose.Controls.Add(btnSubmitReturn, 0, 6);
             tlpChoose.Dock = DockStyle.Fill;
             tlpChoose.Name = "tlpChoose";
             tlpChoose.Padding = new Padding(16);
@@ -239,6 +243,20 @@ namespace BOOKLAT.UI.Return
             lblChooseHeading.Margin = new Padding(0, 0, 0, 8);
             lblChooseHeading.Name = "lblChooseHeading";
             lblChooseHeading.Text = "Choose the books you are returning";
+            //
+            // pnlLoanStatusFilter
+            //
+            pnlLoanStatusFilter.Controls.Add(lblLoanStatusFilter);
+            pnlLoanStatusFilter.Dock = DockStyle.Fill;
+            pnlLoanStatusFilter.Margin = new Padding(0, 0, 0, 8);
+            pnlLoanStatusFilter.Name = "pnlLoanStatusFilter";
+            pnlLoanStatusFilter.Size = new Size(0, 34);
+            //
+            lblLoanStatusFilter.AutoSize = true;
+            lblLoanStatusFilter.Dock = DockStyle.Left;
+            lblLoanStatusFilter.Name = "lblLoanStatusFilter";
+            lblLoanStatusFilter.Text = "SHOW:";
+            lblLoanStatusFilter.TextAlign = ContentAlignment.MiddleLeft;
             //
             // dgvLoans
             //
@@ -422,6 +440,8 @@ namespace BOOKLAT.UI.Return
         private Panel pnlChooseCard;
         private TableLayoutPanel tlpChoose;
         private Label lblChooseHeading;
+        private Panel pnlLoanStatusFilter;
+        private Label lblLoanStatusFilter;
         private DataGridView dgvLoans;
         private DataGridViewCheckBoxColumn colSelect;
         private DataGridViewTextBoxColumn colBook;

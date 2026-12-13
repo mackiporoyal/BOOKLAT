@@ -8,6 +8,7 @@ using System.Windows.Forms;
 using BOOKLAT;
 using BOOKLAT.Core.Manage;
 using BOOKLAT.UI.Common;
+using BOOKLAT.UI.Styling;
 
 namespace BOOKLAT.UI.Manage
 {
@@ -61,6 +62,8 @@ namespace BOOKLAT.UI.Manage
         public ucManageBooksThesis()
         {
             InitializeComponent();
+            BooklatTheme.ApplySearchField(txtSearch, height: 38);
+            BooklatTheme.ApplyButtonStyle(btnSearch, ButtonRole.Primary);
             WireEventsAndFilterBar();
             SyncCategoryEditButtons();
             RefreshGrid();

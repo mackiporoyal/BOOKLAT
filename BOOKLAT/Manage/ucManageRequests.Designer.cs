@@ -40,6 +40,8 @@ namespace BOOKLAT.UI.Manage
             lblDetailHeader = new Label();
             lblDetailSub = new Label();
             lblCheckedSummary = new Label();
+            lblReturnCondition = new Label();
+            cmbReturnCondition = new ComboBox();
             pnlDetailBox = new Panel();
             flpCheckedRequests = new FlowLayoutPanel();
             btnApproveReq = new Button();
@@ -106,7 +108,7 @@ namespace BOOKLAT.UI.Manage
             btnSearchReq.ForeColor = Color.White;
             btnSearchReq.Location = new Point(222, 10);
             btnSearchReq.Name = "btnSearchReq";
-            btnSearchReq.Size = new Size(78, 28);
+            btnSearchReq.Size = new Size(78, 38);
             btnSearchReq.Text = "Search";
             btnSearchReq.UseVisualStyleBackColor = false;
 
@@ -130,8 +132,8 @@ namespace BOOKLAT.UI.Manage
             // tlpBody
             //
             tlpBody.ColumnCount = 2;
-            tlpBody.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 66F));
-            tlpBody.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 34F));
+            tlpBody.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 70F));
+            tlpBody.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30F));
             tlpBody.Controls.Add(pnlQueueCard, 0, 0);
             tlpBody.Controls.Add(pnlDetailCard, 1, 0);
             tlpBody.Dock = DockStyle.Fill;
@@ -169,14 +171,14 @@ namespace BOOKLAT.UI.Manage
             lblQueueHeader.ForeColor = navy;
             lblQueueHeader.Location = new Point(16, 12);
             lblQueueHeader.Name = "lblQueueHeader";
-            lblQueueHeader.Text = "Borrower & circulation requests";
+            lblQueueHeader.Text = "Requests & book queues";
 
             lblQueueSub.AutoSize = true;
             lblQueueSub.Font = new Font("Segoe UI", 8.25F);
             lblQueueSub.ForeColor = capColor;
             lblQueueSub.Location = new Point(16, 37);
             lblQueueSub.Name = "lblQueueSub";
-            lblQueueSub.Text = "Check boxes to list requests in Request review from top to bottom.";
+            lblQueueSub.Text = "Live database requests. Select one category at a time to review.";
 
             pnlGridContainer.BackColor = Color.White;
             pnlGridContainer.Controls.Add(dgvRequests);
@@ -213,6 +215,8 @@ namespace BOOKLAT.UI.Manage
             pnlDetailCard.BorderStyle = BorderStyle.FixedSingle;
             pnlDetailCard.Controls.Add(btnRejectReq);
             pnlDetailCard.Controls.Add(btnApproveReq);
+            pnlDetailCard.Controls.Add(cmbReturnCondition);
+            pnlDetailCard.Controls.Add(lblReturnCondition);
             pnlDetailCard.Controls.Add(pnlDetailBox);
             pnlDetailCard.Controls.Add(lblCheckedSummary);
             pnlDetailCard.Controls.Add(lblDetailSub);
@@ -247,6 +251,22 @@ namespace BOOKLAT.UI.Manage
             lblCheckedSummary.Location = new Point(14, 60);
             lblCheckedSummary.Name = "lblCheckedSummary";
             lblCheckedSummary.Text = "No requests checked";
+
+            lblReturnCondition.AutoSize = true;
+            lblReturnCondition.Font = new Font("Segoe UI", 8F, FontStyle.Bold);
+            lblReturnCondition.ForeColor = navy;
+            lblReturnCondition.Location = new Point(14, 450);
+            lblReturnCondition.Name = "lblReturnCondition";
+            lblReturnCondition.Text = "COPY CONDITION";
+            lblReturnCondition.Visible = false;
+
+            cmbReturnCondition.DropDownStyle = ComboBoxStyle.DropDownList;
+            cmbReturnCondition.Font = new Font("Segoe UI", 8.5F);
+            cmbReturnCondition.Items.AddRange(new object[] { "Good", "Damaged", "Lost" });
+            cmbReturnCondition.Location = new Point(120, 446);
+            cmbReturnCondition.Name = "cmbReturnCondition";
+            cmbReturnCondition.SelectedIndex = 0;
+            cmbReturnCondition.Visible = false;
 
             pnlDetailBox.AutoScroll = true;
             pnlDetailBox.BackColor = softTint;
@@ -339,6 +359,8 @@ namespace BOOKLAT.UI.Manage
         private Label lblDetailHeader;
         private Label lblDetailSub;
         private Label lblCheckedSummary;
+        private Label lblReturnCondition;
+        private ComboBox cmbReturnCondition;
         private Panel pnlDetailBox;
         private FlowLayoutPanel flpCheckedRequests;
         private Button btnApproveReq;

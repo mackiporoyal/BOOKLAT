@@ -191,7 +191,6 @@ namespace BOOKLAT.UI.Manage
             pnlLeftControls.BackColor = Color.Transparent;
             pnlLeftControls.Controls.Add(txtSearch);
             pnlLeftControls.Controls.Add(btnSearch);
-            pnlLeftControls.Controls.Add(btnClearSearch);
             pnlLeftControls.Controls.Add(btnEditBook);
             pnlLeftControls.Controls.Add(btnEditThesis);
             pnlLeftControls.Dock = DockStyle.Fill;

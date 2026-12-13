@@ -532,9 +532,9 @@ namespace BOOKLAT.UI.Scan
             flpSteps.Margin = new Padding(0, 12, 0, 0);
             flpSteps.Name = "flpSteps";
             flpSteps.WrapContents = true;
-            SetupStep(lblStepSubmitted, "lblStepSubmitted", "1 · Submitted");
-            SetupStep(lblStepPendingAdmin, "lblStepPendingAdmin", "2 · Pending admin approval");
-            SetupStep(lblStepApproved, "lblStepApproved", "3 · Approved");
+            SetupStep(lblStepSubmitted, "lblStepSubmitted", "1 · Queue joined");
+            SetupStep(lblStepPendingAdmin, "lblStepPendingAdmin", "2 · Ready for pickup");
+            SetupStep(lblStepApproved, "lblStepApproved", "3 · Collected");
             //
             // ucScan
             //

@@ -14,7 +14,7 @@ namespace BOOKLAT.UI.Common
 
         public const string QueueRulesText =
             "1 copy left or 0 copies on shelf enters the queue  •  " +
-            "Requests require admin approval  •  12-hr pickup window once notified";
+            "Join directly in FIFO order  •  12-hr pickup window once notified";
 
         public static Panel CreateBanner(string? customRulesText = null, string badgeText = "BORROW RULES")
         {

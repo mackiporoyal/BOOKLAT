@@ -20,7 +20,7 @@ namespace BOOKLAT.Core.Borrowing
         int ReturnPendingCopies,
         string ShelfOrRemarks);
 
-    public sealed record BorrowRequestResult(
+    public sealed record QueueJoinResult(
         int QueuePosition,
         bool IsAlreadyQueued);
 
@@ -28,6 +28,13 @@ namespace BOOKLAT.Core.Borrowing
         bool IsQueued,
         bool IsNotified,
         int QueuePosition);
+
+    public sealed record BorrowQueueEntryDto(
+        int Position,
+        string BorrowerFirstName,
+        string BorrowerLastName,
+        DateTime QueuedAt,
+        bool IsNotified);
 
     public sealed class BorrowingService
     {
@@ -117,6 +124,40 @@ namespace BOOKLAT.Core.Borrowing
                 remarks);
         }
 
+        public async Task<IReadOnlyList<BorrowQueueEntryDto>> GetQueueEntriesAsync(
+            string isbn,
+            CancellationToken cancellationToken = default)
+        {
+            string normalizedIsbn = isbn?.Trim() ?? string.Empty;
+            if (normalizedIsbn.Length == 0) throw new ArgumentException("ISBN is required.", nameof(isbn));
+
+            await using BooklatDbContext db = _contextFactory();
+            var requests = await db.BorrowQueues
+                .AsNoTracking()
+                .Where(request => request.Isbn == normalizedIsbn &&
+                    request.BookMaster.IsActive && request.BookMaster.DeletedByStaffId == null)
+                .OrderBy(request => request.QueuedAt)
+                .ThenBy(request => request.Id)
+                .Select(request => new
+                {
+                    request.Id,
+                    request.Borrower.FirstName,
+                    request.Borrower.LastName,
+                    request.QueuedAt,
+                    request.Notified
+                })
+                .ToListAsync(cancellationToken);
+
+            return requests
+                .Select((request, index) => new BorrowQueueEntryDto(
+                    index + 1,
+                    request.FirstName,
+                    request.LastName,
+                    request.QueuedAt,
+                    request.Notified))
+                .ToList();
+        }
+
         public async Task<BorrowQueueStatus> GetQueueStatusAsync(
             string borrowerId,
             string isbn,
@@ -131,6 +172,7 @@ namespace BOOKLAT.Core.Borrowing
                 .AsNoTracking()
                 .Where(request => request.Isbn == normalizedIsbn)
                 .OrderBy(request => request.QueuedAt)
+                .ThenBy(request => request.Id)
                 .Select(request => new { request.Id, request.BorrowerId, request.Notified })
                 .ToListAsync(cancellationToken);
 
@@ -141,7 +183,7 @@ namespace BOOKLAT.Core.Borrowing
             return new BorrowQueueStatus(true, ownRequest.Notified, position);
         }
 
-        public async Task<BorrowRequestResult> AddToQueueAsync(
+        public async Task<QueueJoinResult> AddToQueueAsync(
             string borrowerId,
             string isbn,
             CancellationToken cancellationToken = default)
@@ -179,8 +221,10 @@ namespace BOOKLAT.Core.Borrowing
             if (existingRequest is not null)
             {
                 int currentPosition = await db.BorrowQueues
-                    .CountAsync(request => request.Isbn == normalizedIsbn && request.QueuedAt <= existingRequest.QueuedAt, cancellationToken);
-                return new BorrowRequestResult(currentPosition, true);
+                    .CountAsync(request => request.Isbn == normalizedIsbn &&
+                        (request.QueuedAt < existingRequest.QueuedAt ||
+                         request.QueuedAt == existingRequest.QueuedAt && request.Id <= existingRequest.Id), cancellationToken);
+                return new QueueJoinResult(currentPosition, true);
             }
 
             BorrowQueue queueEntry = new()
@@ -194,8 +238,10 @@ namespace BOOKLAT.Core.Borrowing
             await db.SaveChangesAsync(cancellationToken);
 
             int position = await db.BorrowQueues
-                .CountAsync(request => request.Isbn == normalizedIsbn && request.QueuedAt <= queueEntry.QueuedAt, cancellationToken);
-            return new BorrowRequestResult(position, false);
+                .CountAsync(request => request.Isbn == normalizedIsbn &&
+                    (request.QueuedAt < queueEntry.QueuedAt ||
+                     request.QueuedAt == queueEntry.QueuedAt && request.Id <= queueEntry.Id), cancellationToken);
+            return new QueueJoinResult(position, false);
         }
 
         public async Task ClearQueueAsync(

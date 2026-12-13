@@ -24,6 +24,7 @@ namespace BOOKLAT.UI.Manage
             tlpMain = new TableLayoutPanel();
             pnlTopBar = new TableLayoutPanel();
             btnTabSearchEdit = new Button();
+            btnTabAddAdmin = new Button();
             btnTabAddBorrower = new Button();
             btnTabBorrowDeactivate = new Button();
             pnlBottomHost = new Panel();
@@ -52,6 +53,8 @@ namespace BOOKLAT.UI.Manage
             lblEditEmailCaption = new Label();
             txtEditEmail = new TextBox();
             btnConfirmUpdate = new Button();
+            btnVerifyBorrower = new Button();
+            pnlAddAdminHost = new Panel();
             pnlAddBorrowerHost = new Panel();
             pnlBorrowDeactivateView = new TableLayoutPanel();
             pnlBorrowCard = new Panel();
@@ -109,13 +112,15 @@ namespace BOOKLAT.UI.Manage
             //
             pnlTopBar.BackColor = Color.White;
             pnlTopBar.BorderStyle = BorderStyle.FixedSingle;
-            pnlTopBar.ColumnCount = 3;
-            pnlTopBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33F));
-            pnlTopBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33F));
-            pnlTopBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.34F));
+            pnlTopBar.ColumnCount = 4;
+            pnlTopBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25F));
+            pnlTopBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25F));
+            pnlTopBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25F));
+            pnlTopBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25F));
             pnlTopBar.Controls.Add(btnTabSearchEdit, 0, 0);
-            pnlTopBar.Controls.Add(btnTabAddBorrower, 1, 0);
-            pnlTopBar.Controls.Add(btnTabBorrowDeactivate, 2, 0);
+            pnlTopBar.Controls.Add(btnTabAddAdmin, 1, 0);
+            pnlTopBar.Controls.Add(btnTabAddBorrower, 2, 0);
+            pnlTopBar.Controls.Add(btnTabBorrowDeactivate, 3, 0);
             pnlTopBar.Dock = DockStyle.Fill;
             pnlTopBar.Margin = new Padding(0, 0, 0, 14);
             pnlTopBar.Name = "pnlTopBar";
@@ -132,8 +137,21 @@ namespace BOOKLAT.UI.Manage
             btnTabSearchEdit.ForeColor = Color.White;
             btnTabSearchEdit.Margin = new Padding(0, 0, 10, 0);
             btnTabSearchEdit.Name = "btnTabSearchEdit";
-            btnTabSearchEdit.Text = "Search & Edit User";
+            btnTabSearchEdit.Text = "Directory";
             btnTabSearchEdit.UseVisualStyleBackColor = false;
+
+            btnTabAddAdmin.BackColor = Color.White;
+            btnTabAddAdmin.Cursor = Cursors.Hand;
+            btnTabAddAdmin.Dock = DockStyle.Fill;
+            btnTabAddAdmin.FlatAppearance.BorderColor = navy;
+            btnTabAddAdmin.FlatAppearance.BorderSize = 1;
+            btnTabAddAdmin.FlatStyle = FlatStyle.Flat;
+            btnTabAddAdmin.Font = new Font("Segoe UI", 9.25F, FontStyle.Bold);
+            btnTabAddAdmin.ForeColor = navy;
+            btnTabAddAdmin.Margin = new Padding(0, 0, 8, 0);
+            btnTabAddAdmin.Name = "btnTabAddAdmin";
+            btnTabAddAdmin.Text = "+ Add admin";
+            btnTabAddAdmin.UseVisualStyleBackColor = false;
 
             btnTabAddBorrower.BackColor = gold;
             btnTabAddBorrower.Cursor = Cursors.Hand;
@@ -142,9 +160,9 @@ namespace BOOKLAT.UI.Manage
             btnTabAddBorrower.FlatStyle = FlatStyle.Flat;
             btnTabAddBorrower.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
             btnTabAddBorrower.ForeColor = navy;
-            btnTabAddBorrower.Margin = new Padding(0, 0, 10, 0);
+            btnTabAddBorrower.Margin = new Padding(0, 0, 8, 0);
             btnTabAddBorrower.Name = "btnTabAddBorrower";
-            btnTabAddBorrower.Text = "+ Add Borrower";
+            btnTabAddBorrower.Text = "+ Add borrower";
             btnTabAddBorrower.UseVisualStyleBackColor = false;
 
             btnTabBorrowDeactivate.BackColor = Color.White;
@@ -157,7 +175,7 @@ namespace BOOKLAT.UI.Manage
             btnTabBorrowDeactivate.ForeColor = navy;
             btnTabBorrowDeactivate.Margin = new Padding(0);
             btnTabBorrowDeactivate.Name = "btnTabBorrowDeactivate";
-            btnTabBorrowDeactivate.Text = "Deactivate a borrower";
+            btnTabBorrowDeactivate.Text = "Deactivate borrower";
             btnTabBorrowDeactivate.UseVisualStyleBackColor = false;
 
             //
@@ -165,6 +183,7 @@ namespace BOOKLAT.UI.Manage
             //
             pnlBottomHost.BackColor = cream;
             pnlBottomHost.Controls.Add(pnlSearchEditView);
+            pnlBottomHost.Controls.Add(pnlAddAdminHost);
             pnlBottomHost.Controls.Add(pnlAddBorrowerHost);
             pnlBottomHost.Controls.Add(pnlBorrowDeactivateView);
             pnlBottomHost.Dock = DockStyle.Fill;
@@ -190,6 +209,7 @@ namespace BOOKLAT.UI.Manage
             pnlSearchEditView.Controls.Add(lblEditEmailCaption);
             pnlSearchEditView.Controls.Add(txtEditEmail);
             pnlSearchEditView.Controls.Add(btnConfirmUpdate);
+            pnlSearchEditView.Controls.Add(btnVerifyBorrower);
             pnlSearchEditView.Dock = DockStyle.Fill;
             pnlSearchEditView.Name = "pnlSearchEditView";
 
@@ -210,22 +230,22 @@ namespace BOOKLAT.UI.Manage
             lblSearchSub.ForeColor = capColor;
             lblSearchSub.Location = new Point(28, 52);
             lblSearchSub.Name = "lblSearchSub";
-            lblSearchSub.Text = "Look up a registered borrower or staff account by ID No. or Name, review standing, and update contact details.";
+            lblSearchSub.Text = "Search admin (librarian/student assistant) and borrower (student/teacher) accounts by ID, name, or email.";
 
             lblSearchQueryCaption.AutoSize = true;
             lblSearchQueryCaption.Font = capFont;
             lblSearchQueryCaption.ForeColor = capColor;
             lblSearchQueryCaption.Location = new Point(28, 88);
             lblSearchQueryCaption.Name = "lblSearchQueryCaption";
-            lblSearchQueryCaption.Text = "ID NO. OR NAME";
+            lblSearchQueryCaption.Text = "ID, NAME, OR EMAIL";
 
             txtSearchUser.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             txtSearchUser.BorderStyle = BorderStyle.FixedSingle;
             txtSearchUser.Font = new Font("Segoe UI", 9.75F);
             txtSearchUser.Location = new Point(28, 108);
             txtSearchUser.Name = "txtSearchUser";
-            txtSearchUser.PlaceholderText = "Search ID No. or Name (e.g. 02000123456, Maria Santos)";
-            txtSearchUser.Size = new Size(640, 30);
+            txtSearchUser.PlaceholderText = "Search by ID, name, or email · type to filter the directory";
+            txtSearchUser.Size = new Size(790, 38);
 
             btnSearchUser.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btnSearchUser.BackColor = navy;
@@ -234,9 +254,9 @@ namespace BOOKLAT.UI.Manage
             btnSearchUser.FlatStyle = FlatStyle.Flat;
             btnSearchUser.Font = new Font("Segoe UI", 9.25F, FontStyle.Bold);
             btnSearchUser.ForeColor = Color.White;
-            btnSearchUser.Location = new Point(682, 107);
+            btnSearchUser.Location = new Point(830, 108);
             btnSearchUser.Name = "btnSearchUser";
-            btnSearchUser.Size = new Size(270, 32);
+            btnSearchUser.Size = new Size(122, 38);
             btnSearchUser.Text = "Search";
             btnSearchUser.UseVisualStyleBackColor = false;
 
@@ -286,7 +306,7 @@ namespace BOOKLAT.UI.Manage
             lblRoleStatusCaption.ForeColor = capColor;
             lblRoleStatusCaption.Location = new Point(310, 14);
             lblRoleStatusCaption.Name = "lblRoleStatusCaption";
-            lblRoleStatusCaption.Text = "ROLE · STATUS";
+            lblRoleStatusCaption.Text = "ACCOUNT TYPE · ROLE";
 
             lblRoleBadge.AutoSize = true;
             lblRoleBadge.BackColor = Color.FromArgb(228, 236, 248);
@@ -300,7 +320,7 @@ namespace BOOKLAT.UI.Manage
             lblRegisteredLabel.AutoSize = true;
             lblRegisteredLabel.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
             lblRegisteredLabel.ForeColor = Color.FromArgb(24, 128, 68);
-            lblRegisteredLabel.Location = new Point(378, 41);
+            lblRegisteredLabel.Location = new Point(310, 67);
             lblRegisteredLabel.Name = "lblRegisteredLabel";
             lblRegisteredLabel.Text = "Registered";
 
@@ -323,7 +343,7 @@ namespace BOOKLAT.UI.Manage
             lblEmailStatusCaption.ForeColor = capColor;
             lblEmailStatusCaption.Location = new Point(740, 14);
             lblEmailStatusCaption.Name = "lblEmailStatusCaption";
-            lblEmailStatusCaption.Text = "EMAIL STATUS";
+            lblEmailStatusCaption.Text = "VERIFICATION";
 
             lblEmailVerified.AutoSize = true;
             lblEmailVerified.Font = new Font("Segoe UI", 9.25F, FontStyle.Bold);
@@ -334,40 +354,40 @@ namespace BOOKLAT.UI.Manage
 
             pnlEditDivider.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             pnlEditDivider.BackColor = lineColor;
-            pnlEditDivider.Location = new Point(28, 274);
+            pnlEditDivider.Location = new Point(28, 260);
             pnlEditDivider.Name = "pnlEditDivider";
             pnlEditDivider.Size = new Size(924, 1);
 
             lblEditSectionTitle.AutoSize = true;
             lblEditSectionTitle.Font = new Font("Georgia", 12F, FontStyle.Bold);
             lblEditSectionTitle.ForeColor = navy;
-            lblEditSectionTitle.Location = new Point(28, 292);
+            lblEditSectionTitle.Location = new Point(28, 276);
             lblEditSectionTitle.Name = "lblEditSectionTitle";
             lblEditSectionTitle.Text = "Edit user details";
 
             lblEditNameCaption.AutoSize = true;
             lblEditNameCaption.Font = capFont;
             lblEditNameCaption.ForeColor = capColor;
-            lblEditNameCaption.Location = new Point(28, 326);
+            lblEditNameCaption.Location = new Point(28, 310);
             lblEditNameCaption.Name = "lblEditNameCaption";
             lblEditNameCaption.Text = "FULL NAME";
 
             txtEditName.BorderStyle = BorderStyle.FixedSingle;
             txtEditName.Font = new Font("Segoe UI", 9.5F);
-            txtEditName.Location = new Point(28, 346);
+            txtEditName.Location = new Point(28, 330);
             txtEditName.Name = "txtEditName";
             txtEditName.Size = new Size(310, 30);
 
             lblEditEmailCaption.AutoSize = true;
             lblEditEmailCaption.Font = capFont;
             lblEditEmailCaption.ForeColor = capColor;
-            lblEditEmailCaption.Location = new Point(358, 326);
+            lblEditEmailCaption.Location = new Point(358, 310);
             lblEditEmailCaption.Name = "lblEditEmailCaption";
             lblEditEmailCaption.Text = "EMAIL ADDRESS";
 
             txtEditEmail.BorderStyle = BorderStyle.FixedSingle;
             txtEditEmail.Font = new Font("Segoe UI", 9.5F);
-            txtEditEmail.Location = new Point(358, 346);
+            txtEditEmail.Location = new Point(358, 330);
             txtEditEmail.Name = "txtEditEmail";
             txtEditEmail.Size = new Size(330, 30);
 
@@ -377,11 +397,33 @@ namespace BOOKLAT.UI.Manage
             btnConfirmUpdate.FlatStyle = FlatStyle.Flat;
             btnConfirmUpdate.Font = new Font("Segoe UI", 9.25F, FontStyle.Bold);
             btnConfirmUpdate.ForeColor = Color.White;
-            btnConfirmUpdate.Location = new Point(708, 344);
+            btnConfirmUpdate.Location = new Point(708, 328);
             btnConfirmUpdate.Name = "btnConfirmUpdate";
             btnConfirmUpdate.Size = new Size(244, 34);
             btnConfirmUpdate.Text = "Confirm update";
             btnConfirmUpdate.UseVisualStyleBackColor = false;
+
+            btnVerifyBorrower.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            btnVerifyBorrower.BackColor = Color.FromArgb(24, 128, 68);
+            btnVerifyBorrower.Cursor = Cursors.Hand;
+            btnVerifyBorrower.FlatAppearance.BorderSize = 0;
+            btnVerifyBorrower.FlatStyle = FlatStyle.Flat;
+            btnVerifyBorrower.Font = new Font("Segoe UI", 9.25F, FontStyle.Bold);
+            btnVerifyBorrower.ForeColor = Color.White;
+            btnVerifyBorrower.Location = new Point(708, 374);
+            btnVerifyBorrower.Name = "btnVerifyBorrower";
+            btnVerifyBorrower.Size = new Size(244, 34);
+            btnVerifyBorrower.Text = "Verify borrower ID";
+            btnVerifyBorrower.UseVisualStyleBackColor = false;
+            btnVerifyBorrower.Visible = false;
+
+            //
+            // pnlAddAdminHost
+            //
+            pnlAddAdminHost.BackColor = cream;
+            pnlAddAdminHost.Dock = DockStyle.Fill;
+            pnlAddAdminHost.Name = "pnlAddAdminHost";
+            pnlAddAdminHost.Visible = false;
 
             //
             // pnlAddBorrowerHost
@@ -436,7 +478,7 @@ namespace BOOKLAT.UI.Manage
             lblBorrowingSub.ForeColor = capColor;
             lblBorrowingSub.Location = new Point(24, 48);
             lblBorrowingSub.Name = "lblBorrowingSub";
-            lblBorrowingSub.Text = "Loan history, due dates, return status, and penalties for the selected borrower.";
+            lblBorrowingSub.Text = "Loan history and return status for the selected borrower.";
 
             dgvBorrowing.AllowUserToAddRows = false;
             dgvBorrowing.AllowUserToDeleteRows = false;
@@ -498,22 +540,22 @@ namespace BOOKLAT.UI.Manage
             lblDeactivateSub.Location = new Point(18, 42);
             lblDeactivateSub.MaximumSize = new Size(276, 0);
             lblDeactivateSub.Name = "lblDeactivateSub";
-            lblDeactivateSub.Text = "Search a borrower to delete; zero unreturned books and zero penalties required.";
+            lblDeactivateSub.Text = "Accounts with open loans or unpaid fines are protected.";
 
             lblDeactivateSearchCaption.AutoSize = true;
             lblDeactivateSearchCaption.Font = capFont;
             lblDeactivateSearchCaption.ForeColor = capColor;
-            lblDeactivateSearchCaption.Location = new Point(18, 82);
+            lblDeactivateSearchCaption.Location = new Point(18, 76);
             lblDeactivateSearchCaption.Name = "lblDeactivateSearchCaption";
-            lblDeactivateSearchCaption.Text = "SEARCH BORROWER TO DEACTIVATE";
+            lblDeactivateSearchCaption.Text = "SEARCH BY ID, NAME, OR EMAIL";
 
             txtDeactivateSearch.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             txtDeactivateSearch.BorderStyle = BorderStyle.FixedSingle;
             txtDeactivateSearch.Font = new Font("Segoe UI", 9F);
-            txtDeactivateSearch.Location = new Point(18, 100);
+            txtDeactivateSearch.Location = new Point(18, 94);
             txtDeactivateSearch.Name = "txtDeactivateSearch";
-            txtDeactivateSearch.PlaceholderText = "ID No. or Name";
-            txtDeactivateSearch.Size = new Size(182, 28);
+            txtDeactivateSearch.PlaceholderText = "ID, name, or email";
+            txtDeactivateSearch.Size = new Size(182, 38);
 
             btnDeactivateSearch.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             btnDeactivateSearch.BackColor = navy;
@@ -522,9 +564,9 @@ namespace BOOKLAT.UI.Manage
             btnDeactivateSearch.FlatStyle = FlatStyle.Flat;
             btnDeactivateSearch.Font = new Font("Segoe UI", 8.75F, FontStyle.Bold);
             btnDeactivateSearch.ForeColor = Color.White;
-            btnDeactivateSearch.Location = new Point(206, 99);
+            btnDeactivateSearch.Location = new Point(206, 94);
             btnDeactivateSearch.Name = "btnDeactivateSearch";
-            btnDeactivateSearch.Size = new Size(78, 30);
+            btnDeactivateSearch.Size = new Size(78, 38);
             btnDeactivateSearch.Text = "Find";
             btnDeactivateSearch.UseVisualStyleBackColor = false;
 
@@ -534,7 +576,7 @@ namespace BOOKLAT.UI.Manage
             lblDeactivateTargetInfo.Location = new Point(18, 136);
             lblDeactivateTargetInfo.MaximumSize = new Size(266, 0);
             lblDeactivateTargetInfo.Name = "lblDeactivateTargetInfo";
-            lblDeactivateTargetInfo.Text = "Juan Dela Cruz (02000123456) · Registered";
+            lblDeactivateTargetInfo.Text = "Search for a borrower to see current account status.";
 
             pnlDeactivateMetrics.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             pnlDeactivateMetrics.BackColor = softTint;
@@ -559,7 +601,7 @@ namespace BOOKLAT.UI.Manage
             btnConfirmDeletion.Location = new Point(18, 292);
             btnConfirmDeletion.Name = "btnConfirmDeletion";
             btnConfirmDeletion.Size = new Size(266, 38);
-            btnConfirmDeletion.Text = "Confirm deletion";
+            btnConfirmDeletion.Text = "Deactivate borrower";
             btnConfirmDeletion.UseVisualStyleBackColor = false;
 
             //
@@ -595,6 +637,7 @@ namespace BOOKLAT.UI.Manage
         private TableLayoutPanel tlpMain;
         private TableLayoutPanel pnlTopBar;
         private Button btnTabSearchEdit;
+        private Button btnTabAddAdmin;
         private Button btnTabAddBorrower;
         private Button btnTabBorrowDeactivate;
         private Panel pnlBottomHost;
@@ -623,6 +666,8 @@ namespace BOOKLAT.UI.Manage
         private Label lblEditEmailCaption;
         private TextBox txtEditEmail;
         private Button btnConfirmUpdate;
+        private Button btnVerifyBorrower;
+        private Panel pnlAddAdminHost;
         private Panel pnlAddBorrowerHost;
         private TableLayoutPanel pnlBorrowDeactivateView;
         private Panel pnlBorrowCard;

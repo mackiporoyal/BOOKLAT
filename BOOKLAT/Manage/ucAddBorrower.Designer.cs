@@ -298,7 +298,7 @@ namespace BOOKLAT.UI.Manage
             cmbRole.FlatStyle = FlatStyle.Flat;
             cmbRole.Font = new Font("Segoe UI", 9.25F);
             cmbRole.ForeColor = Color.FromArgb(16, 35, 72);
-            cmbRole.Items.AddRange(new object[] { "Student", "Faculty", "Librarian" });
+            cmbRole.Items.AddRange(new object[] { "Student", "Teacher" });
             cmbRole.Location = new Point(286, 98);
             cmbRole.Name = "cmbRole";
             cmbRole.Size = new Size(248, 23);
@@ -321,7 +321,7 @@ namespace BOOKLAT.UI.Manage
             txtIdNo.Font = new Font("Segoe UI", 9.25F);
             txtIdNo.Location = new Point(24, 98);
             txtIdNo.Name = "txtIdNo";
-            txtIdNo.PlaceholderText = "e.g. 2026-00999";
+            txtIdNo.PlaceholderText = "11-digit ID number";
             txtIdNo.Size = new Size(246, 24);
             txtIdNo.TabIndex = 15;
             // 
@@ -345,7 +345,7 @@ namespace BOOKLAT.UI.Manage
             lblSub.Name = "lblSub";
             lblSub.Size = new Size(358, 15);
             lblSub.TabIndex = 17;
-            lblSub.Text = "Enter user details, request an OTP, and verify to create the account.";
+            lblSub.Text = "Create a borrower account. A staff member must verify the borrower's identity before borrowing.";
             // 
             // lblHeader
             // 
@@ -356,7 +356,7 @@ namespace BOOKLAT.UI.Manage
             lblHeader.Name = "lblHeader";
             lblHeader.Size = new Size(99, 23);
             lblHeader.TabIndex = 18;
-            lblHeader.Text = "Add user";
+            lblHeader.Text = "Add borrower";
             // 
             // ucAddBorrower
             // 

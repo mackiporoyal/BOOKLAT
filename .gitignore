@@ -10,6 +10,9 @@
 *.userosscache
 *.sln.docstates
 
+# Local email sender credentials
+BOOKLAT/email-settings.local.json
+
 # User-specific files (MonoDevelop/Xamarin Studio)
 *.userprefs
 

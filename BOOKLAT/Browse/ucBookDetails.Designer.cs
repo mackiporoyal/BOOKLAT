@@ -22,7 +22,6 @@ namespace BOOKLAT.UI.Browse
 
         private Panel _pnlQueueCard = null!;
         private Panel _pnlNextInLineBanner = null!;
-        private Panel _pnlPickupProgressFill = null!;
         private Panel _pnlMapCard = null!;
         private Panel _pnlMapCanvas = null!;
         private Label _lblCoverTitle = null!;
@@ -41,7 +40,6 @@ namespace BOOKLAT.UI.Browse
         private Label _lblQueueCountBadge = null!;
         private Label _lblNextBorrower = null!;
         private Label _lblPickupTimer = null!;
-        private Label _lblHowItWorks = null!;
         private Label _lblMapShelfBadge = null!;
         private Label _lblMapFooter = null!;
         private TableLayoutPanel _tblQueueRows = null!;
@@ -96,11 +94,8 @@ namespace BOOKLAT.UI.Browse
             _lblQueueCountBadge = new Label { BackColor = BooklatTheme.AccentGold, ForeColor = BooklatTheme.Primary, Font = BooklatTheme.SmallBoldFont, AutoSize = true, Padding = new Padding(10, 4, 10, 4), Location = new Point(512, 14) };
             _pnlNextInLineBanner = new Panel { Location = new Point(18, 50), Size = new Size(584, 84), BackColor = BooklatTheme.Canvas };
             _lblNextBorrower = MakeSectionLabel("", new Point(12, 8), BooklatTheme.BoldFont, BooklatTheme.TextPrimary);
-            Panel track = new() { Location = new Point(12, 34), Size = new Size(560, 5), BackColor = BooklatTheme.BorderWarm };
-            _pnlPickupProgressFill = new Panel { Location = new Point(0, 0), Size = new Size(340, 5), BackColor = BooklatTheme.AccentGold };
-            track.Controls.Add(_pnlPickupProgressFill);
-            _lblPickupTimer = new Label { Font = BooklatTheme.SmallFont, ForeColor = BooklatTheme.TextSecondary, Location = new Point(12, 45), Size = new Size(560, 32) };
-            _pnlNextInLineBanner.Controls.AddRange(new Control[] { _lblNextBorrower, track, _lblPickupTimer });
+            _lblPickupTimer = new Label { Font = BooklatTheme.SmallFont, ForeColor = BooklatTheme.TextSecondary, Location = new Point(12, 34), Size = new Size(560, 40) };
+            _pnlNextInLineBanner.Controls.AddRange(new Control[] { _lblNextBorrower, _lblPickupTimer });
 
             _tblQueueRows = new TableLayoutPanel { Location = new Point(18, 142), Size = new Size(584, 220), ColumnCount = 4, RowCount = 5 };
             _tblQueueRows.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 36F));
@@ -108,8 +103,7 @@ namespace BOOKLAT.UI.Browse
             _tblQueueRows.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 32F));
             _tblQueueRows.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30F));
 
-            _lblHowItWorks = new Label { Text = "HOW IT WORKS:  > 1 copy available: borrow now  •  1 copy left: join queue  •  12-hr pickup window.", Font = BooklatTheme.SmallFont, ForeColor = BooklatTheme.TextSecondary, Location = new Point(18, 378), Size = new Size(584, 40) };
-            _pnlQueueCard.Controls.AddRange(new Control[] { MakeSectionLabel("Queue for this book", new Point(18, 14), BooklatTheme.SubHeadingFont, BooklatTheme.TextPrimary), _lblQueueCountBadge, _pnlNextInLineBanner, _tblQueueRows, _lblHowItWorks });
+            _pnlQueueCard.Controls.AddRange(new Control[] { MakeSectionLabel("Queue for this book", new Point(18, 14), BooklatTheme.SubHeadingFont, BooklatTheme.TextPrimary), _lblQueueCountBadge, _pnlNextInLineBanner, _tblQueueRows });
 
             _pnlMapCard = MakeCard(new Point(664, 456), new Size(524, 430));
             _lblMapShelfBadge = new Label { BackColor = BooklatTheme.SurfaceSubtle, ForeColor = BooklatTheme.Primary, Font = BooklatTheme.SmallBoldFont, AutoSize = true, Padding = new Padding(10, 4, 10, 4), Location = new Point(350, 14) };

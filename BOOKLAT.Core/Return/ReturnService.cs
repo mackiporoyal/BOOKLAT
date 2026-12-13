@@ -103,6 +103,7 @@ namespace BOOKLAT.Core.Return
                     t.Status,
                     t.ReturnRequestedAt,
                     t.ReturnedAt,
+                    t.ReviewedAt,
                     t.RejectReason
                 })
                 .ToListAsync(cancellationToken);
@@ -120,13 +121,15 @@ namespace BOOKLAT.Core.Return
                 .ToArray();
 
             ReturnHistoryDto[] history = transactions
-                .Where(t => IsHistoryStatus(t.Status) || IsCopyReturnPending(t.CopyStatus))
+                .Where(t => IsHistoryStatus(t.Status) || IsCopyReturnPending(t.CopyStatus) || !string.IsNullOrWhiteSpace(t.RejectReason))
                 .Select(t => new ReturnHistoryDto(
                     t.Title,
-                    IsCopyReturnPending(t.CopyStatus) && !IsHistoryStatus(t.Status)
-                        ? BorrowTransactionStatuses.ReturnPending
-                        : t.Status,
-                    t.ReturnedAt ?? t.ReturnRequestedAt ?? t.DueDate,
+                    !string.IsNullOrWhiteSpace(t.RejectReason)
+                        ? BorrowTransactionStatuses.Rejected
+                        : IsCopyReturnPending(t.CopyStatus) && !IsHistoryStatus(t.Status)
+                            ? BorrowTransactionStatuses.ReturnPending
+                            : t.Status,
+                    t.ReviewedAt ?? t.ReturnedAt ?? t.ReturnRequestedAt ?? t.DueDate,
                     t.RejectReason))
                 .ToArray();
 
@@ -287,10 +290,10 @@ namespace BOOKLAT.Core.Return
                 .FirstOrDefaultAsync(t => t.Id == transactionId, cancellationToken)
                 ?? throw new InvalidOperationException($"Borrow transaction {transactionId} was not found.");
 
-            if (!IsActiveStatus(transaction.Status))
+            if (!string.Equals(transaction.Status, BorrowTransactionStatuses.ReturnPending, StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidOperationException(
-                    $"Borrow transaction {transactionId} is not active and cannot be returned again.");
+                    $"Borrow transaction {transactionId} has no pending return request to process.");
             }
 
             Staff staff = await db.Staffs
@@ -359,6 +362,53 @@ namespace BOOKLAT.Core.Return
                 fineAmount,
                 borrower.CreditScore.Value,
                 transaction.BookCopy.Status);
+        }
+
+        public async Task RejectReturnRequestAsync(
+            int transactionId,
+            int reviewedByStaffId,
+            string reason,
+            CancellationToken cancellationToken = default)
+        {
+            if (transactionId <= 0) throw new ArgumentOutOfRangeException(nameof(transactionId));
+            string normalizedReason = reason?.Trim() ?? string.Empty;
+            if (normalizedReason.Length is < 3 or > 250)
+                throw new ArgumentException("Return rejection reason must be 3-250 characters.", nameof(reason));
+
+            await using BooklatDbContext db = _contextFactory();
+            await using var dbTransaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+            BorrowTransaction transaction = await db.BorrowTransactions
+                .Include(candidate => candidate.BookCopy)
+                .FirstOrDefaultAsync(candidate => candidate.Id == transactionId, cancellationToken)
+                ?? throw new InvalidOperationException($"Borrow transaction {transactionId} was not found.");
+            if (!string.Equals(transaction.Status, BorrowTransactionStatuses.ReturnPending, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("This return request is no longer pending.");
+
+            Staff staff = await db.Staffs
+                .FirstOrDefaultAsync(candidate => candidate.Id == reviewedByStaffId && candidate.IsActive, cancellationToken)
+                ?? throw new InvalidOperationException($"Active staff member {reviewedByStaffId} was not found.");
+            if (transaction.BookCopy is null)
+                throw new InvalidOperationException($"Copy '{transaction.AccessionNumber}' was not found.");
+
+            DateTime reviewedAt = DateTime.Now;
+            transaction.Status = transaction.DueDate.Date < reviewedAt.Date
+                ? BorrowTransactionStatuses.Overdue
+                : BorrowTransactionStatuses.Active;
+            transaction.BookCopy.Status = BookCopyStatuses.Borrowed;
+            transaction.ReviewedByStaffId = staff.Id;
+            transaction.ReviewedAt = reviewedAt;
+            transaction.RejectReason = normalizedReason;
+            db.ActivityLogs.Add(new ActivityLog
+            {
+                StaffId = staff.Id,
+                ActionType = "ReturnRejected",
+                Details = $"Rejected return request for {transaction.AccessionNumber}: {normalizedReason}",
+                Timestamp = reviewedAt
+            });
+
+            await db.SaveChangesAsync(cancellationToken);
+            await dbTransaction.CommitAsync(cancellationToken);
         }
 
         private static bool IsActiveStatus(string status) =>

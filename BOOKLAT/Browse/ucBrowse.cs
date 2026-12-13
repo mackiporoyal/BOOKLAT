@@ -77,8 +77,7 @@ namespace BOOKLAT.UI
             lblResultsCount.Font = BooklatTheme.SmallBoldFont;
             lblResultsCount.ForeColor = BooklatTheme.TextSecondary;
 
-            txtSearchCatalog.Font = BooklatTheme.BodyFont;
-            txtSearchCatalog.ForeColor = BooklatTheme.Primary;
+            BooklatTheme.ApplySearchField(txtSearchCatalog, height: 32, frame: pnlSearchBox);
             BooklatTheme.ApplyButtonStyle(btnSearchCatalog, ButtonRole.Primary);
             btnSearchCatalog.Font = BooklatTheme.SmallBoldFont;
             BooklatTheme.ApplyButtonStyle(btnResetFilters, ButtonRole.Secondary);
@@ -166,13 +165,6 @@ namespace BOOKLAT.UI
                 return;
             }
 
-            if (_scopeToggle != null)
-            {
-                _scopeToggle.Location = new Point(
-                    Math.Max(lblBrowseTitle.Right + 24, 290),
-                    lblBrowseTitle.Top + 2);
-            }
-
             const int sideMargin = 28;
             const int gap = 12;
             int contentWidth = Math.Max(320, ClientSize.Width - sideMargin * 2);
@@ -214,10 +206,9 @@ namespace BOOKLAT.UI
             btnResetFilters.Location = new Point(resetLeft, top);
             btnResetFilters.Size = new Size(resetWidth, height);
 
-            int filterLeft = resetLeft;
+            int filterLeft = resetLeft - gap - filterWidth;
             if (btnUnifiedFilter.Visible)
             {
-                filterLeft = resetLeft - gap - filterWidth;
                 btnUnifiedFilter.Location = new Point(filterLeft, top);
                 btnUnifiedFilter.Size = new Size(filterWidth, height);
             }
@@ -240,10 +231,10 @@ namespace BOOKLAT.UI
             pnlSearchBox.Size = new Size(
                 Math.Max(220, searchLeft - sideMargin - gap),
                 height);
-            txtSearchCatalog.Location = new Point(12, 10);
+            txtSearchCatalog.Location = new Point(12, 3);
             txtSearchCatalog.Size = new Size(
                 Math.Max(196, pnlSearchBox.ClientSize.Width - 24),
-                txtSearchCatalog.Height);
+                Math.Max(30, pnlSearchBox.ClientSize.Height - 6));
         }
 
         public async Task RefreshCatalogAsync()

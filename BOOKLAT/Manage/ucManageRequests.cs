@@ -4,7 +4,11 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Forms;
+using BOOKLAT.Core.Manage;
+using BOOKLAT.Core.Return;
+using BOOKLAT.UI.Styling;
 
 namespace BOOKLAT.UI.Manage
 {
@@ -16,14 +20,19 @@ namespace BOOKLAT.UI.Manage
         string ItemOrDetail,
         string SubmittedDate,
         string Status,
-        string Notes);
+        string Notes,
+        int? QueueId = null,
+        int? TransactionId = null);
 
     public sealed partial class ucManageRequests : UserControl
     {
         private readonly List<SampleRequestItem> _requests = new();
         private readonly Dictionary<string, Button> _filterSwitchButtons = new();
-        private string? _selectedRequestId;
+        private readonly ManageRequestsService _requestService = new();
+        private readonly ReturnService _returnService = new();
+        private readonly ManageUsersService _usersService = new();
         private string _activeFilter = "All";
+        private int _currentStaffId;
         private bool _isPopulatingGrid;
 
         public event EventHandler<string>? ActivityRecorded;
@@ -32,11 +41,13 @@ namespace BOOKLAT.UI.Manage
         public ucManageRequests()
         {
             InitializeComponent();
+            BooklatTheme.ApplySearchField(txtSearchReq, height: 38);
+            BooklatTheme.ApplyButtonStyle(btnSearchReq, ButtonRole.Primary);
             BuildFilterSegmentedSwitch();
             ConfigureRequestsGrid();
-            SeedSampleRequests();
             WireEvents();
             ApplyFilter("All");
+            LayoutTopBarControls();
         }
 
         private void BuildFilterSegmentedSwitch()
@@ -44,8 +55,8 @@ namespace BOOKLAT.UI.Manage
             pnlFilterSwitchHost.Controls.Clear();
             _filterSwitchButtons.Clear();
 
-            string[] labels = { "All", "Borrow", "Return", "Register" };
-            string[] filterKeys = { "All", "Borrow Request", "Return Request", "User Register Request" };
+            string[] labels = { "All", "Book queue", "New accounts", "Returns" };
+            string[] filterKeys = { "All", "Book Queue", "New Account", "Return Request" };
 
             int width = pnlFilterSwitchHost.Width > 0 ? pnlFilterSwitchHost.Width : 368;
             int height = pnlFilterSwitchHost.Height > 0 ? pnlFilterSwitchHost.Height : 34;
@@ -193,51 +204,38 @@ namespace BOOKLAT.UI.Manage
             });
         }
 
-        private void SeedSampleRequests()
+        public void SetCurrentStaffId(int staffId)
         {
-            _requests.Clear();
-            _requests.AddRange(new[]
+            _currentStaffId = staffId;
+            RefreshActionButtonsState();
+        }
+
+        public async Task LoadRequestsAsync()
+        {
+            try
             {
-                new SampleRequestItem(
-                    RequestId: "REQ-1041",
-                    RequestType: "Borrow Request",
-                    BorrowerIdNo: "02000123456",
-                    BorrowerName: "Juan Dela Cruz",
-                    ItemOrDetail: "Operating System Concepts (Copy #2)",
-                    SubmittedDate: "Dec 13",
-                    Status: "Pending",
-                    Notes: "Standard 7-day student loan. 0 unreturned books, 92 credit score."),
-
-                new SampleRequestItem(
-                    RequestId: "REQ-1042",
-                    RequestType: "Return Request",
-                    BorrowerIdNo: "2026-00456",
-                    BorrowerName: "Maria Santos",
-                    ItemOrDetail: "Clean Code (Copy #1)",
-                    SubmittedDate: "Dec 13",
-                    Status: "Pending",
-                    Notes: "Return request at circulation desk; check copy condition and fees."),
-
-                new SampleRequestItem(
-                    RequestId: "REQ-1043",
-                    RequestType: "Borrow Request",
-                    BorrowerIdNo: "2026-00781",
-                    BorrowerName: "Angela Reyes",
-                    ItemOrDetail: "Introduction to Algorithms (Copy #1)",
-                    SubmittedDate: "Dec 12",
-                    Status: "Pending",
-                    Notes: "Requested pickup at main circulation desk for BSCS coursework."),
-
-                new SampleRequestItem(
-                    RequestId: "REQ-1044",
-                    RequestType: "User Register Request",
-                    BorrowerIdNo: "2026-00812",
-                    BorrowerName: "Carlo Villanueva",
-                    ItemOrDetail: "BSCS 2-A Student Registration",
-                    SubmittedDate: "Dec 12",
-                    Status: "Pending",
-                    Notes: "New borrower registration request awaiting staff verification.")
-            });
+                IReadOnlyList<ManageRequestItem> requests = await _requestService.GetRequestsAsync();
+                _requests.Clear();
+                _requests.AddRange(requests.Select(request => new SampleRequestItem(
+                    request.RequestId,
+                    request.RequestType,
+                    request.BorrowerId,
+                    request.BorrowerName,
+                    request.ItemOrDetail,
+                    request.SubmittedAt?.ToString("MMM d, yyyy") ?? "-",
+                    request.Status,
+                    request.Notes,
+                    request.QueueId,
+                    request.TransactionId)));
+                ApplyFilter(_activeFilter);
+            }
+            catch (Exception ex)
+            {
+                _requests.Clear();
+                ApplyFilter(_activeFilter);
+                MessageBox.Show(this, $"Unable to load requests from the database.\r\n{ex.Message}",
+                    "Requests unavailable", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private void WireEvents()
@@ -270,20 +268,12 @@ namespace BOOKLAT.UI.Manage
                 }
             };
 
-            dgvRequests.SelectionChanged += (_, _) =>
-            {
-                if (_isPopulatingGrid) return;
-                if (dgvRequests.CurrentRow?.Cells["ReqId"]?.Value is string reqId)
-                {
-                    _selectedRequestId = reqId;
-                }
-            };
             pnlTopBar.Resize += (_, _) => LayoutTopBarControls();
             pnlDetailBox.Resize += (_, _) => ResizeCheckedItemCards();
             pnlDetailCard.Resize += (_, _) => LayoutDetailCardButtons();
 
-            btnApproveReq.Click += (_, _) => ProcessRequests("Approved");
-            btnRejectReq.Click += (_, _) => ProcessRequests("Rejected");
+            btnApproveReq.Click += async (_, _) => await ProcessSelectedRequestsAsync(approve: true);
+            btnRejectReq.Click += async (_, _) => await ProcessSelectedRequestsAsync(approve: false);
         }
 
         private void LayoutDetailCardButtons()
@@ -298,8 +288,14 @@ namespace BOOKLAT.UI.Manage
             btnApproveReq.SetBounds(pad, btnY, btnWidth, btnHeight);
             btnRejectReq.SetBounds(pad + btnWidth + gap, btnY, availableWidth - btnWidth - gap, btnHeight);
 
+            bool showReturnCondition = lblReturnCondition.Visible;
+            int conditionY = btnY - 42;
+            lblReturnCondition.SetBounds(pad, conditionY + 6, 105, 22);
+            cmbReturnCondition.SetBounds(pad + 108, conditionY, Math.Max(90, availableWidth - 108), 28);
+
             int boxTop = lblCheckedSummary.Bottom + 8;
-            int boxHeight = Math.Max(90, btnY - 12 - boxTop);
+            int boxBottom = showReturnCondition ? conditionY - 8 : btnY - 12;
+            int boxHeight = Math.Max(90, boxBottom - boxTop);
             pnlDetailBox.SetBounds(pad, boxTop, availableWidth, boxHeight);
 
             ResizeCheckedItemCards();
@@ -325,7 +321,8 @@ namespace BOOKLAT.UI.Manage
                     r.RequestType.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                     r.BorrowerIdNo.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                     r.BorrowerName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                    r.ItemOrDetail.Contains(query, StringComparison.OrdinalIgnoreCase));
+                    r.ItemOrDetail.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                    r.Notes.Contains(query, StringComparison.OrdinalIgnoreCase));
             }
 
             List<SampleRequestItem> rows = filtered.ToList();
@@ -348,18 +345,16 @@ namespace BOOKLAT.UI.Manage
                 statusCell.Style.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
                 statusCell.Style.ForeColor = req.Status switch
                 {
-                    "Approved" => Color.FromArgb(24, 128, 68),
+                    "Ready for pickup" => Color.FromArgb(24, 128, 68),
                     "Rejected" => Color.FromArgb(182, 54, 42),
                     _ => Color.FromArgb(180, 110, 0)
                 };
             }
             _isPopulatingGrid = false;
 
-            int pendingCount = _requests.Count(r => r.Status == "Pending");
+            int pendingCount = _requests.Count(r => string.Equals(r.Status, "Pending", StringComparison.OrdinalIgnoreCase));
             lblPendingBadge.Text = $"{pendingCount} Pending";
             PendingCountChanged?.Invoke(this, pendingCount);
-
-            _selectedRequestId = rows.Count > 0 ? rows[0].RequestId : null;
 
             RenderCheckedRequestsList();
             RefreshActionButtonsState();
@@ -401,13 +396,16 @@ namespace BOOKLAT.UI.Manage
                 return;
             }
 
-            lblCheckedSummary.Text = $"{checkedIds.Count} checked request(s) listed top to bottom";
-
             List<SampleRequestItem> checkedItems = checkedIds
                 .Select(id => _requests.FirstOrDefault(r => r.RequestId == id))
                 .Where(r => r != null)
                 .Cast<SampleRequestItem>()
                 .ToList();
+            bool mixedTypes = checkedItems.Select(request => request.RequestType)
+                .Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1;
+            lblCheckedSummary.Text = mixedTypes
+                ? "Select checked requests from one category at a time"
+                : $"{checkedItems.Count} checked request(s) listed top to bottom";
 
             Color navy = Color.FromArgb(16, 35, 72);
             Color muted = Color.FromArgb(95, 108, 128);
@@ -512,67 +510,204 @@ namespace BOOKLAT.UI.Manage
         private void RefreshActionButtonsState()
         {
             List<string> checkedIds = GetCheckedRequestIds();
-            bool hasActionableSelection = checkedIds.Count > 0 &&
-                _requests.Any(r =>
-                    checkedIds.Contains(r.RequestId) &&
-                    string.Equals(r.Status, "Pending", StringComparison.OrdinalIgnoreCase));
+            List<SampleRequestItem> selected = _requests
+                .Where(request => checkedIds.Contains(request.RequestId))
+                .ToList();
+            bool oneCategory = selected.Count > 0 && selected.Select(request => request.RequestType).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1;
+            bool isPending = selected.Count > 0 && selected.All(request => string.Equals(request.Status, "Pending", StringComparison.OrdinalIgnoreCase));
+            bool hasStaffSession = _currentStaffId > 0;
+            bool canAct = oneCategory && isPending && hasStaffSession;
+            string? type = oneCategory ? selected[0].RequestType : null;
+            btnApproveReq.Text = type switch
+            {
+                "Book Queue" => "Mark ready",
+                "New Account" => "Verify account",
+                "Return Request" => "Accept return",
+                _ => "Approve"
+            };
+            btnRejectReq.Text = type switch
+            {
+                "Book Queue" => "Remove queue",
+                "New Account" => "Reject account",
+                "Return Request" => "Reject return",
+                _ => "Reject"
+            };
+            bool isReturn = type == "Return Request";
+            lblReturnCondition.Visible = isReturn;
+            cmbReturnCondition.Visible = isReturn;
+            btnApproveReq.Enabled = canAct;
+            btnRejectReq.Enabled = canAct;
 
-            btnApproveReq.Enabled = hasActionableSelection;
-            btnRejectReq.Enabled = hasActionableSelection;
-
-            btnApproveReq.BackColor = hasActionableSelection
+            btnApproveReq.BackColor = canAct
                 ? Color.FromArgb(24, 128, 68)
                 : Color.FromArgb(168, 204, 182);
 
-            btnRejectReq.BackColor = hasActionableSelection
+            btnRejectReq.BackColor = canAct
                 ? Color.FromArgb(182, 54, 42)
                 : Color.FromArgb(228, 168, 162);
+            LayoutDetailCardButtons();
         }
         private void LayoutTopBarControls()
         {
             int rightPad = 12;
             int gap = 10;
-            int switchWidth = pnlFilterSwitchHost.Width;
+            int panelWidth = pnlTopBar.ClientSize.Width;
+            int switchWidth = Math.Min(368, Math.Max(200, panelWidth / 3));
             int switchHeight = pnlFilterSwitchHost.Height;
-            int targetX = pnlTopBar.ClientSize.Width - rightPad - switchWidth;
-            int minX = lblPendingBadge.Right + gap;
+            int targetX = panelWidth - rightPad - switchWidth;
             int centeredY = Math.Max(0, (pnlTopBar.ClientSize.Height - switchHeight) / 2);
+            int searchWidth = Math.Max(120, Math.Min(260, targetX - 190));
 
-            pnlFilterSwitchHost.Location = new Point(Math.Max(minX, targetX), centeredY);
+            txtSearchReq.SetBounds(12, centeredY, searchWidth, txtSearchReq.Height);
+            btnSearchReq.SetBounds(txtSearchReq.Right + 8, centeredY - 2, 78, 38);
+            lblPendingBadge.Location = new Point(btnSearchReq.Right + 10, centeredY + 4);
+            pnlFilterSwitchHost.SetBounds(Math.Max(lblPendingBadge.Right + gap, targetX), centeredY, switchWidth, switchHeight);
+            int segmentWidth = pnlFilterSwitchHost.Width / _filterSwitchButtons.Count;
+            int index = 0;
+            foreach (Button button in _filterSwitchButtons.Values)
+            {
+                int x = index * segmentWidth;
+                int width = index == _filterSwitchButtons.Count - 1
+                    ? pnlFilterSwitchHost.Width - x
+                    : segmentWidth;
+                button.SetBounds(x, 0, width, switchHeight);
+                index++;
+            }
         }
 
-        private void ProcessRequests(string newStatus)
+        private async Task ProcessSelectedRequestsAsync(bool approve)
         {
-            List<string> targetIds = GetCheckedRequestIds();
-            if (targetIds.Count == 0)
-                return;
-
-            int updatedCount = 0;
-            for (int i = 0; i < _requests.Count; i++)
+            List<string> selectedIds = GetCheckedRequestIds();
+            List<SampleRequestItem> selected = _requests
+                .Where(request => selectedIds.Contains(request.RequestId))
+                .ToList();
+            if (selected.Count == 0 || _currentStaffId <= 0) return;
+            if (selected.Select(request => request.RequestType).Distinct(StringComparer.OrdinalIgnoreCase).Count() != 1)
             {
-                SampleRequestItem item = _requests[i];
-                if (targetIds.Contains(item.RequestId) &&
-                    string.Equals(item.Status, "Pending", StringComparison.OrdinalIgnoreCase))
-                {
-                    _requests[i] = item with { Status = newStatus };
-                    ActivityRecorded?.Invoke(this, $"{newStatus} {item.RequestType} {item.RequestId} for {item.BorrowerName}");
-                    updatedCount++;
-                }
+                MessageBox.Show(this, "Select requests from one category at a time.", "Mixed request types",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
             }
 
-            if (updatedCount == 0)
+            if (!approve && selected[0].RequestType == "New Account" &&
+                MessageBox.Show(this,
+                    "Rejecting a new account will deactivate the borrower account. Continue?",
+                    "Deactivate new account", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                return;
+            if (!approve && selected[0].RequestType == "Book Queue" &&
+                MessageBox.Show(this,
+                    "Remove the selected borrower(s) from this book's queue?",
+                    "Remove queue entries", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
                 return;
 
-            ApplyFilter(_activeFilter);
+            int processedCount = 0;
+            try
+            {
+                foreach (SampleRequestItem request in selected)
+                {
+                    if (!string.Equals(request.Status, "Pending", StringComparison.OrdinalIgnoreCase)) continue;
+                    switch (request.RequestType)
+                    {
+                        case "Book Queue" when request.QueueId.HasValue:
+                            if (approve)
+                                await _requestService.MarkQueueReadyAsync(request.QueueId.Value);
+                            else
+                                await _requestService.RemoveQueueEntryAsync(request.QueueId.Value);
+                            break;
+                        case "New Account":
+                            if (approve)
+                                await _usersService.VerifyBorrowerAsync(request.BorrowerIdNo);
+                            else
+                                await _usersService.DeactivateBorrowerAsync(request.BorrowerIdNo);
+                            break;
+                        case "Return Request" when request.TransactionId.HasValue:
+                            if (approve)
+                                await _returnService.ProcessReturnAsync(
+                                    request.TransactionId.Value,
+                                    cmbReturnCondition.SelectedItem?.ToString() ?? "Good",
+                                    _currentStaffId);
+                            else
+                            {
+                                string? reason = PromptForReturnRejectionReason();
+                                if (reason == null) return;
+                                await _returnService.RejectReturnRequestAsync(
+                                    request.TransactionId.Value,
+                                    _currentStaffId,
+                                    reason);
+                            }
+                            break;
+                        default:
+                            throw new InvalidOperationException($"Unsupported request type '{request.RequestType}'.");
+                    }
+                    processedCount++;
+                    ActivityRecorded?.Invoke(this,
+                        $"{(approve ? "Processed" : "Rejected/removed")} {request.RequestType} for {request.BorrowerName} ({request.RequestId}).");
+                }
 
-            MessageBox.Show(
-                this,
-                updatedCount == 1
-                    ? $"1 checked request marked as {newStatus}."
-                    : $"{updatedCount} checked requests marked as {newStatus}.",
-                $"Requests {newStatus}",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Information);
+                await LoadRequestsAsync();
+                MessageBox.Show(this,
+                    $"Processed {processedCount} request(s).",
+                    "Requests updated", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                string outcome = processedCount == 0
+                    ? "No selected requests were processed."
+                    : $"{processedCount} request(s) were processed before the failure; the remaining requests were not processed.";
+                MessageBox.Show(this, $"{outcome}\r\n{ex.Message}",
+                    "Request processing incomplete", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                await LoadRequestsAsync();
+            }
+        }
+
+        private string? PromptForReturnRejectionReason()
+        {
+            using var dialog = new Form
+            {
+                Text = "Reject return request",
+                FormBorderStyle = FormBorderStyle.FixedDialog,
+                StartPosition = FormStartPosition.CenterParent,
+                MinimizeBox = false,
+                MaximizeBox = false,
+                ClientSize = new Size(420, 160)
+            };
+            var prompt = new Label
+            {
+                Text = "Explain why the returned item cannot be accepted:",
+                AutoSize = true,
+                Location = new Point(16, 16)
+            };
+            var reason = new TextBox
+            {
+                Location = new Point(16, 44),
+                Size = new Size(388, 28),
+                MaxLength = 250
+            };
+            var accept = new Button
+            {
+                Text = "Reject return",
+                DialogResult = DialogResult.OK,
+                Location = new Point(212, 104),
+                Size = new Size(110, 34)
+            };
+            var cancel = new Button
+            {
+                Text = "Cancel",
+                DialogResult = DialogResult.Cancel,
+                Location = new Point(330, 104),
+                Size = new Size(74, 34)
+            };
+            dialog.Controls.AddRange(new Control[] { prompt, reason, accept, cancel });
+            dialog.AcceptButton = accept;
+            dialog.CancelButton = cancel;
+            if (dialog.ShowDialog(this) != DialogResult.OK) return null;
+            if (reason.Text.Trim().Length < 3)
+            {
+                MessageBox.Show(this, "Enter a rejection reason of at least 3 characters.", "Reason required",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return null;
+            }
+            return reason.Text.Trim();
         }
     }
 }

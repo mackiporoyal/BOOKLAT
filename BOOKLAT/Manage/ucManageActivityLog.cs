@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Windows.Forms;
+using BOOKLAT.UI.Styling;
 
 namespace BOOKLAT.UI.Manage
 {
@@ -34,6 +35,9 @@ namespace BOOKLAT.UI.Manage
         public ucManageActivitylog()
         {
             InitializeComponent();
+            BooklatTheme.ApplySearchField(txtSearch, height: 38);
+            BooklatTheme.ApplyButtonStyle(btnSearch, ButtonRole.Primary);
+            BooklatTheme.ApplyButtonStyle(btnClearSearch, ButtonRole.Secondary);
             BuildSegmentedSwitch();
             SeedInitialEntries();
             WireEvents();

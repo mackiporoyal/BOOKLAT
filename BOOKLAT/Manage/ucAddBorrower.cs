@@ -1,22 +1,36 @@
 ﻿#nullable enable
 using System;
-using System.Security.Cryptography;
+using System.Drawing;
+using System.Linq;
 using System.Windows.Forms;
+using BOOKLAT.Core.Manage;
 
 namespace BOOKLAT.UI.Manage
 {
     public sealed partial class ucAddBorrower : UserControl
     {
-        private string? _pendingOtp;
-        private DateTime _otpExpiresAt;
+        private readonly BorrowerEmailOtpService _otpService = new();
+        private BorrowerEmailOtpChallenge? _otpChallenge;
+        private bool _emailVerified;
+        private bool _isSendingOtp;
 
-        public event EventHandler<SampleUserRecord>? BorrowerAdded;
+        public event EventHandler<ManageBorrowerCommand>? BorrowerAdded;
         public event EventHandler? BackRequested;
 
         public ucAddBorrower()
         {
             InitializeComponent();
+            HideUnusedCredentialControls();
             WireEvents();
+            Resize += (_, _) => CenterCard();
+            CenterCard();
+        }
+
+        private void CenterCard()
+        {
+            pnlCard.Location = new Point(
+                Math.Max(0, (ClientSize.Width - pnlCard.Width) / 2),
+                16);
         }
 
         public void ResetForm()
@@ -25,137 +39,190 @@ namespace BOOKLAT.UI.Manage
             txtFirstName.Clear();
             txtLastName.Clear();
             txtEmail.Clear();
-            txtPassword.Clear();
-            txtPassword.UseSystemPasswordChar = true;
-            btnShowPassword.Text = "Show";
-            cmbRole.SelectedIndex = 0;
-
-            _pendingOtp = null;
-            _otpExpiresAt = DateTime.MinValue;
+            txtEmail.ReadOnly = false;
+            txtIdNo.ReadOnly = false;
+            txtFirstName.ReadOnly = false;
+            txtLastName.ReadOnly = false;
+            cmbRole.Enabled = true;
             txtOtpCode.Clear();
+            txtOtpCode.ReadOnly = false;
+            btnVerifyAndSave.Text = "Verify & create account";
+            btnVerifyAndSave.Enabled = false;
+            btnResendOtp.Enabled = true;
             pnlOtpBox.Visible = false;
+            btnRequestOtp.Visible = true;
+            btnRequestOtp.Enabled = true;
+            _otpChallenge = null;
+            _emailVerified = false;
             lblOtpHint.Text = string.Empty;
             lblValidation.Text = string.Empty;
-            SetDetailsEditable(true);
+            cmbRole.SelectedIndex = 0;
+        }
+
+        private void HideUnusedCredentialControls()
+        {
+            lblPasswordCaption.Visible = false;
+            txtPassword.Visible = false;
+            btnShowPassword.Visible = false;
+            btnRequestOtp.Visible = true;
+            btnRequestOtp.Location = new Point(24, 254);
+            btnRequestOtp.Size = new Size(180, 38);
+            btnRequestOtp.Text = "Send email code";
+            pnlOtpBox.Location = new Point(24, 304);
+            pnlOtpBox.Size = new Size(510, 116);
+            pnlOtpBox.Visible = false;
+            txtOtpCode.KeyPress += (_, e) =>
+            {
+                if (!char.IsControl(e.KeyChar) && !char.IsDigit(e.KeyChar)) e.Handled = true;
+            };
+            txtOtpCode.TextChanged += (_, _) =>
+            {
+                if (!_emailVerified) btnVerifyAndSave.Enabled = txtOtpCode.Text.Length == 6;
+            };
+            btnVerifyAndSave.Text = "Verify & create account";
+            btnVerifyAndSave.Enabled = false;
+            btnBackToUsers.SetBounds(214, 478, 136, 38);
+            btnBackToUsers.Text = "Cancel";
+            lblValidation.SetBounds(24, 430, 510, 40);
         }
 
         private void WireEvents()
         {
-            btnShowPassword.Click += (_, _) =>
-            {
-                bool reveal = txtPassword.UseSystemPasswordChar;
-                txtPassword.UseSystemPasswordChar = !reveal;
-                btnShowPassword.Text = reveal ? "Hide" : "Show";
-            };
-
-            btnRequestOtp.Click += (_, _) => RequestOtp();
-            btnResendOtp.Click += (_, _) => RequestOtp();
+            btnRequestOtp.Click += async (_, _) => await SendOtpAsync();
+            btnResendOtp.Click += async (_, _) => await SendOtpAsync();
             btnVerifyAndSave.Click += (_, _) => VerifyOtpAndSave();
             btnBackToUsers.Click += (_, _) => BackRequested?.Invoke(this, EventArgs.Empty);
         }
 
-        private void RequestOtp()
+        private async Task SendOtpAsync()
         {
             lblValidation.Text = string.Empty;
+            if (!TryValidateBorrowerFields(out _, out _, out _, out _, out string email, out _)) return;
 
-            if (!ValidateBorrowerFields(out string idNo, out string firstName, out string lastName,
-                out string email, out string role, out string password))
+            SetSendingOtp(true);
+            try
             {
-                return;
+                BorrowerEmailOtpChallenge challenge = await _otpService.SendCodeAsync(email);
+                _otpChallenge = challenge;
+                _emailVerified = false;
+                txtEmail.ReadOnly = true;
+                txtOtpCode.ReadOnly = false;
+                txtOtpCode.Clear();
+                btnVerifyAndSave.Enabled = false;
+                btnRequestOtp.Visible = false;
+                pnlOtpBox.Visible = true;
+                lblOtpHint.ForeColor = Color.FromArgb(24, 128, 68);
+                lblOtpHint.Text = $"Verification code sent to {email}. It expires in 10 minutes.";
+                txtOtpCode.Focus();
             }
+            catch (Exception ex)
+            {
+                lblValidation.Text = $"Unable to send the verification email. {ex.Message}";
+            }
+            finally
+            {
+                SetSendingOtp(false);
+            }
+        }
 
-            _ = (idNo, firstName, lastName, role, password);
-
-            int code = RandomNumberGenerator.GetInt32(100000, 1000000);
-            _pendingOtp = code.ToString("D6");
-            _otpExpiresAt = DateTime.Now.AddMinutes(5);
-
-            SetDetailsEditable(false);
-            pnlOtpBox.Visible = true;
-            txtOtpCode.Clear();
-            lblOtpHint.Text = $"Sample OTP sent to {email}: {_pendingOtp} (valid for 5 minutes)";
-            txtOtpCode.Focus();
+        private void SetSendingOtp(bool sending)
+        {
+            _isSendingOtp = sending;
+            btnRequestOtp.Enabled = !sending;
+            btnResendOtp.Enabled = !sending;
+            btnRequestOtp.Text = sending ? "Sending..." : "Send email code";
+            Cursor = sending ? Cursors.WaitCursor : Cursors.Default;
         }
 
         private void VerifyOtpAndSave()
         {
             lblValidation.Text = string.Empty;
-
-            if (!ValidateBorrowerFields(out string idNo, out string firstName, out string lastName,
-                out string email, out string role, out string password))
+            if (_emailVerified)
             {
+                RaiseBorrowerAdded();
                 return;
             }
 
-            _ = password;
-
-            string enteredOtp = txtOtpCode.Text.Trim();
-            if (string.IsNullOrWhiteSpace(_pendingOtp) || DateTime.Now > _otpExpiresAt)
+            if (_otpChallenge == null)
             {
-                lblValidation.Text = "OTP expired. Click Resend OTP to generate a new code.";
+                lblValidation.Text = "Send an email verification code first.";
                 return;
             }
 
-            if (!string.Equals(enteredOtp, _pendingOtp, StringComparison.Ordinal))
+            OtpVerificationResult result = _otpChallenge.Verify(txtOtpCode.Text, DateTimeOffset.UtcNow);
+            if (result != OtpVerificationResult.Verified)
             {
-                lblValidation.Text = "Invalid 6-digit OTP code. Please check and try again.";
+                lblValidation.Text = result switch
+                {
+                    OtpVerificationResult.Expired => "That code has expired. Send a new code to continue.",
+                    OtpVerificationResult.LockedOut => "Too many incorrect attempts. Send a new code to continue.",
+                    _ => "The verification code is incorrect. Check the email and try again."
+                };
+                if (result is OtpVerificationResult.Expired or OtpVerificationResult.LockedOut)
+                {
+                    _otpChallenge = null;
+                    pnlOtpBox.Visible = false;
+                    btnRequestOtp.Visible = true;
+                    btnRequestOtp.Enabled = true;
+                    txtEmail.ReadOnly = false;
+                }
                 return;
             }
 
-            var created = new SampleUserRecord(
-                IdNo: idNo,
-                FirstName: firstName,
-                LastName: lastName,
-                Email: email,
-                Role: role,
-                IsRegistered: true,
-                IsEmailVerified: true,
-                CreditScore: 100,
-                UnreturnedBooks: 0,
-                PendingPenalty: 0m,
-                BorrowingRows: Array.Empty<SampleBorrowRow>());
-
-            BorrowerAdded?.Invoke(this, created);
-            ResetForm();
+            _emailVerified = true;
+            txtOtpCode.ReadOnly = true;
+            btnResendOtp.Enabled = false;
+            btnVerifyAndSave.Text = "Email verified — create account";
+            lblOtpHint.ForeColor = Color.FromArgb(24, 128, 68);
+            lblOtpHint.Text = "Email verified. You can now create the borrower account.";
+            RaiseBorrowerAdded();
         }
 
-        private bool ValidateBorrowerFields(
-            out string idNo,
+        private void RaiseBorrowerAdded()
+        {
+            if (!TryValidateBorrowerFields(out string id, out string firstName, out string lastName,
+                    out string email, out _, out string role)) return;
+            BorrowerAdded?.Invoke(this, new ManageBorrowerCommand(id, firstName, lastName, email, role));
+        }
+
+        private bool TryValidateBorrowerFields(
+            out string id,
             out string firstName,
             out string lastName,
             out string email,
-            out string role,
-            out string password)
+            out string normalizedEmail,
+            out string role)
         {
-            idNo = txtIdNo.Text.Trim();
+            lblValidation.Text = string.Empty;
+            id = txtIdNo.Text.Trim();
             firstName = txtFirstName.Text.Trim();
             lastName = txtLastName.Text.Trim();
             email = txtEmail.Text.Trim();
-            role = cmbRole.SelectedItem?.ToString() ?? "Student";
-            password = txtPassword.Text;
+            normalizedEmail = email;
+            role = cmbRole.SelectedItem?.ToString() ?? string.Empty;
 
-            if (string.IsNullOrWhiteSpace(idNo) ||
-                string.IsNullOrWhiteSpace(firstName) ||
-                string.IsNullOrWhiteSpace(lastName) ||
-                string.IsNullOrWhiteSpace(email) ||
-                string.IsNullOrWhiteSpace(password))
+            if (id.Length != 11 || id.Any(character => !char.IsDigit(character)))
             {
-                lblValidation.Text = "Please fill out ID No., Role, First Name, Last Name, Email, and Password.";
+                lblValidation.Text = "Enter the borrower's 11-digit ID number.";
                 return false;
             }
-
+            if (string.IsNullOrWhiteSpace(firstName) || string.IsNullOrWhiteSpace(lastName) ||
+                string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(role))
+            {
+                lblValidation.Text = "Complete the ID, role, first name, last name, and email fields.";
+                return false;
+            }
+            try
+            {
+                normalizedEmail = new System.Net.Mail.MailAddress(email).Address;
+            }
+            catch (FormatException)
+            {
+                lblValidation.Text = "Enter a valid email address.";
+                return false;
+            }
             return true;
         }
 
-        private void SetDetailsEditable(bool editable)
-        {
-            txtIdNo.ReadOnly = !editable;
-            cmbRole.Enabled = editable;
-            txtFirstName.ReadOnly = !editable;
-            txtLastName.ReadOnly = !editable;
-            txtEmail.ReadOnly = !editable;
-            txtPassword.ReadOnly = !editable;
-            btnRequestOtp.Enabled = editable;
-        }
     }
 }

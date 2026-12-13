@@ -1,0 +1,8 @@
+{
+  "Host": "smtp.gmail.com",
+  "Port": 587,
+  //"Username": "booklatnotification@gmail.com",
+  "Password": "cncj hwfv nkrp aesx",
+  "FromEmail": "your-sender@gmail.com",
+  "FromName": "BOOKLAT Library"
+}

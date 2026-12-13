@@ -20,6 +20,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Update="email-settings.example.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="email-settings.local.json" CopyToOutputDirectory="PreserveNewest" Condition="Exists('email-settings.local.json')" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Compile Update="Properties\Resources.Designer.cs">
       <DesignTime>True</DesignTime>
       <AutoGen>True</AutoGen>

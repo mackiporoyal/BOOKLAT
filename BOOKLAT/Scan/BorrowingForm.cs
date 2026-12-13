@@ -38,7 +38,7 @@ namespace BOOKLAT.UI.Scan
 
             Label heading = new()
             {
-                Text = "Borrowing request",
+                Text = "Join book queue",
                 Font = BooklatTheme.HeadingFont,
                 ForeColor = BooklatTheme.Primary,
                 AutoSize = true,
@@ -82,7 +82,7 @@ namespace BOOKLAT.UI.Scan
             };
             _btnSubmit = new Button
             {
-                Text = "Submit borrow request",
+                Text = "Join queue now",
                 Font = BooklatTheme.SmallBoldFont,
                 Size = new Size(250, 40),
                 Location = new Point(24, 318),
@@ -93,7 +93,7 @@ namespace BOOKLAT.UI.Scan
 
             _btnCancelRequest = new Button
             {
-                Text = "Cancel my request",
+                Text = "Leave queue",
                 Font = BooklatTheme.SmallBoldFont,
                 Size = new Size(190, 40),
                 Location = new Point(288, 318),
@@ -111,9 +111,7 @@ namespace BOOKLAT.UI.Scan
 
             _lblBookSummary.Text =
                 $"{_book.Title}\n{_book.Author}\n{_book.SectionName} · {_book.AvailableCopies} of {_book.TotalCopies} copies available\n" +
-                (_book.AvailableCopies > 0
-                    ? "Requests are recorded for librarian review before checkout."
-                    : "No copies are currently available; your request will join the pickup queue.");
+                "Joining places you directly in the FIFO queue. The library will notify you when a copy is ready.";
             Load += async (_, _) => await RefreshQueueStatusAsync();
         }
 
@@ -123,7 +121,7 @@ namespace BOOKLAT.UI.Scan
             string borrowerId = _txtBorrowerId.Text.Trim();
             if (borrowerId.Length != 11 || borrowerId.Any(character => !char.IsDigit(character)))
             {
-                _lblQueueStatus.Text = "Enter the borrower's 11-digit ID to check for an existing request.";
+                _lblQueueStatus.Text = "Enter the borrower's 11-digit ID to check their queue position.";
                 _btnCancelRequest.Visible = false;
                 return;
             }
@@ -135,9 +133,9 @@ namespace BOOKLAT.UI.Scan
                 _btnSubmit.Enabled = !status.IsQueued;
                 _lblQueueStatus.Text = status.IsQueued
                     ? status.IsNotified
-                        ? "This request has been notified for pickup."
-                        : $"Request already pending · queue position #{status.QueuePosition}."
-                    : "Ready to submit a borrowing request.";
+                        ? "This borrower is next and has been notified for pickup."
+                        : $"Already in the queue · position #{status.QueuePosition}."
+                    : "Ready to join the queue directly.";
             }
             catch (Exception ex)
             {
@@ -160,13 +158,13 @@ namespace BOOKLAT.UI.Scan
             SetLoading(true);
             try
             {
-                BorrowRequestResult result = await _borrowingService.AddToQueueAsync(borrowerId, _book.Isbn);
+                QueueJoinResult result = await _borrowingService.AddToQueueAsync(borrowerId, _book.Isbn);
                 DialogResult = DialogResult.OK;
                 MessageBox.Show(this,
                     result.IsAlreadyQueued
-                        ? $"A request already exists for this book at queue position #{result.QueuePosition}."
-                        : $"Borrowing request submitted for \"{_book.Title}\" at queue position #{result.QueuePosition}. A librarian must review it.",
-                    "Request submitted", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        ? $"You are already in the queue for this book at position #{result.QueuePosition}."
+                        : $"You have been added to the queue for \"{_book.Title}\" at position #{result.QueuePosition}.",
+                    result.IsAlreadyQueued ? "Queue position" : "Joined queue", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 Close();
             }
             catch (Exception ex)
@@ -185,7 +183,7 @@ namespace BOOKLAT.UI.Scan
             {
                 await _borrowingService.ClearQueueAsync(borrowerId, _book.Isbn);
                 _lblQueueStatus.ForeColor = BooklatTheme.Success;
-                _lblQueueStatus.Text = "Your pending request was cancelled.";
+                _lblQueueStatus.Text = "You have been removed from the queue.";
                 _btnCancelRequest.Visible = false;
                 _btnSubmit.Enabled = true;
                 SetLoading(false);

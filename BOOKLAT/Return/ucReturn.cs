@@ -35,6 +35,11 @@ namespace BOOKLAT.UI.Return
         private readonly List<ReturnLoanItem> _loans = new();
         private readonly List<ReturnHistoryItem> _history = new();
         private readonly HashSet<string> _selected = new(StringComparer.OrdinalIgnoreCase);
+        private readonly SegmentedPillToggle _loanStatusToggle = new()
+        {
+            Segments = new[] { "All statuses", "To return", "Return pending" },
+            Size = new Size(360, 32)
+        };
 
         private string _studentName = string.Empty;
         private string _lookedUpNo = string.Empty;
@@ -51,6 +56,16 @@ namespace BOOKLAT.UI.Return
         {
             _returnService = returnService ?? throw new ArgumentNullException(nameof(returnService));
             InitializeComponent();
+            pnlLoanStatusFilter.Controls.Add(_loanStatusToggle);
+            _loanStatusToggle.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            _loanStatusToggle.Location = new Point(Math.Max(0, pnlLoanStatusFilter.ClientSize.Width - _loanStatusToggle.Width), 1);
+            pnlLoanStatusFilter.Resize += (_, _) =>
+                _loanStatusToggle.Location = new Point(Math.Max(0, pnlLoanStatusFilter.ClientSize.Width - _loanStatusToggle.Width), 1);
+            _loanStatusToggle.SelectedIndexChanged += (_, _) =>
+            {
+                _selected.Clear();
+                RenderLoans();
+            };
             txtStudentNo.KeyPress += txtStudentNo_KeyPress;
             txtStudentNo.TextChanged += txtStudentNo_TextChanged;
             ApplyTheme();
@@ -110,6 +125,9 @@ namespace BOOKLAT.UI.Return
                 heading.Font = BooklatTheme.HeadingFont;
                 heading.ForeColor = BooklatTheme.Primary;
             }
+            lblLoanStatusFilter.Font = BooklatTheme.CaptionFont;
+            lblLoanStatusFilter.ForeColor = BooklatTheme.TextSecondary;
+            _loanStatusToggle.Font = BooklatTheme.SmallBoldFont;
 
             foreach (Label cap in new[] { lblStudentNoCaption, lblFilterCaption, lblNoteCaption })
             {
@@ -257,8 +275,18 @@ namespace BOOKLAT.UI.Return
             colState.FillWeight = 22;
 
             string query = txtFilterQuery.Text.Trim();
+            string statusFilter = _loanStatusToggle.SelectedText;
+            IEnumerable<ReturnLoanItem> filteredLoans = _loans
+                .Where(loan => MatchesFilter(loan, query))
+                .Where(loan => statusFilter switch
+                {
+                    "To return" => !loan.ReturnPending,
+                    "Return pending" => loan.ReturnPending,
+                    _ => true
+                });
+            List<ReturnLoanItem> visibleLoans = filteredLoans.ToList();
 
-            foreach (ReturnLoanItem loan in _loans.Where(l => MatchesFilter(l, query)))
+            foreach (ReturnLoanItem loan in visibleLoans)
             {
                 string state = DescribeState(loan, out Color stateColor);
                 int index = dgvLoans.Rows.Add(
@@ -289,7 +317,9 @@ namespace BOOKLAT.UI.Return
             lblStudentSummary.ForeColor = BooklatTheme.TextSecondary;
             lblStudentSummary.Text = total == 0
                 ? "No borrowed books found."
-                : $"{(string.IsNullOrWhiteSpace(_studentName) ? "Borrower" : _studentName)} · {total} {(total == 1 ? "book" : "books")} currently borrowed";
+                : visibleLoans.Count == 0
+                    ? "No books match the selected status or search."
+                    : $"{(string.IsNullOrWhiteSpace(_studentName) ? "Borrower" : _studentName)} · showing {visibleLoans.Count} of {total} {(total == 1 ? "book" : "books")}";
 
             UpdateSubmitState();
         }

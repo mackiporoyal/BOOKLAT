@@ -3,8 +3,11 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Forms;
+using BOOKLAT.Core.Borrowing;
 using BOOKLAT.UI.Common;
+using BOOKLAT.UI.Scan;
 using BOOKLAT.UI.Styling;
 using Button = System.Windows.Forms.Button;
 using Control = System.Windows.Forms.Control;
@@ -22,8 +25,13 @@ namespace BOOKLAT.UI.Browse
 
     public partial class ucBookDetails : UserControl
     {
+        private readonly BorrowingService _borrowingService = new();
         private BookDisplayItem? _book;
         private List<BookQueueEntry> _queue = new();
+        private bool _queueLoading;
+        private string? _queueLoadError;
+        private int _queueLoadVersion;
+        private bool _requestOpening;
         private readonly Button _btnLocateOnMap;
         private readonly Panel _pnlQueueRulesBar;
         private readonly Panel _pnlThesisQrCard;
@@ -33,7 +41,6 @@ namespace BOOKLAT.UI.Browse
         private string _activeQrPayload = string.Empty;
 
         public event EventHandler? BackToBrowseRequested;
-        public event EventHandler<BookDisplayItem>? QueueRequested;
 
         public ucBookDetails()
         {
@@ -59,7 +66,6 @@ namespace BOOKLAT.UI.Browse
             _pnlMapCard.Visible = false;
             _pnlMapCanvas.Visible = false;
 
-            _lblHowItWorks.Visible = false;
             _pnlQueueRulesBar = BorrowRulesBannerRenderer.CreateBanner(
                 BorrowRulesBannerRenderer.QueueRulesText,
                 "QUEUE RULES");
@@ -240,12 +246,15 @@ namespace BOOKLAT.UI.Browse
                 width: Math.Max(240, fullBottomW - 36));
         }
 
-        public void LoadBook(BookDisplayItem book, IEnumerable<BookQueueEntry>? queueEntries = null)
+        public void LoadBook(BookDisplayItem book)
         {
             SuspendLayout();
+            _queueLoadVersion++;
             _book = book ?? throw new ArgumentNullException(nameof(book));
             bool isThesis = IsThesisItem(book);
-            _queue = isThesis ? new List<BookQueueEntry>() : (queueEntries?.ToList() ?? GetDefaultPreviewQueue(book));
+            _queue = new List<BookQueueEntry>();
+            _queueLoading = !isThesis;
+            _queueLoadError = null;
 
             string section = string.IsNullOrWhiteSpace(book.SectionName) ? "Circulation" : book.SectionName.Trim();
             string author = (book.Author ?? string.Empty).Trim();
@@ -323,6 +332,51 @@ namespace BOOKLAT.UI.Browse
             AutoScrollPosition = new Point(0, 0);
             ResumeLayout(performLayout: true);
             BringToFront();
+
+            if (!isThesis)
+            {
+                _ = RefreshQueueAsync(book);
+            }
+        }
+
+        private async Task RefreshQueueAsync(BookDisplayItem book)
+        {
+            int requestVersion = ++_queueLoadVersion;
+            _queueLoading = true;
+            _queueLoadError = null;
+            UpdateActionButtonState(book);
+            RenderQueueSection();
+
+            try
+            {
+                IReadOnlyList<BorrowQueueEntryDto> entries = await _borrowingService.GetQueueEntriesAsync(book.Isbn);
+                if (IsDisposed || requestVersion != _queueLoadVersion ||
+                    !string.Equals(_book?.Isbn, book.Isbn, StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
+
+                _queue = entries.Select(entry => new BookQueueEntry(
+                    entry.Position,
+                    QueueEntry.Mask(entry.BorrowerFirstName, entry.BorrowerLastName),
+                    entry.QueuedAt.ToString("MMM d, h:mm tt"),
+                    entry.IsNotified ? "Ready for pickup" : "Waiting",
+                    entry.IsNotified)).ToList();
+            }
+            catch (Exception ex)
+            {
+                if (IsDisposed || requestVersion != _queueLoadVersion) return;
+                _queueLoadError = ex.Message;
+            }
+            finally
+            {
+                if (!IsDisposed && requestVersion == _queueLoadVersion)
+                {
+                    _queueLoading = false;
+                    UpdateActionButtonState(book);
+                    RenderQueueSection();
+                }
+            }
         }
 
         private void PbThesisQrMatrix_Paint(object? sender, PaintEventArgs e)
@@ -471,7 +525,17 @@ namespace BOOKLAT.UI.Browse
                 return;
             }
 
-            if (available > 0 && !hasQueue)
+            if (_queueLoading || _queueLoadError != null)
+            {
+                _btnPrimaryAction.Enabled = false;
+                _btnPrimaryAction.Cursor = Cursors.Default;
+                _btnPrimaryAction.Text = _queueLoading ? "Loading queue..." : "Queue unavailable";
+                BooklatTheme.ApplyButtonStyle(_btnPrimaryAction, ButtonRole.Secondary);
+                _btnPrimaryAction.Font = BooklatTheme.SmallBoldFont;
+                return;
+            }
+
+            if (available > 1 && !hasQueue)
             {
                 _btnPrimaryAction.Enabled = false;
                 _btnPrimaryAction.Cursor = Cursors.Default;
@@ -497,7 +561,7 @@ namespace BOOKLAT.UI.Browse
 
             _btnPrimaryAction.Enabled = true;
             _btnPrimaryAction.Cursor = Cursors.Hand;
-            _btnPrimaryAction.Text = "Join queue / Request";
+            _btnPrimaryAction.Text = "Join queue";
             BooklatTheme.ApplyButtonStyle(_btnPrimaryAction, ButtonRole.Primary);
             _btnPrimaryAction.Font = BooklatTheme.BoldFont;
             _btnPrimaryAction.BackColor = BooklatTheme.AccentGold;
@@ -521,56 +585,71 @@ namespace BOOKLAT.UI.Browse
                 _lblCopiesBreakdown.Text = $"0 of {total} copies on the shelf\nJoin queue to reserve next copy";
             }
 
-            _lblDetailPickupValue.Text = "Pending admin";
-            _lblDetailPickupSub.Text = "12-hr hold once approved";
+            _lblDetailPickupValue.Text = _queue.Count == 0
+                ? "Queue available"
+                : _queue[0].IsReadyForPickup ? "Ready for pickup" : "FIFO order";
+            _lblDetailPickupSub.Text = _queue.Count == 0
+                ? "Join to reserve the next copy"
+                : _queue[0].IsReadyForPickup ? "Pickup notification sent" : "Position is based on join time";
 
             StyleLocateButton(highlight: false);
         }
 
-        private void BtnPrimaryAction_Click(object? sender, EventArgs e)
+        private async void BtnPrimaryAction_Click(object? sender, EventArgs e)
         {
-            if (_book == null || IsThesisItem(_book) || IsRestrictedSection(_book.SectionName))
+            if (_book == null || _queueLoading || _queueLoadError != null || _requestOpening ||
+                IsThesisItem(_book) || IsRestrictedSection(_book.SectionName))
             {
                 return;
             }
 
-            if (_book.AvailableCopies > 0 && _queue.Count == 0)
+            BookDisplayItem requestedBook = _book;
+            _requestOpening = true;
+            _btnPrimaryAction.Enabled = false;
+            try
             {
-                return;
+                ScannedBookDto? scannedBook = await _borrowingService.LookupBookByScanCodeAsync(requestedBook.Isbn);
+                if (scannedBook == null)
+                {
+                    MessageBox.Show(this, "This title could not be found in the active catalog.", "Book unavailable", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                using BorrowingForm form = new(_borrowingService, scannedBook);
+                if (form.ShowDialog(FindForm()) == DialogResult.OK &&
+                    string.Equals(_book?.Isbn, requestedBook.Isbn, StringComparison.OrdinalIgnoreCase))
+                {
+                    await RefreshQueueAsync(requestedBook);
+                }
             }
-
-            QueueRequested?.Invoke(this, _book);
-
-            _queue.Add(new BookQueueEntry(
-                _queue.Count + 1,
-                "You (Current Borrower)",
-                "Just now",
-                "Pending admin approval",
-                false));
-
-            UpdateActionButtonState(_book);
-            RenderQueueSection();
-
-            MessageBox.Show(
-                this,
-                $"Queue request submitted at position #{_queue.Count} for \"{_book.Title}\".\n\nStatus: Pending admin approval (12-hour pickup window once notified).",
-                "Queue Request Submitted",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Information);
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, $"Could not join the queue: {ex.Message}", "Queue unavailable", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _requestOpening = false;
+                if (!IsDisposed && _book != null) UpdateActionButtonState(_book);
+            }
         }
 
         private void RenderQueueSection()
         {
-            _lblQueueCountBadge.Text = $"{_queue.Count} waiting";
+            _lblQueueCountBadge.Text = _queueLoading ? "Loading..." : $"{_queue.Count} waiting";
             _tblQueueRows.Controls.Clear();
             _tblQueueRows.RowStyles.Clear();
 
-            BookQueueEntry? ready = _queue.FirstOrDefault(q => q.IsReadyForPickup) ?? _queue.FirstOrDefault();
+            BookQueueEntry? ready = _queue.FirstOrDefault();
             _lblNextBorrower.Text = ready != null ? $"{ready.BorrowerName} is next in line" : "Queue is currently empty";
-            _pnlPickupProgressFill.Visible = ready != null;
-            _lblPickupTimer.Text = ready != null
-                ? "Pickup window: 7h 20m left of 12h once approved. Requests require librarian approval."
-                : "No borrowers waiting — locate the book on the floor map and scan it to borrow.";
+            _lblPickupTimer.Text = _queueLoading
+                ? "Loading live queue from the catalog..."
+                : _queueLoadError != null
+                    ? $"Could not load queue: {_queueLoadError}"
+                    : ready?.IsReadyForPickup == true
+                        ? "Pickup notification recorded. Contact the library to confirm your 12-hour pickup deadline."
+                        : ready != null
+                            ? "Queue places are assigned in order. The pickup window starts when a copy is assigned."
+                            : "No borrowers waiting — locate the book on the floor map and scan it to borrow.";
 
             _tblQueueRows.RowStyles.Add(new RowStyle(SizeType.Absolute, 30F));
             string[] headers = { "#", "BORROWER", "JOINED", "STATUS" };
@@ -595,7 +674,7 @@ namespace BOOKLAT.UI.Browse
                 _tblQueueRows.Controls.Add(
                     new Label
                     {
-                        Text = "No active queue entries for this title.",
+                        Text = _queueLoading ? "Loading queue..." : _queueLoadError != null ? "Queue data could not be loaded." : "No active queue entries for this title.",
                         Font = BooklatTheme.BodyFont,
                         ForeColor = BooklatTheme.TextSecondary,
                         AutoSize = true,
@@ -635,25 +714,5 @@ namespace BOOKLAT.UI.Browse
             s.Contains("Reserved", StringComparison.OrdinalIgnoreCase) ? ("1 day", "Room-use / Reserved") :
             s.Contains("Reference", StringComparison.OrdinalIgnoreCase) ? ("In-library", "Reference only") :
             ("5 days", "Circulation rule");
-
-        private static List<BookQueueEntry> GetDefaultPreviewQueue(BookDisplayItem book)
-        {
-            if (IsRestrictedSection(book.SectionName))
-            {
-                return new List<BookQueueEntry>();
-            }
-
-            if (book.AvailableCopies > 1)
-            {
-                return new List<BookQueueEntry>();
-            }
-
-            return new List<BookQueueEntry>
-            {
-                new BookQueueEntry(1, "Maria L.", "Dec 6, 2:10 PM", "Ready for pickup", true),
-                new BookQueueEntry(2, "Ana C.", "Dec 6, 3:10 PM", "Waiting", false),
-                new BookQueueEntry(3, "J. Reyes", "Dec 7, 8:45 AM", "Waiting", false)
-            };
-        }
     }
 }

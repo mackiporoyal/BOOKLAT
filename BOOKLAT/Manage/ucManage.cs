@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Linq;
 using System.Windows.Forms;
+using BOOKLAT.Core.Manage;
 
 namespace BOOKLAT.UI.Manage
 {
@@ -35,6 +36,7 @@ namespace BOOKLAT.UI.Manage
         private readonly Panel _pnlTabHost = new();
         private readonly ucManageBooksThesis _manageBooksThesis = new();
         private readonly ucManageUsers _manageUsers = new();
+        private readonly ManageUsersService _staffAuthentication = new();
         private readonly ucManageRequests _manageRequests = new();
         private readonly ucManageReports _manageReports = new();
         private readonly ucManageActivitylog _manageActivityLog = new();
@@ -87,7 +89,7 @@ namespace BOOKLAT.UI.Manage
                 _manageActivityLog.RecordActivity(entry, category: "Book", actor: ActorLabel);
 
             _manageUsers.ActivityRecorded += (_, entry) =>
-                _manageActivityLog.RecordActivity(entry, category: "Borrower", actor: ActorLabel);
+                _manageActivityLog.RecordActivity(entry, category: "User", actor: ActorLabel);
 
             _manageRequests.ActivityRecorded += (_, entry) =>
                 _manageActivityLog.RecordActivity(entry, category: "System", actor: ActorLabel);
@@ -373,6 +375,7 @@ namespace BOOKLAT.UI.Manage
                     Font = new Font("Segoe UI", 8.75F, FontStyle.Bold),
                     BackColor = isBooksThesis ? _navy : Color.FromArgb(245, 240, 230),
                     ForeColor = isBooksThesis ? Color.White : _navy,
+                    UseMnemonic = false,
                     UseVisualStyleBackColor = false
                 };
                 btnTab.FlatAppearance.BorderColor = _borderTan;
@@ -467,6 +470,15 @@ namespace BOOKLAT.UI.Manage
             {
                 _lblPlaceholder.Text = $"{tabKey} content placeholder";
             }
+
+            if (isUsers && _isSignedIn)
+            {
+                _ = _manageUsers.LoadUsersAsync();
+            }
+            if (isRequests && _isSignedIn)
+            {
+                _ = _manageRequests.LoadRequestsAsync();
+            }
         }
 
         private async void SignIn()
@@ -481,18 +493,41 @@ namespace BOOKLAT.UI.Manage
                 return;
             }
 
-            SeededStaffUser? matched = SeededStaff.FirstOrDefault(u =>
-                string.Equals(u.Username, userInput, StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(u.Password, passInput, StringComparison.Ordinal));
-
-            if (matched == null)
+            AuthenticatedStaff? databaseStaff;
+            try
             {
-                _lblError.Text = "Invalid username or password.";
+                databaseStaff = await _staffAuthentication.AuthenticateStaffAsync(userInput, passInput);
+            }
+            catch (Exception ex)
+            {
+                _lblError.Text = $"Unable to check staff sign-in with the database: {ex.Message}";
                 return;
             }
 
-            _currentUser = matched.DisplayName;
-            _currentRole = matched.Role;
+            SeededStaffUser? matched = null;
+            int staffId;
+            if (databaseStaff != null)
+            {
+                _currentUser = $"{databaseStaff.FirstName} {databaseStaff.LastName}".Trim();
+                _currentRole = databaseStaff.Role;
+                staffId = databaseStaff.Id;
+            }
+            else
+            {
+                matched = SeededStaff.FirstOrDefault(u =>
+                    string.Equals(u.Username, userInput, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(u.Password, passInput, StringComparison.Ordinal));
+                if (matched == null)
+                {
+                    _lblError.Text = "Invalid username or password.";
+                    return;
+                }
+
+                _currentUser = matched.DisplayName;
+                _currentRole = matched.Role;
+                staffId = matched.StaffId;
+            }
+
             _isSignedIn = true;
 
             _txtPassword.Clear();
@@ -506,9 +541,12 @@ namespace BOOKLAT.UI.Manage
                 action: "Staff Sign In",
                 actor: ActorLabel);
 
+            _manageUsers.SetCurrentStaffRole(_currentRole);
+            _manageRequests.SetCurrentStaffId(staffId);
             SelectSubTab("Books & Thesis");
             ApplyState();
-            await _manageBooksThesis.LoadCatalogAsync(matched.StaffId);
+            await _manageBooksThesis.LoadCatalogAsync(staffId);
+            await _manageUsers.LoadUsersAsync();
         }
 
         private void SignOut()
@@ -520,6 +558,8 @@ namespace BOOKLAT.UI.Manage
                 actor: ActorLabel);
 
             _isSignedIn = false;
+            _manageUsers.SetCurrentStaffRole(string.Empty);
+            _manageRequests.SetCurrentStaffId(0);
             _txtUsername.Clear();
             _txtPassword.Clear();
             _txtPassword.UseSystemPasswordChar = true;

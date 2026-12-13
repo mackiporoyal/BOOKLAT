@@ -77,9 +77,66 @@ namespace BOOKLAT.UI.Styling
             label.ForeColor = TextSecondary;
         }
 
+        public static void ApplySearchField(TextBox input, int height = 38, Panel? frame = null)
+        {
+            if (input == null) throw new ArgumentNullException(nameof(input));
+
+            input.Multiline = true;
+            input.WordWrap = false;
+            input.Height = Math.Max(height, input.Font.Height + 12);
+            input.Font = BodyFont;
+            input.ForeColor = Primary;
+            input.BackColor = Surface;
+            input.BorderStyle = frame == null ? BorderStyle.FixedSingle : BorderStyle.None;
+
+            if (frame == null)
+            {
+                input.Enter += (_, _) => input.BackColor = Surface;
+                input.Leave += (_, _) => input.BackColor = Surface;
+                return;
+            }
+
+            bool hovered = false;
+            frame.BackColor = Surface;
+            frame.Paint += (_, e) =>
+            {
+                Color borderColor = input.Focused || hovered ? Primary : BorderWarm;
+                int borderWidth = input.Focused ? 2 : 1;
+                using Pen pen = new(borderColor, borderWidth);
+                Rectangle bounds = frame.ClientRectangle;
+                bounds.Width--;
+                bounds.Height--;
+                e.Graphics.DrawRectangle(pen, bounds);
+            };
+            input.Enter += (_, _) =>
+            {
+                input.BackColor = Surface;
+                frame.Invalidate();
+            };
+            input.Leave += (_, _) =>
+            {
+                input.BackColor = Surface;
+                frame.Invalidate();
+            };
+            input.MouseEnter += (_, _) =>
+            {
+                hovered = true;
+                frame.Invalidate();
+            };
+            input.MouseLeave += (_, _) =>
+            {
+                hovered = false;
+                frame.Invalidate();
+            };
+            frame.Resize += (_, _) => frame.Invalidate();
+        }
+
         public static void ApplyButtonStyle(Button button, ButtonRole role)
         {
+            if (button == null) throw new ArgumentNullException(nameof(button));
+
             button.FlatStyle = FlatStyle.Flat;
+            button.UseVisualStyleBackColor = false;
             button.Font = BoldFont;
             button.Cursor = Cursors.Hand;
 
@@ -89,6 +146,8 @@ namespace BOOKLAT.UI.Styling
                     button.BackColor = Primary;
                     button.ForeColor = Color.White;
                     button.FlatAppearance.BorderColor = Primary;
+                    button.FlatAppearance.MouseOverBackColor = Color.FromArgb(35, 57, 96);
+                    button.FlatAppearance.MouseDownBackColor = Color.FromArgb(8, 23, 54);
                     button.FlatAppearance.BorderSize = 1;
                     break;
 
@@ -96,12 +155,16 @@ namespace BOOKLAT.UI.Styling
                     button.BackColor = Surface;
                     button.ForeColor = Primary;
                     button.FlatAppearance.BorderColor = Primary;
+                    button.FlatAppearance.MouseOverBackColor = SurfaceSubtle;
+                    button.FlatAppearance.MouseDownBackColor = Color.FromArgb(218, 226, 244);
                     button.FlatAppearance.BorderSize = 1;
                     break;
 
                 case ButtonRole.Ghost:
-                    button.BackColor = Color.Transparent;
+                    button.BackColor = Canvas;
                     button.ForeColor = Primary;
+                    button.FlatAppearance.MouseOverBackColor = SurfaceSubtle;
+                    button.FlatAppearance.MouseDownBackColor = Color.FromArgb(218, 226, 244);
                     button.FlatAppearance.BorderSize = 0;
                     break;
             }
