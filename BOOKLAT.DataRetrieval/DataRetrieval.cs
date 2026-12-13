@@ -33,7 +33,7 @@ namespace BOOKLAT.DataRetrieval
 
     public interface IEligibilityCheck
     {
-        // Borrower.Id is a string (e.g. "2026-00123"), so the key is a string, not an int.
+        // Borrower.Id is a string (e.g. "2026-00123"), so the key is a string, not an int. 
         Task<Borrower?> ValidateBorrowerAsync(string userId, CancellationToken ct = default);
         string GetCreditStanding(int? creditScore);
         Task<BorrowTransaction[]> GetActiveBorrowsAsync(string userId, CancellationToken ct = default);
