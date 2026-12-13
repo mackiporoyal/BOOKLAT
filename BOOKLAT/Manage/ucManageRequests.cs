@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Linq;
 using System.Windows.Forms;
 
@@ -20,6 +21,7 @@ namespace BOOKLAT.UI.Manage
     public sealed partial class ucManageRequests : UserControl
     {
         private readonly List<SampleRequestItem> _requests = new();
+        private readonly Dictionary<string, Button> _filterSwitchButtons = new();
         private string? _selectedRequestId;
         private string _activeFilter = "All";
         private bool _isPopulatingGrid;
@@ -30,10 +32,110 @@ namespace BOOKLAT.UI.Manage
         public ucManageRequests()
         {
             InitializeComponent();
+            BuildFilterSegmentedSwitch();
             ConfigureRequestsGrid();
             SeedSampleRequests();
             WireEvents();
             ApplyFilter("All");
+        }
+
+        private void BuildFilterSegmentedSwitch()
+        {
+            pnlFilterSwitchHost.Controls.Clear();
+            _filterSwitchButtons.Clear();
+
+            string[] labels = { "All", "Borrow", "Return", "Register" };
+            string[] filterKeys = { "All", "Borrow Request", "Return Request", "User Register Request" };
+
+            int width = pnlFilterSwitchHost.Width > 0 ? pnlFilterSwitchHost.Width : 368;
+            int height = pnlFilterSwitchHost.Height > 0 ? pnlFilterSwitchHost.Height : 34;
+            int segWidth = width / labels.Length;
+
+            Color navy = Color.FromArgb(16, 35, 72);
+            Color cream = Color.FromArgb(250, 246, 238);
+            Color border = Color.FromArgb(205, 199, 187);
+
+            for (int i = 0; i < labels.Length; i++)
+            {
+                int x = i * segWidth;
+                int w = (i == labels.Length - 1) ? (width - x) : segWidth;
+                bool isFirst = i == 0;
+                bool isLast = i == labels.Length - 1;
+                string key = filterKeys[i];
+
+                var btn = new Button
+                {
+                    Text = labels[i],
+                    Tag = key,
+                    Location = new Point(x, 0),
+                    Size = new Size(w, height),
+                    FlatStyle = FlatStyle.Flat,
+                    Cursor = Cursors.Hand,
+                    Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
+                    UseVisualStyleBackColor = false
+                };
+                btn.FlatAppearance.BorderSize = 0;
+
+                btn.Paint += (_, e) =>
+                {
+                    bool active = string.Equals(_activeFilter, key, StringComparison.OrdinalIgnoreCase);
+                    Color fill = active ? navy : Color.White;
+                    Color text = active ? Color.White : navy;
+
+                    var rect = new RectangleF(0.5F, 0.5F, btn.Width - 1F, btn.Height - 1F);
+                    using GraphicsPath path = CreateSegmentPath(rect, 15F, isFirst, isLast);
+
+                    e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                    e.Graphics.Clear(cream);
+
+                    using var fillBrush = new SolidBrush(fill);
+                    e.Graphics.FillPath(fillBrush, path);
+
+                    using var borderPen = new Pen(active ? navy : border, 1F);
+                    e.Graphics.DrawPath(borderPen, path);
+
+                    using var textBrush = new SolidBrush(text);
+                    using var sf = new StringFormat
+                    {
+                        Alignment = StringAlignment.Center,
+                        LineAlignment = StringAlignment.Center
+                    };
+                    e.Graphics.DrawString(btn.Text, btn.Font, textBrush, rect, sf);
+                };
+
+                btn.Click += (_, _) => ApplyFilter(key);
+                pnlFilterSwitchHost.Controls.Add(btn);
+                _filterSwitchButtons[key] = btn;
+            }
+        }
+
+        private static GraphicsPath CreateSegmentPath(RectangleF rect, float radius, bool roundLeft, bool roundRight)
+        {
+            float d = Math.Min(radius * 2F, Math.Min(rect.Width, rect.Height));
+            var path = new GraphicsPath();
+
+            if (roundLeft)
+                path.AddArc(rect.X, rect.Y, d, d, 180, 90);
+            else
+                path.AddLine(rect.X, rect.Y, rect.X, rect.Y);
+
+            if (roundRight)
+                path.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
+            else
+                path.AddLine(rect.Right, rect.Y, rect.Right, rect.Y);
+
+            if (roundRight)
+                path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90);
+            else
+                path.AddLine(rect.Right, rect.Bottom, rect.Right, rect.Bottom);
+
+            if (roundLeft)
+                path.AddArc(rect.X, rect.Bottom - d, d, d, 90, 90);
+            else
+                path.AddLine(rect.X, rect.Bottom, rect.X, rect.Bottom);
+
+            path.CloseFigure();
+            return path;
         }
 
         private void ConfigureRequestsGrid()
@@ -140,11 +242,6 @@ namespace BOOKLAT.UI.Manage
 
         private void WireEvents()
         {
-            btnFilterAll.Click += (_, _) => ApplyFilter("All");
-            btnFilterBorrow.Click += (_, _) => ApplyFilter("Borrow Request");
-            btnFilterReturn.Click += (_, _) => ApplyFilter("Return Request");
-            btnFilterRegister.Click += (_, _) => ApplyFilter("User Register Request");
-
             btnSearchReq.Click += (_, _) => ApplyFilter(_activeFilter);
             txtSearchReq.KeyDown += (_, e) =>
             {
@@ -181,7 +278,7 @@ namespace BOOKLAT.UI.Manage
                     _selectedRequestId = reqId;
                 }
             };
-
+            pnlTopBar.Resize += (_, _) => LayoutTopBarControls();
             pnlDetailBox.Resize += (_, _) => ResizeCheckedItemCards();
             pnlDetailCard.Resize += (_, _) => LayoutDetailCardButtons();
 
@@ -271,15 +368,9 @@ namespace BOOKLAT.UI.Manage
 
         private void UpdateFilterButtonStyles()
         {
-            Color navy = Color.FromArgb(16, 35, 72);
-            Button[] buttons = { btnFilterAll, btnFilterBorrow, btnFilterReturn, btnFilterRegister };
-            string[] names = { "All", "Borrow Request", "Return Request", "User Register Request" };
-
-            for (int i = 0; i < buttons.Length; i++)
+            foreach (var kvp in _filterSwitchButtons)
             {
-                bool active = string.Equals(_activeFilter, names[i], StringComparison.OrdinalIgnoreCase);
-                buttons[i].BackColor = active ? navy : Color.White;
-                buttons[i].ForeColor = active ? Color.White : navy;
+                kvp.Value.Invalidate();
             }
         }
 
@@ -436,6 +527,18 @@ namespace BOOKLAT.UI.Manage
             btnRejectReq.BackColor = hasActionableSelection
                 ? Color.FromArgb(182, 54, 42)
                 : Color.FromArgb(228, 168, 162);
+        }
+        private void LayoutTopBarControls()
+        {
+            int rightPad = 12;
+            int gap = 10;
+            int switchWidth = pnlFilterSwitchHost.Width;
+            int switchHeight = pnlFilterSwitchHost.Height;
+            int targetX = pnlTopBar.ClientSize.Width - rightPad - switchWidth;
+            int minX = lblPendingBadge.Right + gap;
+            int centeredY = Math.Max(0, (pnlTopBar.ClientSize.Height - switchHeight) / 2);
+
+            pnlFilterSwitchHost.Location = new Point(Math.Max(minX, targetX), centeredY);
         }
 
         private void ProcessRequests(string newStatus)

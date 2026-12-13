@@ -23,10 +23,7 @@ namespace BOOKLAT.UI.Manage
         {
             tlpMain = new TableLayoutPanel();
             pnlTopBar = new Panel();
-            btnFilterAll = new Button();
-            btnFilterBorrow = new Button();
-            btnFilterReturn = new Button();
-            btnFilterRegister = new Button();
+            pnlFilterSwitchHost = new Panel();
             lblPendingBadge = new Label();
             txtSearchReq = new TextBox();
             btnSearchReq = new Button();
@@ -84,98 +81,50 @@ namespace BOOKLAT.UI.Manage
             //
             pnlTopBar.BackColor = Color.White;
             pnlTopBar.BorderStyle = BorderStyle.FixedSingle;
+            pnlTopBar.Controls.Add(pnlFilterSwitchHost);
             pnlTopBar.Controls.Add(btnSearchReq);
             pnlTopBar.Controls.Add(txtSearchReq);
             pnlTopBar.Controls.Add(lblPendingBadge);
-            pnlTopBar.Controls.Add(btnFilterRegister);
-            pnlTopBar.Controls.Add(btnFilterReturn);
-            pnlTopBar.Controls.Add(btnFilterBorrow);
-            pnlTopBar.Controls.Add(btnFilterAll);
             pnlTopBar.Dock = DockStyle.Fill;
             pnlTopBar.Margin = new Padding(0, 0, 0, 12);
             pnlTopBar.Name = "pnlTopBar";
 
-            btnFilterAll.BackColor = navy;
-            btnFilterAll.Cursor = Cursors.Hand;
-            btnFilterAll.FlatAppearance.BorderColor = navy;
-            btnFilterAll.FlatAppearance.BorderSize = 1;
-            btnFilterAll.FlatStyle = FlatStyle.Flat;
-            btnFilterAll.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
-            btnFilterAll.ForeColor = Color.White;
-            btnFilterAll.Location = new Point(12, 10);
-            btnFilterAll.Name = "btnFilterAll";
-            btnFilterAll.Size = new Size(54, 28);
-            btnFilterAll.Text = "All";
-            btnFilterAll.UseVisualStyleBackColor = false;
-
-            btnFilterBorrow.BackColor = Color.White;
-            btnFilterBorrow.Cursor = Cursors.Hand;
-            btnFilterBorrow.FlatAppearance.BorderColor = navy;
-            btnFilterBorrow.FlatAppearance.BorderSize = 1;
-            btnFilterBorrow.FlatStyle = FlatStyle.Flat;
-            btnFilterBorrow.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
-            btnFilterBorrow.ForeColor = navy;
-            btnFilterBorrow.Location = new Point(72, 10);
-            btnFilterBorrow.Name = "btnFilterBorrow";
-            btnFilterBorrow.Size = new Size(120, 28);
-            btnFilterBorrow.Text = "Borrow Request";
-            btnFilterBorrow.UseVisualStyleBackColor = false;
-
-            btnFilterReturn.BackColor = Color.White;
-            btnFilterReturn.Cursor = Cursors.Hand;
-            btnFilterReturn.FlatAppearance.BorderColor = navy;
-            btnFilterReturn.FlatAppearance.BorderSize = 1;
-            btnFilterReturn.FlatStyle = FlatStyle.Flat;
-            btnFilterReturn.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
-            btnFilterReturn.ForeColor = navy;
-            btnFilterReturn.Location = new Point(198, 10);
-            btnFilterReturn.Name = "btnFilterReturn";
-            btnFilterReturn.Size = new Size(120, 28);
-            btnFilterReturn.Text = "Return Request";
-            btnFilterReturn.UseVisualStyleBackColor = false;
-
-            btnFilterRegister.BackColor = Color.White;
-            btnFilterRegister.Cursor = Cursors.Hand;
-            btnFilterRegister.FlatAppearance.BorderColor = navy;
-            btnFilterRegister.FlatAppearance.BorderSize = 1;
-            btnFilterRegister.FlatStyle = FlatStyle.Flat;
-            btnFilterRegister.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
-            btnFilterRegister.ForeColor = navy;
-            btnFilterRegister.Location = new Point(324, 10);
-            btnFilterRegister.Name = "btnFilterRegister";
-            btnFilterRegister.Size = new Size(150, 28);
-            btnFilterRegister.Text = "User Register Request";
-            btnFilterRegister.UseVisualStyleBackColor = false;
-
-            lblPendingBadge.AutoSize = true;
-            lblPendingBadge.BackColor = gold;
-            lblPendingBadge.Font = new Font("Segoe UI", 8F, FontStyle.Bold);
-            lblPendingBadge.ForeColor = navy;
-            lblPendingBadge.Location = new Point(482, 14);
-            lblPendingBadge.Name = "lblPendingBadge";
-            lblPendingBadge.Padding = new Padding(6, 3, 6, 3);
-            lblPendingBadge.Text = "4 Pending";
-
-            txtSearchReq.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            txtSearchReq.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             txtSearchReq.BorderStyle = BorderStyle.FixedSingle;
             txtSearchReq.Font = new Font("Segoe UI", 8.75F);
-            txtSearchReq.Location = new Point(626, 11);
+            txtSearchReq.Location = new Point(12, 11);
             txtSearchReq.Name = "txtSearchReq";
             txtSearchReq.PlaceholderText = "Search REQ ID, borrower, or item";
             txtSearchReq.Size = new Size(204, 26);
 
-            btnSearchReq.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnSearchReq.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             btnSearchReq.BackColor = navy;
             btnSearchReq.Cursor = Cursors.Hand;
             btnSearchReq.FlatAppearance.BorderSize = 0;
             btnSearchReq.FlatStyle = FlatStyle.Flat;
             btnSearchReq.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
             btnSearchReq.ForeColor = Color.White;
-            btnSearchReq.Location = new Point(836, 10);
+            btnSearchReq.Location = new Point(222, 10);
             btnSearchReq.Name = "btnSearchReq";
-            btnSearchReq.Size = new Size(82, 28);
+            btnSearchReq.Size = new Size(78, 28);
             btnSearchReq.Text = "Search";
             btnSearchReq.UseVisualStyleBackColor = false;
+
+            lblPendingBadge.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            lblPendingBadge.AutoSize = true;
+            lblPendingBadge.BackColor = gold;
+            lblPendingBadge.Font = new Font("Segoe UI", 8F, FontStyle.Bold);
+            lblPendingBadge.ForeColor = navy;
+            lblPendingBadge.Location = new Point(310, 14);
+            lblPendingBadge.Name = "lblPendingBadge";
+            lblPendingBadge.Padding = new Padding(6, 3, 6, 3);
+            lblPendingBadge.Text = "4 Pending";
+
+            pnlFilterSwitchHost.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            pnlFilterSwitchHost.BackColor = cream;
+            pnlFilterSwitchHost.Location = new Point(550, 7);
+            pnlFilterSwitchHost.Name = "pnlFilterSwitchHost";
+            pnlFilterSwitchHost.Size = new Size(368, 34);
 
             //
             // tlpBody
@@ -373,10 +322,7 @@ namespace BOOKLAT.UI.Manage
 
         private TableLayoutPanel tlpMain;
         private Panel pnlTopBar;
-        private Button btnFilterAll;
-        private Button btnFilterBorrow;
-        private Button btnFilterReturn;
-        private Button btnFilterRegister;
+        private Panel pnlFilterSwitchHost;
         private Label lblPendingBadge;
         private TextBox txtSearchReq;
         private Button btnSearchReq;

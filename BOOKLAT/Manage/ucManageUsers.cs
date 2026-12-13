@@ -65,12 +65,60 @@ namespace BOOKLAT.UI.Manage
 
         private void ConfigureBorrowingGrid()
         {
+            if (dgvBorrowing.Parent != null)
+            {
+                dgvBorrowing.Parent.Padding = new Padding(16);
+            }
+
+            dgvBorrowing.Dock = DockStyle.Fill;
+            dgvBorrowing.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            dgvBorrowing.BackgroundColor = Color.White;
+            dgvBorrowing.BorderStyle = BorderStyle.FixedSingle;
+            dgvBorrowing.RowHeadersVisible = false;
+            dgvBorrowing.AllowUserToResizeRows = false;
+            dgvBorrowing.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+
             dgvBorrowing.Columns.Clear();
-            dgvBorrowing.Columns.Add(new DataGridViewTextBoxColumn { Name = "Book", HeaderText = "BOOK", FillWeight = 38 });
-            dgvBorrowing.Columns.Add(new DataGridViewTextBoxColumn { Name = "Borrowed", HeaderText = "BORROWED", FillWeight = 15 });
-            dgvBorrowing.Columns.Add(new DataGridViewTextBoxColumn { Name = "Due", HeaderText = "DUE", FillWeight = 15 });
-            dgvBorrowing.Columns.Add(new DataGridViewTextBoxColumn { Name = "Status", HeaderText = "STATUS", FillWeight = 16 });
-            dgvBorrowing.Columns.Add(new DataGridViewTextBoxColumn { Name = "Penalty", HeaderText = "PENALTY", FillWeight = 16 });
+            dgvBorrowing.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                Name = "Book",
+                HeaderText = "BOOK",
+                FillWeight = 38,
+                DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleLeft }
+            });
+            dgvBorrowing.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                Name = "Borrowed",
+                HeaderText = "BORROWED",
+                FillWeight = 15,
+                DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleCenter }
+            });
+            dgvBorrowing.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                Name = "Due",
+                HeaderText = "DUE",
+                FillWeight = 15,
+                DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleCenter }
+            });
+            dgvBorrowing.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                Name = "Status",
+                HeaderText = "STATUS",
+                FillWeight = 16,
+                DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleCenter }
+            });
+            dgvBorrowing.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                Name = "Penalty",
+                HeaderText = "PENALTY",
+                FillWeight = 16,
+                DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleRight }
+            });
+
+            foreach (DataGridViewColumn col in dgvBorrowing.Columns)
+            {
+                col.HeaderCell.Style.Alignment = col.DefaultCellStyle.Alignment;
+            }
         }
 
         private void HostAddBorrowerControl()

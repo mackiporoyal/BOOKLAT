@@ -628,37 +628,14 @@ namespace BOOKLAT.UI.Manage
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.Clear(BackColor);
 
-                var outerRect = new RectangleF(0.5F, 0.5F, Width - 1F, Height - 1F);
-                float radius = Height - 1F;
+                Color navy = Color.FromArgb(16, 35, 72);
+                Color borderColor = Color.FromArgb(212, 206, 195);
 
-                using GraphicsPath outerPath = CreatePillPath(outerRect, radius);
-                using var bgBrush = new SolidBrush(Color.White);
-                using var outerBorderPen = new Pen(Color.FromArgb(224, 220, 212), 1.25F);
-                g.FillPath(bgBrush, outerPath);
-                g.DrawPath(outerBorderPen, outerPath);
-
-                using var dividerPen = new Pen(Color.FromArgb(228, 224, 216), 1F);
-                for (int i = 1; i < _options.Length; i++)
-                {
-                    if (i == _selectedIndex || i - 1 == _selectedIndex) continue;
-                    float x = 1F + i * _segmentWidth;
-                    g.DrawLine(dividerPen, x, 9F, x, Height - 9F);
-                }
-
-                if (_hoverIndex >= 0 && _hoverIndex != _selectedIndex)
-                {
-                    var hoverRect = new RectangleF(1F + _hoverIndex * _segmentWidth + 2F, 2F, _segmentWidth - 4F, Height - 4F);
-                    using GraphicsPath hoverPath = CreatePillPath(hoverRect, Height - 4F);
-                    using var hoverBrush = new SolidBrush(Color.FromArgb(248, 246, 242));
-                    g.FillPath(hoverBrush, hoverPath);
-                }
-
-                var activeRect = new RectangleF(1.5F + _selectedIndex * _segmentWidth + 1F, 1.5F, _segmentWidth - 2F, Height - 3F);
-                using GraphicsPath activePath = CreatePillPath(activeRect, Height - 3F);
-                using var activeFill = new SolidBrush(Color.FromArgb(244, 242, 238));
-                using var activeBorder = new Pen(Color.FromArgb(16, 35, 72), 1.8F);
-                g.FillPath(activeFill, activePath);
-                g.DrawPath(activeBorder, activePath);
+                float top = 1F;
+                float bottom = Height - 1F;
+                float height = bottom - top;
+                float radius = height / 2F;
+                float diameter = height;
 
                 using var font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
                 using var sf = new StringFormat
@@ -669,23 +646,77 @@ namespace BOOKLAT.UI.Manage
 
                 for (int i = 0; i < _options.Length; i++)
                 {
-                    var textRect = new RectangleF(1F + i * _segmentWidth, 0F, _segmentWidth, Height);
-                    Color textColor = i == _selectedIndex
-                        ? Color.FromArgb(16, 35, 72)
-                        : Color.FromArgb(65, 75, 92);
+                    bool isFirst = i == 0;
+                    bool isLast = i == _options.Length - 1;
+                    bool isSelected = i == _selectedIndex;
+                    bool isHovered = i == _hoverIndex && !isSelected;
+
+                    float left = 1F + i * _segmentWidth;
+                    float right = (i == _options.Length - 1) ? (Width - 1F) : (left + _segmentWidth);
+                    var segRect = new RectangleF(left, top, right - left, height);
+
+                    Color fillColor = isSelected
+                        ? navy
+                        : (isHovered ? Color.FromArgb(248, 246, 242) : Color.White);
+
+                    using GraphicsPath segPath = CreateSegmentPath(segRect, radius, isFirst, isLast);
+                    using var fillBrush = new SolidBrush(fillColor);
+                    g.FillPath(fillBrush, segPath);
+
+                    using var pen = new Pen(isSelected ? navy : borderColor, 1F);
+                    float lineLeft = isFirst ? (left + radius) : left;
+                    float lineRight = isLast ? (right - radius) : right;
+
+                    g.DrawLine(pen, lineLeft, top, lineRight, top);
+                    g.DrawLine(pen, lineLeft, bottom, lineRight, bottom);
+
+                    if (isFirst)
+                    {
+                        var leftArc = new RectangleF(left, top, diameter, diameter);
+                        g.DrawArc(pen, leftArc, 90F, 180F);
+                    }
+                    else
+                    {
+                        g.DrawLine(pen, left, top, left, bottom);
+                    }
+
+                    if (isLast)
+                    {
+                        var rightArc = new RectangleF(right - diameter, top, diameter, diameter);
+                        g.DrawArc(pen, rightArc, 270F, 180F);
+                    }
+                    else
+                    {
+                        g.DrawLine(pen, right, top, right, bottom);
+                    }
+
+                    Color textColor = isSelected ? Color.White : navy;
                     using var textBrush = new SolidBrush(textColor);
-                    g.DrawString(_options[i], font, textBrush, textRect, sf);
+                    g.DrawString(_options[i], font, textBrush, segRect, sf);
                 }
             }
 
-            private static GraphicsPath CreatePillPath(RectangleF rect, float cornerDiameter)
+            private static GraphicsPath CreateSegmentPath(RectangleF rect, float radius, bool roundLeft, bool roundRight)
             {
-                float d = Math.Min(cornerDiameter, Math.Min(rect.Width, rect.Height));
+                float d = Math.Min(radius * 2F, Math.Min(rect.Width, rect.Height));
+                float r = d / 2F;
+                float leftStart = roundLeft ? rect.X + r : rect.X;
+                float rightEnd = roundRight ? rect.Right - r : rect.Right;
+
                 var path = new GraphicsPath();
-                path.AddArc(rect.X, rect.Y, d, d, 180, 90);
-                path.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
-                path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90);
-                path.AddArc(rect.X, rect.Bottom - d, d, d, 90, 90);
+                if (roundLeft)
+                    path.AddArc(rect.X, rect.Y, d, d, 90F, 180F);
+                else
+                    path.AddLine(leftStart, rect.Bottom, leftStart, rect.Y);
+
+                path.AddLine(leftStart, rect.Y, rightEnd, rect.Y);
+
+                if (roundRight)
+                    path.AddArc(rect.Right - d, rect.Y, d, d, 270F, 180F);
+                else
+                    path.AddLine(rightEnd, rect.Y, rightEnd, rect.Bottom);
+
+                path.AddLine(rightEnd, rect.Bottom, leftStart, rect.Bottom);
                 path.CloseFigure();
                 return path;
             }
