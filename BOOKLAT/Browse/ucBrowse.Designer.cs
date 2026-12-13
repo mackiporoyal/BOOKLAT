@@ -89,7 +89,7 @@ namespace BOOKLAT.UI
             pnlFilterBar.TabIndex = 1;
             pnlFilterBar.Paint += WarmBorder_Paint;
             // 
-            // pnlSearchBox  (stretches with the window; sits LEFT of the buttons)
+            // pnlSearchBox
             // 
             pnlSearchBox.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             pnlSearchBox.BackColor = Color.FromArgb(255, 253, 249);
@@ -114,7 +114,7 @@ namespace BOOKLAT.UI
             txtSearchCatalog.TabIndex = 0;
             txtSearchCatalog.TextChanged += FilterControls_Changed;
             // 
-            // btnSearchCatalog  (RIGHT of the search box)
+            // btnSearchCatalog
             // 
             btnSearchCatalog.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btnSearchCatalog.BackColor = Color.FromArgb(16, 35, 72);
@@ -163,7 +163,7 @@ namespace BOOKLAT.UI
             btnResetFilters.UseVisualStyleBackColor = false;
             btnResetFilters.Click += btnResetFilters_Click;
             // 
-            // pnlCatalog  (replaces flpCatalogGrid; the code adds the shelf rows to it)
+            // pnlCatalog
             // 
             pnlCatalog.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             pnlCatalog.AutoScroll = true;

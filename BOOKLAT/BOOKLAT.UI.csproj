@@ -14,6 +14,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\BOOKLAT.Core\BOOKLAT.Core.csproj" />
+    <ProjectReference Include="..\BOOKLAT.Database\BOOKLAT.Database.csproj" />
+    <ProjectReference Include="..\BOOKLAT.Models\BOOKLAT.Models.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Compile Update="Properties\Resources.Designer.cs">
       <DesignTime>True</DesignTime>
       <AutoGen>True</AutoGen>

@@ -24,6 +24,7 @@ namespace BOOKLAT.UI
         private ucDashboard? _dashboardView;
         private ucBrowse? _browseView;
         private ucBookDetails? _bookDetailsView;
+        private ucThesisDetails? _thesisDetailsView;
         private ucScan? _scanView;
         private ucReturn? _returnView;
         private ucManage? _manageView;
@@ -93,6 +94,23 @@ namespace BOOKLAT.UI
 
         private void ShowBookDetails(BookDisplayItem book)
         {
+            bool isThesis = (book.SectionName ?? string.Empty).Contains("Thesis", StringComparison.OrdinalIgnoreCase) ||
+                            (book.Isbn ?? string.Empty).StartsWith("THESIS-", StringComparison.OrdinalIgnoreCase) ||
+                            (book.Isbn ?? string.Empty).StartsWith("BOOKLAT-THESIS-", StringComparison.OrdinalIgnoreCase);
+
+            if (isThesis)
+            {
+                if (_thesisDetailsView == null)
+                {
+                    _thesisDetailsView = new ucThesisDetails { Dock = DockStyle.Fill };
+                    _thesisDetailsView.BackToBrowseRequested += (_, _) => openBrowse();
+                }
+
+                _thesisDetailsView.LoadThesis(book);
+                ShowView(ref _thesisDetailsView);
+                return;
+            }
+
             if (_bookDetailsView == null)
             {
                 _bookDetailsView = new ucBookDetails { Dock = DockStyle.Fill };
@@ -152,6 +170,7 @@ namespace BOOKLAT.UI
             _dashboardView?.Dispose();
             _browseView?.Dispose();
             _bookDetailsView?.Dispose();
+            _thesisDetailsView?.Dispose();
             _scanView?.Dispose();
             _returnView?.Dispose();
             _manageView?.Dispose();

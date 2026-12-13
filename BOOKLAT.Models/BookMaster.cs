@@ -17,6 +17,7 @@ public class BookMaster
     public Category Category { get; set; } = null!;
     public Staff AddedByStaff { get; set; } = null!;
     public Staff? DeletedByStaff { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public ICollection<BookCopy> Copies { get; set; } = new List<BookCopy>();
     public ICollection<BorrowQueue> BorrowQueues { get; set; } = new List<BorrowQueue>();
 }

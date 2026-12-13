@@ -3,7 +3,9 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Forms;
+using BOOKLAT.Core.Browse;
 using BOOKLAT.UI.Browse;
 using BOOKLAT.UI.Common;
 using BOOKLAT.UI.Styling;
@@ -43,9 +45,13 @@ namespace BOOKLAT.UI
             ("Z", "Z - Bibliography & Library Science", new[] { "catalog", "library", "archive", "bibliography" })
         };
 
-        private readonly IReadOnlyList<BookDisplayItem> _seededBooks = SampleUiData.GetCatalogBooks();
+        private readonly BrowseCatalogService _catalogService = new();
         private readonly Panel _pnlBorrowRulesBar;
+        private readonly SegmentedPillToggle _scopeToggle;
 
+        private List<BookDisplayItem> _books = new();
+        private List<BrowseThesisItemDto> _theses = new();
+        private CatalogScope _activeScope = CatalogScope.All;
         private CatalogFilterSelection _activeFilters = new();
         private BookDisplayItem? _selectedBook;
         private int _lastCatalogWidth;
@@ -73,6 +79,21 @@ namespace BOOKLAT.UI
             btnResetFilters.Font = BooklatTheme.SmallBoldFont;
             StyleFilterButton(false);
 
+            _scopeToggle = new SegmentedPillToggle
+            {
+                Segments = new[] { "All", "Books", "Theses" },
+                Size = new Size(300, 34),
+                SelectedIndex = 0
+            };
+            _scopeToggle.SelectedIndexChanged += (_, _) =>
+            {
+                _activeScope = (CatalogScope)_scopeToggle.SelectedIndex;
+                UpdateScopeControls();
+                RenderCatalog();
+            };
+            Controls.Add(_scopeToggle);
+            _scopeToggle.BringToFront();
+
             // Replace legacy Designer strip with BorrowRulesBannerRenderer anchored below pnlCatalog
             pnlBorrowRules.Visible = false;
             _pnlBorrowRulesBar = BorrowRulesBannerRenderer.CreateBanner();
@@ -92,7 +113,7 @@ namespace BOOKLAT.UI
             };
 
             pnlSearchBox.Resize += (_, _) => pnlSearchBox.Invalidate();
-            pnlFilterBar.Resize += (_, _) => pnlFilterBar.Invalidate();
+            pnlFilterBar.Resize += (_, _) => LayoutSearchToolbar();
 
             Resize += (_, _) => LayoutCatalogAndBanner();
             pnlCatalog.SizeChanged += (_, _) =>
@@ -101,8 +122,25 @@ namespace BOOKLAT.UI
                 if (pnlCatalog.ClientSize.Width != _lastCatalogWidth) RenderCatalog();
             };
 
+            UpdateScopeControls();
             LayoutCatalogAndBanner();
-            RenderCatalog();
+        }
+
+        private void UpdateScopeControls()
+        {
+            bool isThesesOnly = _activeScope == CatalogScope.Theses;
+
+            // Keep the toolbar controls in stable positions. Filters is the only control
+            // hidden for the Theses scope; Reset stays at the right edge in every scope.
+            btnUnifiedFilter.Visible = !isThesesOnly;
+            LayoutSearchToolbar();
+
+            txtSearchCatalog.PlaceholderText = _activeScope switch
+            {
+                CatalogScope.Books => "Search books by title, author, or call number",
+                CatalogScope.Theses => "Search theses by title or abstract",
+                _ => "Search books or theses by title, author, or call number"
+            };
         }
 
         private void LayoutCatalogAndBanner()
@@ -112,11 +150,17 @@ namespace BOOKLAT.UI
                 return;
             }
 
+            if (_scopeToggle != null)
+            {
+                _scopeToggle.Location = new Point(
+                    Math.Max(lblBrowseTitle.Right + 24, 290),
+                    lblBrowseTitle.Top + 2);
+            }
+
             const int sideMargin = 28;
             const int gap = 12;
             int contentWidth = Math.Max(320, ClientSize.Width - sideMargin * 2);
 
-            // Always snap pnlCatalog directly below pnlFilterBar so the gap never grows when maximized
             int catalogTop = pnlFilterBar != null
                 ? pnlFilterBar.Bottom + gap
                 : 172;
@@ -129,14 +173,95 @@ namespace BOOKLAT.UI
                 width: contentWidth);
             _pnlBorrowRulesBar.BringToFront();
 
+            LayoutSearchToolbar();
+
             pnlCatalog.Anchor = AnchorStyles.None;
             pnlCatalog.Location = new Point(sideMargin, catalogTop);
             pnlCatalog.Size = new Size(contentWidth, Math.Max(140, bannerTop - catalogTop - gap));
         }
 
+        private void LayoutSearchToolbar()
+        {
+            if (pnlFilterBar == null) return;
+
+            const int top = 12;
+            const int height = 38;
+            const int sideMargin = 16;
+            const int gap = 10;
+
+            int barWidth = pnlFilterBar.ClientSize.Width;
+            int resetWidth = 116;
+            int filterWidth = 140;
+            int searchWidth = 92;
+
+            int resetLeft = barWidth - sideMargin - resetWidth;
+            btnResetFilters.Location = new Point(resetLeft, top);
+            btnResetFilters.Size = new Size(resetWidth, height);
+
+            int searchLeft;
+            if (btnUnifiedFilter.Visible)
+            {
+                int filterLeft = resetLeft - gap - filterWidth;
+                btnUnifiedFilter.Location = new Point(filterLeft, top);
+                btnUnifiedFilter.Size = new Size(filterWidth, height);
+                searchLeft = filterLeft - gap - searchWidth;
+            }
+            else
+            {
+                searchLeft = resetLeft - gap - searchWidth;
+            }
+
+            btnSearchCatalog.Location = new Point(searchLeft, top);
+            btnSearchCatalog.Size = new Size(searchWidth, height);
+
+            pnlSearchBox.Location = new Point(sideMargin, top);
+            pnlSearchBox.Size = new Size(
+                Math.Max(220, searchLeft - sideMargin - gap),
+                height);
+            txtSearchCatalog.Location = new Point(12, 10);
+            txtSearchCatalog.Size = new Size(
+                Math.Max(196, pnlSearchBox.ClientSize.Width - 24),
+                txtSearchCatalog.Height);
+        }
+
+        public async Task RefreshCatalogAsync()
+        {
+            await LoadCatalogFromDatabaseAsync();
+            RenderCatalog();
+        }
+
+        private async Task LoadCatalogFromDatabaseAsync()
+        {
+            try
+            {
+                BrowseCatalogSnapshot snapshot = await _catalogService.GetCatalogAsync();
+
+                _books = snapshot.Books.Select(b => new BookDisplayItem(
+                    b.Isbn,
+                    b.Title,
+                    b.Author,
+                    b.SectionName,
+                    b.AvailableCopies,
+                    b.TotalCopies,
+                    0,
+                    b.CategoryName)).ToList();
+
+                _theses = snapshot.Theses.ToList();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    this,
+                    $"Unable to load catalog from database: {ex.Message}",
+                    "Browse Catalog",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+            }
+        }
+
         private void OpenFilterDialog()
         {
-            List<string> sections = _seededBooks
+            List<string> sections = _books
                 .Select(b => string.IsNullOrWhiteSpace(b.SectionName) ? "General" : b.SectionName.Trim())
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .OrderBy(s => s)
@@ -206,9 +331,14 @@ namespace BOOKLAT.UI
 
         private List<BookDisplayItem> GetFilteredBooks()
         {
+            if (_activeScope == CatalogScope.Theses)
+            {
+                return new List<BookDisplayItem>();
+            }
+
             string query = txtSearchCatalog.Text.Trim();
 
-            return _seededBooks.Where(b =>
+            return _books.Where(b =>
             {
                 string sec = string.IsNullOrWhiteSpace(b.SectionName) ? "General" : b.SectionName.Trim();
                 string lcc = DetectLccCategory(b);
@@ -243,6 +373,25 @@ namespace BOOKLAT.UI
             }).ToList();
         }
 
+        private List<BrowseThesisItemDto> GetFilteredTheses()
+        {
+            if (_activeScope == CatalogScope.Books)
+            {
+                return new List<BrowseThesisItemDto>();
+            }
+
+            string query = txtSearchCatalog.Text.Trim();
+            if (string.IsNullOrWhiteSpace(query))
+            {
+                return _theses.ToList();
+            }
+
+            return _theses.Where(t =>
+                t.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                t.Abstract.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                t.QrCodeValue.Contains(query, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+
         private void RenderCatalog()
         {
             _lastCatalogWidth = pnlCatalog.ClientSize.Width;
@@ -251,14 +400,16 @@ namespace BOOKLAT.UI
             pnlCatalog.AutoScrollPosition = Point.Empty;
             pnlCatalog.Controls.Clear();
 
-            List<BookDisplayItem> matches = GetFilteredBooks();
-            lblResultsCount.Text = $"{matches.Count} {(matches.Count == 1 ? "title" : "titles")}";
+            List<BookDisplayItem> bookMatches = GetFilteredBooks();
+            List<BrowseThesisItemDto> thesisMatches = GetFilteredTheses();
+            int totalMatches = bookMatches.Count + thesisMatches.Count;
+            lblResultsCount.Text = $"{totalMatches} {(totalMatches == 1 ? "title" : "titles")}";
 
-            if (matches.Count == 0)
+            if (totalMatches == 0)
             {
                 pnlCatalog.Controls.Add(new Label
                 {
-                    Text = "No matching titles in sample preview.",
+                    Text = "No matching titles found.",
                     Font = BooklatTheme.BodyFont,
                     ForeColor = BooklatTheme.TextSecondary,
                     AutoSize = true,
@@ -268,20 +419,68 @@ namespace BOOKLAT.UI
                 return;
             }
 
-            bool groupByLcc = _activeFilters.SelectedLccLabels.Count > 0;
-            var groups = matches.GroupBy(b => groupByLcc
-                ? DetectLccCategory(b)
-                : (string.IsNullOrWhiteSpace(b.SectionName) ? "General" : b.SectionName));
-
             int y = 8;
             int cardNumber = 0;
             int rowWidth = Math.Max(200, pnlCatalog.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 8);
 
-            foreach (var group in groups)
+            if (bookMatches.Count > 0)
+            {
+                bool groupByLcc = _activeFilters.SelectedLccLabels.Count > 0;
+                var groups = bookMatches.GroupBy(b => groupByLcc
+                    ? DetectLccCategory(b)
+                    : (string.IsNullOrWhiteSpace(b.SectionName) ? "General" : b.SectionName));
+
+                foreach (var group in groups)
+                {
+                    pnlCatalog.Controls.Add(new Label
+                    {
+                        Text = group.Key,
+                        Font = BooklatTheme.PageTitleFont,
+                        ForeColor = BooklatTheme.Primary,
+                        AutoSize = true,
+                        Location = new Point(0, y)
+                    });
+                    y += 38;
+
+                    FlowLayoutPanel row = new()
+                    {
+                        Location = new Point(0, y),
+                        Size = new Size(rowWidth, 282),
+                        WrapContents = false,
+                        AutoScroll = false
+                    };
+                    BooklatTheme.ApplyCanvas(row);
+
+                    foreach (BookDisplayItem book in group)
+                    {
+                        bool selected = _selectedBook != null &&
+                                        string.Equals(_selectedBook.Isbn, book.Isbn, StringComparison.OrdinalIgnoreCase) &&
+                                        string.Equals(_selectedBook.Title, book.Title, StringComparison.OrdinalIgnoreCase);
+
+                        Color coverColor = BookDisplayRenderer.DefaultCoverPalette[cardNumber % BookDisplayRenderer.DefaultCoverPalette.Length];
+                        row.Controls.Add(BookDisplayRenderer.CreateBrowseShelfCard(
+                            book,
+                            coverColor,
+                            selected,
+                            clickedBook =>
+                            {
+                                _selectedBook = clickedBook;
+                                RenderCatalog();
+                                BookSelected?.Invoke(this, clickedBook);
+                            }));
+                        cardNumber++;
+                    }
+
+                    pnlCatalog.Controls.Add(row);
+                    y += 292;
+                }
+            }
+
+            if (thesisMatches.Count > 0)
             {
                 pnlCatalog.Controls.Add(new Label
                 {
-                    Text = group.Key,
+                    Text = "Thesis Archive (QR Only)",
                     Font = BooklatTheme.PageTitleFont,
                     ForeColor = BooklatTheme.Primary,
                     AutoSize = true,
@@ -289,37 +488,45 @@ namespace BOOKLAT.UI
                 });
                 y += 38;
 
-                FlowLayoutPanel row = new()
+                FlowLayoutPanel thesisRow = new()
                 {
                     Location = new Point(0, y),
                     Size = new Size(rowWidth, 282),
                     WrapContents = false,
                     AutoScroll = false
                 };
-                BooklatTheme.ApplyCanvas(row);
+                BooklatTheme.ApplyCanvas(thesisRow);
 
-                foreach (BookDisplayItem book in group)
+                foreach (BrowseThesisItemDto thesis in thesisMatches)
                 {
+                    var thesisCardItem = new BookDisplayItem(
+                        thesis.QrCodeValue,
+                        thesis.Title,
+                        "Thesis Archive",
+                        "Thesis Archive",
+                        0,
+                        0,
+                        0,
+                        thesis.Abstract);
+
                     bool selected = _selectedBook != null &&
-                                    string.Equals(_selectedBook.Isbn, book.Isbn, StringComparison.OrdinalIgnoreCase) &&
-                                    string.Equals(_selectedBook.Title, book.Title, StringComparison.OrdinalIgnoreCase);
+                                    string.Equals(_selectedBook.Isbn, thesisCardItem.Isbn, StringComparison.OrdinalIgnoreCase);
 
                     Color coverColor = BookDisplayRenderer.DefaultCoverPalette[cardNumber % BookDisplayRenderer.DefaultCoverPalette.Length];
-                    row.Controls.Add(BookDisplayRenderer.CreateBrowseShelfCard(
-                        book,
+                    thesisRow.Controls.Add(BookDisplayRenderer.CreateBrowseShelfCard(
+                        thesisCardItem,
                         coverColor,
                         selected,
-                        clickedBook =>
+                        clickedItem =>
                         {
-                            _selectedBook = clickedBook;
+                            _selectedBook = clickedItem;
                             RenderCatalog();
-                            BookSelected?.Invoke(this, clickedBook);
+                            BookSelected?.Invoke(this, clickedItem);
                         }));
                     cardNumber++;
                 }
 
-                pnlCatalog.Controls.Add(row);
-                y += 292;
+                pnlCatalog.Controls.Add(thesisRow);
             }
 
             pnlCatalog.ResumeLayout(true);
@@ -328,9 +535,10 @@ namespace BOOKLAT.UI
         // Designer-wired handlers
         private void btnResetFilters_Click(object? sender, EventArgs e) => ClearAllFilters();
         private void FilterControls_Changed(object? sender, EventArgs e) => RenderCatalog();
-        private void ucBrowse_Load(object? sender, EventArgs e)
+        private async void ucBrowse_Load(object? sender, EventArgs e)
         {
             LayoutCatalogAndBanner();
+            await LoadCatalogFromDatabaseAsync();
             RenderCatalog();
         }
     }

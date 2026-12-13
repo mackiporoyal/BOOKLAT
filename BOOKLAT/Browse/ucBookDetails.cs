@@ -26,6 +26,11 @@ namespace BOOKLAT.UI.Browse
         private List<BookQueueEntry> _queue = new();
         private readonly Button _btnLocateOnMap;
         private readonly Panel _pnlQueueRulesBar;
+        private readonly Panel _pnlThesisQrCard;
+        private readonly PictureBox _pbThesisQrMatrix;
+        private readonly Label _lblThesisQrCodeValue;
+        private readonly Label _lblThesisQrHint;
+        private string _activeQrPayload = string.Empty;
 
         public event EventHandler? BackToBrowseRequested;
         public event EventHandler<BookDisplayItem>? QueueRequested;
@@ -63,11 +68,78 @@ namespace BOOKLAT.UI.Browse
                 _pnlQueueCard.Controls.Add(_pnlQueueRulesBar);
             }
 
+            // QR Code card shown in the lower area for Thesis Archive items
+            _pnlThesisQrCard = new Panel
+            {
+                Name = "_pnlThesisQrCard",
+                Visible = false
+            };
+            BooklatTheme.ApplyCardBorder(_pnlThesisQrCard);
+
+            Label lblQrHeader = new()
+            {
+                Text = "Thesis Archive QR Code",
+                Font = BooklatTheme.SubHeadingFont,
+                ForeColor = BooklatTheme.Primary,
+                AutoSize = true,
+                Location = new Point(20, 16)
+            };
+
+            _pbThesisQrMatrix = new PictureBox
+            {
+                Size = new Size(176, 176),
+                Location = new Point(20, 52),
+                BackColor = Color.White,
+                BorderStyle = BorderStyle.FixedSingle
+            };
+            _pbThesisQrMatrix.Paint += PbThesisQrMatrix_Paint;
+
+            _lblThesisQrCodeValue = new Label
+            {
+                Text = "BOOKLAT-THESIS-0001",
+                Font = BooklatTheme.HeadingFont,
+                ForeColor = BooklatTheme.Primary,
+                AutoSize = true,
+                Location = new Point(216, 66)
+            };
+
+            _lblThesisQrHint = new Label
+            {
+                Text = "Scan this QR code at the archive kiosk to access the digital thesis record. Physical borrowing is not available for theses.",
+                Font = BooklatTheme.BodyFont,
+                ForeColor = BooklatTheme.TextSecondary,
+                Location = new Point(216, 106),
+                Size = new Size(560, 64)
+            };
+
+            _pnlThesisQrCard.Controls.AddRange(new Control[]
+            {
+                lblQrHeader,
+                _pbThesisQrMatrix,
+                _lblThesisQrCodeValue,
+                _lblThesisQrHint
+            });
+
+            if (!Controls.Contains(_pnlThesisQrCard))
+            {
+                Controls.Add(_pnlThesisQrCard);
+            }
+
             _btnBackToBrowse.Click += (_, _) => BackToBrowseRequested?.Invoke(this, EventArgs.Empty);
             _btnPrimaryAction.Click += BtnPrimaryAction_Click;
 
             Resize += (_, _) => LayoutResponsive();
             Load += (_, _) => LayoutResponsive();
+        }
+
+        private static bool IsThesisItem(BookDisplayItem? book)
+        {
+            if (book == null) return false;
+            string section = (book.SectionName ?? string.Empty).Trim();
+            string isbn = (book.Isbn ?? string.Empty).Trim();
+            return section.Contains("Thesis", StringComparison.OrdinalIgnoreCase) ||
+                   isbn.StartsWith("THESIS-", StringComparison.OrdinalIgnoreCase) ||
+                   isbn.StartsWith("BOOKLAT-THESIS-", StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool IsRestrictedSection(string? sectionName)
@@ -79,10 +151,16 @@ namespace BOOKLAT.UI.Browse
 
         private void OpenFloorMapDialog()
         {
-            using var dlg = new frmFloorMap(
-                _book?.Title ?? "Selected Book",
-                _book?.SectionName ?? "Circulation",
-                _book?.ShelfOrRemarks ?? string.Empty);
+            bool isThesis = IsThesisItem(_book);
+            string title = _book?.Title ?? "Selected Book";
+            string section = isThesis
+                ? "Computer"
+                : (string.IsNullOrWhiteSpace(_book?.SectionName) ? "Circulation" : _book.SectionName.Trim());
+            string details = isThesis
+                ? string.Empty
+                : (_book?.ShelfOrRemarks ?? string.Empty);
+
+            using var dlg = new frmFloorMap(title, section, details);
             dlg.ShowDialog(FindForm());
         }
 
@@ -97,7 +175,11 @@ namespace BOOKLAT.UI.Browse
             int totalW = Math.Max(1050, ClientSize.Width);
             int rightW = Math.Max(640, totalW - rightCol - right);
 
-            int actionTop = _lblAuthor.Visible ? 138 : 102;
+            int titleBottom = _lblTitle.Bottom;
+            int authorBottom = string.IsNullOrWhiteSpace(_lblAuthor.Text)
+                ? titleBottom
+                : _lblAuthor.Bottom;
+            int actionTop = Math.Max(titleBottom, authorBottom) + 8;
             _btnPrimaryAction.Location = new Point(rightCol, actionTop);
             _btnPrimaryAction.Size = new Size(196, 36);
 
@@ -138,6 +220,12 @@ namespace BOOKLAT.UI.Browse
                 tileLabels[i][1].Width = textW;
             }
 
+            int qrTop = _pnlDetailsCard.Bottom + 16;
+            int qrHeight = Math.Max(230, ClientSize.Height - qrTop - 24);
+            _pnlThesisQrCard.Location = new Point(rightCol, qrTop);
+            _pnlThesisQrCard.Size = new Size(rightW, qrHeight);
+            _lblThesisQrHint.Size = new Size(Math.Max(220, rightW - 244), Math.Max(64, qrHeight - 120));
+
             int fullBottomW = Math.Max(640, totalW - left - right);
             _pnlQueueCard.Location = new Point(left, bottomTop);
             _pnlQueueCard.Size = new Size(fullBottomW, bottomH);
@@ -154,20 +242,35 @@ namespace BOOKLAT.UI.Browse
 
         public void LoadBook(BookDisplayItem book, IEnumerable<BookQueueEntry>? queueEntries = null)
         {
+            SuspendLayout();
             _book = book ?? throw new ArgumentNullException(nameof(book));
-            _queue = queueEntries?.ToList() ?? GetDefaultPreviewQueue(book);
+            bool isThesis = IsThesisItem(book);
+            _queue = isThesis ? new List<BookQueueEntry>() : (queueEntries?.ToList() ?? GetDefaultPreviewQueue(book));
 
             string section = string.IsNullOrWhiteSpace(book.SectionName) ? "Circulation" : book.SectionName.Trim();
             string author = (book.Author ?? string.Empty).Trim();
-            bool hasRealAuthor = !string.IsNullOrWhiteSpace(author) &&
+            bool hasRealAuthor = !isThesis &&
+                                 !string.IsNullOrWhiteSpace(author) &&
                                  !author.Equals("STI Library Catalog", StringComparison.OrdinalIgnoreCase);
 
             _lblTitle.Text = book.Title;
-            _lblAuthor.Text = author;
+            _lblAuthor.Text = hasRealAuthor ? author : string.Empty;
             _lblAuthor.Visible = hasRealAuthor;
+
             _lblCoverTitle.Text = book.Title;
-            _lblCoverAuthor.Text = author;
-            _lblSynopsisBody.Text = SampleUiData.GetSynopsis(book);
+            _lblCoverAuthor.Text = hasRealAuthor ? author : string.Empty;
+            _lblCoverAuthor.Visible = hasRealAuthor;
+
+            if (isThesis)
+            {
+                _lblSynopsisBody.Text = string.IsNullOrWhiteSpace(book.ShelfOrRemarks)
+                    ? "Archived thesis entry — accessible via QR code only (not available for borrowing)."
+                    : book.ShelfOrRemarks;
+            }
+            else
+            {
+                _lblSynopsisBody.Text = SampleUiData.GetSynopsis(book);
+            }
 
             Image? cover = BookCoverService.TryLoadCachedCover(book.Isbn);
             _pnlCover.BackgroundImage = cover;
@@ -175,16 +278,122 @@ namespace BOOKLAT.UI.Browse
             _lblCoverTitle.Visible = cover == null;
             _lblCoverAuthor.Visible = cover == null && hasRealAuthor;
 
-            var (limitShort, limitSub) = GetSectionBorrowLimit(section);
             _lblDetailSectionValue.Text = section;
-            _lblDetailSectionSub.Text = "Catalog section";
+            _lblDetailSectionSub.Text = isThesis ? "Archive section" : "Catalog section";
 
-            _lblDetailLimitValue.Text = limitShort;
-            _lblDetailLimitSub.Text = limitSub;
+            _pnlMapCard.Visible = false;
+
+            if (isThesis)
+            {
+                _lblDetailLimitValue.Text = "QR Only";
+                _lblDetailLimitSub.Text = "No borrowing";
+                _pnlQueueCard.Visible = false;
+
+                _activeQrPayload = string.IsNullOrWhiteSpace(book.Isbn)
+                    ? $"BOOKLAT-THESIS-{Math.Abs(book.Title.GetHashCode()) % 10000:D4}"
+                    : book.Isbn.Trim();
+                _lblThesisQrCodeValue.Text = _activeQrPayload;
+                _pnlThesisQrCard.Visible = true;
+                _pnlThesisQrCard.BringToFront();
+                _pbThesisQrMatrix.Invalidate();
+            }
+            else
+            {
+                var (limitShort, limitSub) = GetSectionBorrowLimit(section);
+                _lblDetailLimitValue.Text = limitShort;
+                _lblDetailLimitSub.Text = limitSub;
+                _pnlThesisQrCard.Visible = false;
+                _pnlQueueCard.Visible = true;
+                _pnlQueueCard.BringToFront();
+            }
 
             UpdateActionButtonState(book);
-            RenderQueueSection();
+            if (!isThesis)
+            {
+                _btnPrimaryAction.Visible = true;
+                RenderQueueSection();
+            }
+
             LayoutResponsive();
+            if (!isThesis)
+            {
+                _btnPrimaryAction.BringToFront();
+                _btnLocateOnMap.BringToFront();
+            }
+            AutoScrollPosition = new Point(0, 0);
+            ResumeLayout(performLayout: true);
+            BringToFront();
+        }
+
+        private void PbThesisQrMatrix_Paint(object? sender, PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.Clear(Color.White);
+
+            const int gridSize = 21;
+            const int margin = 12;
+            int drawArea = Math.Max(48, Math.Min(_pbThesisQrMatrix.Width, _pbThesisQrMatrix.Height) - margin * 2);
+            float cell = (float)drawArea / gridSize;
+
+            bool[,] matrix = BuildQrMatrix(_activeQrPayload, gridSize);
+
+            using var darkBrush = new SolidBrush(BooklatTheme.Primary);
+            for (int r = 0; r < gridSize; r++)
+            {
+                for (int c = 0; c < gridSize; c++)
+                {
+                    if (!matrix[r, c]) continue;
+                    float x = margin + c * cell;
+                    float y = margin + r * cell;
+                    g.FillRectangle(darkBrush, x, y, (float)Math.Ceiling(cell), (float)Math.Ceiling(cell));
+                }
+            }
+        }
+
+        private static bool[,] BuildQrMatrix(string payload, int size)
+        {
+            var grid = new bool[size, size];
+            var reserved = new bool[size, size];
+
+            StampFinderPattern(grid, reserved, 0, 0, size);
+            StampFinderPattern(grid, reserved, size - 7, 0, size);
+            StampFinderPattern(grid, reserved, 0, size - 7, size);
+
+            int seed = 17;
+            foreach (char ch in payload)
+            {
+                seed = seed * 31 + ch;
+            }
+            var rng = new Random(seed);
+
+            for (int r = 0; r < size; r++)
+            {
+                for (int c = 0; c < size; c++)
+                {
+                    if (reserved[r, c]) continue;
+                    grid[r, c] = rng.Next(2) == 1;
+                }
+            }
+
+            return grid;
+        }
+
+        private static void StampFinderPattern(bool[,] grid, bool[,] reserved, int topRow, int leftCol, int size)
+        {
+            for (int r = -1; r <= 7; r++)
+            {
+                for (int c = -1; c <= 7; c++)
+                {
+                    int rr = topRow + r;
+                    int cc = leftCol + c;
+                    if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
+
+                    reserved[rr, cc] = true;
+                    bool inOuter = r == 0 || r == 6 || c == 0 || c == 6;
+                    bool inInner = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+                    grid[rr, cc] = inOuter || inInner;
+                }
+            }
         }
 
         private void StyleLocateButton(bool highlight)
@@ -210,12 +419,31 @@ namespace BOOKLAT.UI.Browse
 
         private void UpdateActionButtonState(BookDisplayItem book)
         {
+            if (IsThesisItem(book))
+            {
+                _btnPrimaryAction.Visible = false;
+                _btnPrimaryAction.Enabled = false;
+
+                // Hide the status badge and copy breakdown below the cover for theses
+                _lblAvailabilityBadge.Visible = false;
+                _lblCopiesBreakdown.Visible = false;
+
+                _lblDetailPickupValue.Text = "Archive";
+                _lblDetailPickupSub.Text = "Kiosk reference only";
+
+                StyleLocateButton(highlight: false);
+                return;
+            }
+
+            _btnPrimaryAction.Visible = true;
+            _lblAvailabilityBadge.Visible = true;
+            _lblCopiesBreakdown.Visible = true;
+
             string section = string.IsNullOrWhiteSpace(book.SectionName) ? "Circulation" : book.SectionName.Trim();
             int available = Math.Max(0, book.AvailableCopies);
             int total = Math.Max(available, book.TotalCopies);
             bool hasQueue = _queue.Count > 0;
 
-            // 1. Only Reserved or Reference sections are Unavailable
             if (IsRestrictedSection(section))
             {
                 _btnPrimaryAction.Enabled = false;
@@ -243,7 +471,6 @@ namespace BOOKLAT.UI.Browse
                 return;
             }
 
-            // 2. Available on shelf AND nobody in queue -> non-clickable "Available" status + highlight Locate on floor map
             if (available > 0 && !hasQueue)
             {
                 _btnPrimaryAction.Enabled = false;
@@ -268,7 +495,6 @@ namespace BOOKLAT.UI.Browse
                 return;
             }
 
-            // 3. Someone is in queue OR 0 copies left -> clickable Join queue / Request
             _btnPrimaryAction.Enabled = true;
             _btnPrimaryAction.Cursor = Cursors.Hand;
             _btnPrimaryAction.Text = "Join queue / Request";
@@ -303,7 +529,7 @@ namespace BOOKLAT.UI.Browse
 
         private void BtnPrimaryAction_Click(object? sender, EventArgs e)
         {
-            if (_book == null || IsRestrictedSection(_book.SectionName))
+            if (_book == null || IsThesisItem(_book) || IsRestrictedSection(_book.SectionName))
             {
                 return;
             }
@@ -417,8 +643,6 @@ namespace BOOKLAT.UI.Browse
                 return new List<BookQueueEntry>();
             }
 
-            // Sample preview: books with >1 available copy start with an empty queue so "Available" + highlighted "Locate on floor map" can be tested;
-            // books with <=1 copy show an active sample queue so "Join queue / Request" can be tested.
             if (book.AvailableCopies > 1)
             {
                 return new List<BookQueueEntry>();

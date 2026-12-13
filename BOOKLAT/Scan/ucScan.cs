@@ -170,7 +170,7 @@ namespace BOOKLAT.UI.Scan
         {
             if (_currentBook == null) return;
 
-            using var dlg = new BOOKLAT.UI.Browse.frmFloorMap(
+            using var dlg = new frmFloorMap(
                 _currentBook.Title,
                 _currentBook.SectionName ?? "Circulation",
                 _currentBook.ShelfOrRemarks ?? string.Empty);

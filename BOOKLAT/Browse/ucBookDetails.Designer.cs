@@ -19,6 +19,7 @@ namespace BOOKLAT.UI.Browse
         private Panel _pnlDetailSectionCard = null!;
         private Panel _pnlDetailLimitCard = null!;
         private Panel _pnlDetailPickupCard = null!;
+
         private Panel _pnlQueueCard = null!;
         private Panel _pnlNextInLineBanner = null!;
         private Panel _pnlPickupProgressFill = null!;
@@ -74,7 +75,6 @@ namespace BOOKLAT.UI.Browse
             _lblSynopsisBody = new Label { Font = BooklatTheme.BodyFont, ForeColor = BooklatTheme.TextSecondary, Location = new Point(16, 36), Size = new Size(886, 44) };
             _pnlSynopsisCard.Controls.Add(_lblSynopsisBody);
 
-            // Dashboard-style stat tiles inside Book details
             _pnlDetailsCard = new Panel { Location = new Point(268, 288), Size = new Size(920, 124) };
             BooklatTheme.ApplyCanvas(_pnlDetailsCard);
 

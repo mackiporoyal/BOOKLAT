@@ -3,9 +3,12 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Forms;
+using BOOKLAT.Core.Dashboard;
 using BOOKLAT.UI.Common;
 using BOOKLAT.UI.Dashboard;
+using BOOKLAT.UI.Forms;
 using BOOKLAT.UI.Styling;
 using Control = System.Windows.Forms.Control;
 using Label = System.Windows.Forms.Label;
@@ -22,6 +25,8 @@ namespace BOOKLAT.UI
         private static readonly Color TealAccent = Color.FromArgb(14, 116, 144);
         private static readonly Color SlateAccent = Color.FromArgb(43, 66, 108);
 
+        private readonly DashboardStatisticsService _dashboardService = new();
+
         public ucDashboard()
         {
             InitializeComponent();
@@ -31,7 +36,7 @@ namespace BOOKLAT.UI
             pnlMostBorrowed.Resize += (_, _) => PositionViewAllLink();
         }
 
-        private void ucDashboard_Load(object? sender, EventArgs e) => displayLibraryStats();
+        private async void ucDashboard_Load(object? sender, EventArgs e) => await displayLibraryStatsAsync();
 
         private void ApplyTheme()
         {
@@ -48,7 +53,6 @@ namespace BOOKLAT.UI
             };
             foreach (Control c in surfaces) BooklatTheme.ApplySurface(c);
 
-            // Universal card border on feature cards
             BooklatTheme.ApplyCardBorder(pnlStatBooks);
             BooklatTheme.ApplyCardBorder(pnlStatBorrowed);
             BooklatTheme.ApplyCardBorder(pnlStatTheses);
@@ -56,10 +60,8 @@ namespace BOOKLAT.UI
             BooklatTheme.ApplyCardBorder(pnlMostBorrowed);
             BooklatTheme.ApplyCardBorder(pnlRecentAdditions);
 
-            // Typography aligned with BooklatTheme
             ApplyStatTileTypography();
 
-            // Leave custom-colored Quick Actions container untouched; style buttons directly
             BooklatTheme.ApplyButtonStyle(btnCheckEligibility, ButtonRole.Secondary);
             btnCheckEligibility.Font = BooklatTheme.SmallBoldFont;
 
@@ -214,24 +216,38 @@ namespace BOOKLAT.UI
             txtEligibilityId.ForeColor = empty ? BooklatTheme.TextSecondary : BooklatTheme.Primary;
         }
 
-        public void displayLibraryStats()
+        public void displayLibraryStats() => _ = displayLibraryStatsAsync();
+
+        public async Task displayLibraryStatsAsync()
         {
-            IReadOnlyList<BookDisplayItem> catalog = SampleUiData.GetCatalogBooks();
-
-            lblStatBooksValue.Text = catalog.Sum(b => b.TotalCopies).ToString();
-            lblStatBorrowedValue.Text = catalog.Sum(b => Math.Max(0, b.TotalCopies - b.AvailableCopies)).ToString();
-            lblStatThesesValue.Text = "0";
-            lblStatStudentsValue.Text = "0";
-
-            RenderMostBorrowedTitles(catalog.Take(5).Select(b =>
+            try
             {
-                int loans = Math.Max(0, b.TotalCopies - b.AvailableCopies);
-                string coverPath = BookCoverService.GetCachedCoverPath(b.Isbn);
-                return (b.Title, $"{b.Author} • {b.SectionName}", loans == 1 ? "1 loan" : $"{loans} loans", (string?)coverPath);
-            }));
+                DashboardSnapshot snapshot = await _dashboardService.GetDashboardSnapshotAsync();
 
-            RenderRecentBooks(catalog.Take(3).Select(b =>
-                (b.Title, b.SectionName, (string?)BookCoverService.GetCachedCoverPath(b.Isbn))));
+                lblStatBooksValue.Text = snapshot.TotalBooks.ToString();
+                lblStatBorrowedValue.Text = snapshot.CurrentlyBorrowed.ToString();
+                lblStatThesesValue.Text = snapshot.AvailableTheses.ToString();
+                lblStatStudentsValue.Text = snapshot.TotalUsers.ToString();
+
+                RenderMostBorrowedTitles(snapshot.MostBorrowedTitles.Select(m =>
+                {
+                    string? coverPath = BookCoverService.GetCachedCoverPath(m.Isbn);
+                    string loanText = m.LoanCount == 1 ? "1 loan" : $"{m.LoanCount} loans";
+                    return (m.Title, m.Subtitle, loanText, (string?)coverPath);
+                }));
+
+                RenderRecentBooks(snapshot.RecentBooks.Select(r =>
+                    (r.Title, r.SectionName, (string?)BookCoverService.GetCachedCoverPath(r.Isbn))));
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    this,
+                    $"Unable to load dashboard statistics: {ex.Message}",
+                    "Dashboard",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+            }
         }
 
         public void RenderMostBorrowedTitles(IEnumerable<(string Title, string Subtitle, string LoansLabel, string? CoverPath)> titles)
@@ -437,11 +453,12 @@ namespace BOOKLAT.UI
         private void btnCheckEligibility_Click(object? sender, EventArgs e)
         {
             string raw = txtEligibilityId.Text.Trim();
-            string id = string.Equals(raw, EligibilityPlaceholder, StringComparison.OrdinalIgnoreCase) ? string.Empty : raw;
-            string msg = string.IsNullOrWhiteSpace(id)
-                ? "Eligibility check placeholder: enter a borrower ID to verify borrowing eligibility."
-                : $"Eligibility check placeholder for Borrower ID: {id}";
-            MessageBox.Show(this, msg, "Check eligibility", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            string id = string.Equals(raw, EligibilityPlaceholder, StringComparison.OrdinalIgnoreCase)
+                ? string.Empty
+                : raw;
+
+            using var dialog = new frmEligibility(id);
+            dialog.ShowDialog(FindForm());
         }
 
         private void btnQuickBrowse_Click(object? sender, EventArgs e) => (FindForm() as frmMain)?.openBrowse();

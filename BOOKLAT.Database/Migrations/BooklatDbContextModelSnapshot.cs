@@ -106,6 +106,9 @@ namespace BOOKLAT.Database.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<int?>("DeletedByStaffId")
                         .HasColumnType("int");
 
