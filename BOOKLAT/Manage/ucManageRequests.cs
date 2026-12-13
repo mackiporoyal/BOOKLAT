@@ -30,7 +30,7 @@ namespace BOOKLAT.UI.Manage
         private readonly List<SampleRequestItem> _requests = new();
         private readonly Dictionary<string, Button> _filterSwitchButtons = new();
         private readonly ManageRequestsService _requestService = new();
-        private readonly ReturnService _returnService = new();
+        private readonly IReturnService _returnService;
         private readonly ManageUsersService _usersService = new();
         private string _activeFilter = "All";
         private int _currentStaffId;
@@ -40,7 +40,13 @@ namespace BOOKLAT.UI.Manage
         public event EventHandler<int>? PendingCountChanged;
 
         public ucManageRequests()
+            : this(new ReturnService())
         {
+        }
+
+        public ucManageRequests(IReturnService returnService)
+        {
+            _returnService = returnService ?? throw new ArgumentNullException(nameof(returnService));
             InitializeComponent();
             BooklatTheme.ApplySearchField(txtSearchReq, height: 38);
             BooklatTheme.ApplyButtonStyle(btnSearchReq, ButtonRole.Primary);

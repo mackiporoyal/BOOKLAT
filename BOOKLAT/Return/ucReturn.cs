@@ -31,7 +31,7 @@ namespace BOOKLAT.UI.Return
     {
         private const string LookupPrompt = "Enter the borrower's ID, then press Look up.";
 
-        private readonly ReturnService _returnService;
+        private readonly IReturnService _returnService;
         private readonly List<ReturnLoanItem> _loans = new();
         private readonly List<ReturnHistoryItem> _history = new();
         private readonly HashSet<string> _selected = new(StringComparer.OrdinalIgnoreCase);
@@ -52,7 +52,7 @@ namespace BOOKLAT.UI.Return
         {
         }
 
-        public ucReturn(ReturnService returnService)
+        public ucReturn(IReturnService returnService)
         {
             _returnService = returnService ?? throw new ArgumentNullException(nameof(returnService));
             InitializeComponent();

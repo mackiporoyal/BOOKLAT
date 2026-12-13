@@ -40,7 +40,7 @@ namespace BOOKLAT.Core.Return
         int UpdatedCreditScore,
         string CopyStatus);
 
-    public sealed class ReturnService
+    public sealed class ReturnService : IReturnService
     {
         public const decimal FinePerOverdueDay = 10m;
         public const int OnTimeCreditScoreChange = 5;
