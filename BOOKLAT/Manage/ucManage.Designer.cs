@@ -31,6 +31,7 @@ namespace BOOKLAT.UI.Manage
             btnTabUsers = new Button();
             btnTabRequests = new Button();
             btnTabReports = new Button();
+            btnTabActivityLog = new Button();
             pnlTabBottomBorder = new Panel();
             pnlSubViewHost = new Panel();
 
@@ -93,6 +94,7 @@ namespace BOOKLAT.UI.Manage
             //
             pnlTabBar.BackColor = Color.FromArgb(250, 246, 238);
             pnlTabBar.Controls.Add(pnlTabBottomBorder);
+            pnlTabBar.Controls.Add(btnTabActivityLog);
             pnlTabBar.Controls.Add(btnTabReports);
             pnlTabBar.Controls.Add(btnTabRequests);
             pnlTabBar.Controls.Add(btnTabUsers);
@@ -114,7 +116,7 @@ namespace BOOKLAT.UI.Manage
             btnTabBooksThesis.ForeColor = Color.White;
             btnTabBooksThesis.Location = new Point(36, 4);
             btnTabBooksThesis.Name = "btnTabBooksThesis";
-            btnTabBooksThesis.Size = new Size(128, 39);
+            btnTabBooksThesis.Size = new Size(134, 39);
             btnTabBooksThesis.TabIndex = 0;
             btnTabBooksThesis.Text = "Books & Thesis";
             btnTabBooksThesis.UseMnemonic = false;
@@ -123,15 +125,15 @@ namespace BOOKLAT.UI.Manage
             //
             // btnTabUsers
             //
-            btnTabUsers.BackColor = Color.FromArgb(250, 246, 238);
+            btnTabUsers.BackColor = Color.FromArgb(244, 240, 232);
             btnTabUsers.Cursor = Cursors.Hand;
             btnTabUsers.FlatAppearance.BorderSize = 0;
             btnTabUsers.FlatStyle = FlatStyle.Flat;
             btnTabUsers.Font = new Font("Segoe UI", 9.25F, FontStyle.Bold);
             btnTabUsers.ForeColor = Color.FromArgb(16, 35, 72);
-            btnTabUsers.Location = new Point(166, 4);
+            btnTabUsers.Location = new Point(174, 4);
             btnTabUsers.Name = "btnTabUsers";
-            btnTabUsers.Size = new Size(82, 39);
+            btnTabUsers.Size = new Size(86, 39);
             btnTabUsers.TabIndex = 1;
             btnTabUsers.Text = "Users";
             btnTabUsers.UseMnemonic = false;
@@ -140,15 +142,15 @@ namespace BOOKLAT.UI.Manage
             //
             // btnTabRequests
             //
-            btnTabRequests.BackColor = Color.FromArgb(250, 246, 238);
+            btnTabRequests.BackColor = Color.FromArgb(244, 240, 232);
             btnTabRequests.Cursor = Cursors.Hand;
             btnTabRequests.FlatAppearance.BorderSize = 0;
             btnTabRequests.FlatStyle = FlatStyle.Flat;
             btnTabRequests.Font = new Font("Segoe UI", 9.25F, FontStyle.Bold);
             btnTabRequests.ForeColor = Color.FromArgb(16, 35, 72);
-            btnTabRequests.Location = new Point(250, 4);
+            btnTabRequests.Location = new Point(264, 4);
             btnTabRequests.Name = "btnTabRequests";
-            btnTabRequests.Size = new Size(118, 39);
+            btnTabRequests.Size = new Size(122, 39);
             btnTabRequests.TabIndex = 2;
             btnTabRequests.Text = "Requests  4";
             btnTabRequests.UseMnemonic = false;
@@ -157,19 +159,36 @@ namespace BOOKLAT.UI.Manage
             //
             // btnTabReports
             //
-            btnTabReports.BackColor = Color.FromArgb(250, 246, 238);
+            btnTabReports.BackColor = Color.FromArgb(244, 240, 232);
             btnTabReports.Cursor = Cursors.Hand;
             btnTabReports.FlatAppearance.BorderSize = 0;
             btnTabReports.FlatStyle = FlatStyle.Flat;
             btnTabReports.Font = new Font("Segoe UI", 9.25F, FontStyle.Bold);
             btnTabReports.ForeColor = Color.FromArgb(16, 35, 72);
-            btnTabReports.Location = new Point(370, 4);
+            btnTabReports.Location = new Point(390, 4);
             btnTabReports.Name = "btnTabReports";
-            btnTabReports.Size = new Size(156, 39);
+            btnTabReports.Size = new Size(98, 39);
             btnTabReports.TabIndex = 3;
-            btnTabReports.Text = "Reports & Activity";
+            btnTabReports.Text = "Reports";
             btnTabReports.UseMnemonic = false;
             btnTabReports.UseVisualStyleBackColor = false;
+
+            //
+            // btnTabActivityLog
+            //
+            btnTabActivityLog.BackColor = Color.FromArgb(244, 240, 232);
+            btnTabActivityLog.Cursor = Cursors.Hand;
+            btnTabActivityLog.FlatAppearance.BorderSize = 0;
+            btnTabActivityLog.FlatStyle = FlatStyle.Flat;
+            btnTabActivityLog.Font = new Font("Segoe UI", 9.25F, FontStyle.Bold);
+            btnTabActivityLog.ForeColor = Color.FromArgb(16, 35, 72);
+            btnTabActivityLog.Location = new Point(492, 4);
+            btnTabActivityLog.Name = "btnTabActivityLog";
+            btnTabActivityLog.Size = new Size(116, 39);
+            btnTabActivityLog.TabIndex = 4;
+            btnTabActivityLog.Text = "Activity Log";
+            btnTabActivityLog.UseMnemonic = false;
+            btnTabActivityLog.UseVisualStyleBackColor = false;
 
             //
             // pnlTabBottomBorder
@@ -179,7 +198,7 @@ namespace BOOKLAT.UI.Manage
             pnlTabBottomBorder.Location = new Point(0, 43);
             pnlTabBottomBorder.Name = "pnlTabBottomBorder";
             pnlTabBottomBorder.Size = new Size(1060, 1);
-            pnlTabBottomBorder.TabIndex = 4;
+            pnlTabBottomBorder.TabIndex = 5;
 
             //
             // pnlSubViewHost
@@ -221,6 +240,7 @@ namespace BOOKLAT.UI.Manage
         private Button btnTabUsers;
         private Button btnTabRequests;
         private Button btnTabReports;
+        private Button btnTabActivityLog;
         private Panel pnlTabBottomBorder;
         private Panel pnlSubViewHost;
     }
