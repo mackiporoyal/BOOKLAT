@@ -6,6 +6,7 @@ using System.Drawing.Drawing2D;
 using System.Linq;
 using System.Windows.Forms;
 using BOOKLAT;
+using BOOKLAT.Core.Manage;
 using BOOKLAT.UI.Common;
 
 namespace BOOKLAT.UI.Manage
@@ -47,7 +48,9 @@ namespace BOOKLAT.UI.Manage
     public partial class ucManageBooksThesis : UserControl
     {
         private readonly List<CatalogItemRecord> _records = new();
+        private readonly ManageCatalogService _catalogService = new();
         private SegmentedFilterBar _filterBar = null!;
+        private int _actorStaffId;
         private string _activeFilter = "All";
         private string _appliedSearchQuery = string.Empty;
         private string? _checkedRecordId;
@@ -59,7 +62,6 @@ namespace BOOKLAT.UI.Manage
         {
             InitializeComponent();
             WireEventsAndFilterBar();
-            LoadSampleSeedRecords();
             SyncCategoryEditButtons();
             RefreshGrid();
         }
@@ -116,66 +118,42 @@ namespace BOOKLAT.UI.Manage
             gridCatalog.CellClick += Grid_CellClick;
         }
 
-        private void LoadSampleSeedRecords()
+        public async Task LoadCatalogAsync(int actorStaffId)
         {
-            _records.Clear();
-
-            int bookIndex = 1;
-            foreach (BookDisplayItem book in SampleUiData.GetCatalogBooks())
+            _actorStaffId = actorStaffId;
+            try
             {
-                int queueCount = SampleUiData.GetQueueCount(book.Isbn);
-                string baseStatus = SampleUiData.GetEffectiveAvailability(book);
-
-                _records.Add(new CatalogItemRecord(
-                    Id: $"BK-{bookIndex:000}",
-                    Type: CatalogEntryType.Book,
-                    Title: book.Title,
-                    AuthorOrResearchers: book.Author,
-                    Identifier: book.Isbn,
-                    CategoryCode: book.SectionName.ToUpperInvariant(),
-                    SectionOrDept: book.SectionName,
-                    AcquisitionSource: "Purchase",
-                    AccessionNumber: $"ACC-{bookIndex:0000}",
-                    AvailableCopies: book.AvailableCopies,
-                    CopiesCount: book.TotalCopies,
-                    QueueCount: queueCount,
-                    Publisher: "STI Library Catalog",
-                    CopiesOrYear: DateTime.Today.Year,
-                    Pages: 320,
-                    Cost: 0m,
-                    Synopsis: SampleUiData.GetSynopsis(book),
-                    Remarks: book.ShelfOrRemarks,
-                    FileLink: null,
-                    Status: baseStatus,
-                    IsActive: true));
-
-                bookIndex++;
+                IReadOnlyList<ManageCatalogItem> catalog = await _catalogService.GetCatalogAsync();
+                _records.Clear();
+                _records.AddRange(catalog.Select(item => new CatalogItemRecord(
+                    item.Id,
+                    item.IsThesis ? CatalogEntryType.Thesis : CatalogEntryType.Book,
+                    item.Title,
+                    item.AuthorOrResearchers,
+                    item.Identifier,
+                    item.CategoryCode,
+                    item.SectionName,
+                    item.AcquisitionSource,
+                    item.AccessionNumber,
+                    item.AvailableCopies,
+                    item.TotalCopies,
+                    item.QueueCount,
+                    item.Publisher,
+                    item.YearPublished,
+                    item.Pages,
+                    item.Cost,
+                    item.Synopsis,
+                    item.Remarks,
+                    item.FileLink,
+                    item.Status,
+                    item.IsActive)));
+                _checkedRecordId = null;
+                RefreshGrid();
             }
-
-            foreach (ThesisDisplayItem thesis in SampleUiData.GetCatalogTheses())
+            catch (Exception ex)
             {
-                _records.Add(new CatalogItemRecord(
-                    Id: thesis.Id,
-                    Type: CatalogEntryType.Thesis,
-                    Title: thesis.Title,
-                    AuthorOrResearchers: thesis.Researchers,
-                    Identifier: thesis.ArchiveCode,
-                    CategoryCode: "THESIS",
-                    SectionOrDept: thesis.SectionName,
-                    AcquisitionSource: "Donation",
-                    AccessionNumber: thesis.ArchiveCode,
-                    AvailableCopies: 1,
-                    CopiesCount: 1,
-                    QueueCount: 0,
-                    Publisher: "Institutional Repository",
-                    CopiesOrYear: thesis.Year,
-                    Pages: 0,
-                    Cost: 0m,
-                    Synopsis: thesis.AbstractText,
-                    Remarks: "Archived thesis copy",
-                    FileLink: thesis.FileLink,
-                    Status: thesis.Status,
-                    IsActive: thesis.IsActive));
+                MessageBox.Show(this, $"Unable to load Manage catalog from database: {ex.Message}",
+                    "Manage Books & Thesis", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -274,39 +252,25 @@ namespace BOOKLAT.UI.Manage
             btnEditThesis.Visible = string.Equals(_activeFilter, "Thesis", StringComparison.OrdinalIgnoreCase);
         }
 
-        private void BtnAddBook_Click(object? sender, EventArgs e)
+        private async void BtnAddBook_Click(object? sender, EventArgs e)
         {
             using var dlg = new frmAddBookDialog();
-            if (dlg.ShowDialog(FindForm()) == DialogResult.OK && dlg.ResultData != null)
-            {
-                BookFormData d = dlg.ResultData;
-                var item = new CatalogItemRecord(
-                    Guid.NewGuid().ToString("N")[..8].ToUpperInvariant(),
-                    CatalogEntryType.Book,
-                    d.Title,
-                    d.Author,
-                    d.Isbn,
-                    d.CategoryCode,
-                    d.SectionName,
-                    d.AcquisitionSource,
-                    d.AccessionNumber,
-                    d.AvailableCopies,
-                    d.CopiesCount,
-                    d.QueueCount,
-                    d.Publisher,
-                    d.YearPublished,
-                    d.Pages,
-                    d.Cost,
-                    d.Synopsis,
-                    d.Remarks,
-                    null,
-                    d.Status,
-                    !string.Equals(d.Status, "Archived", StringComparison.OrdinalIgnoreCase));
+            if (dlg.ShowDialog(FindForm()) != DialogResult.OK || dlg.ResultData is not BookFormData d) return;
 
-                _records.Insert(0, item);
-                _checkedRecordId = item.Id;
+            try
+            {
+                await _catalogService.AddBookAsync(new ManageBookCommand(
+                    d.Title, d.Author, d.Isbn, d.CategoryCode, d.SectionName, d.AcquisitionSource,
+                    d.AccessionNumber, d.AvailableCopies, d.CopiesCount, d.Publisher, d.YearPublished,
+                    d.Pages, d.Cost, d.Synopsis, d.Remarks, d.Status), _actorStaffId);
+                await LoadCatalogAsync(_actorStaffId);
+                _checkedRecordId = d.Isbn;
                 RefreshGrid();
-                ActivityRecorded?.Invoke(this, $"Added book: \"{item.Title}\" ({item.CopiesRatioText} copies)");
+                ActivityRecorded?.Invoke(this, $"Added book: \"{d.Title}\" ({d.AvailableCopies}/{d.CopiesCount} copies)");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "Add book failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -355,65 +319,43 @@ namespace BOOKLAT.UI.Manage
             }
         }
 
-        private void BtnDeleteBook_Click(object? sender, EventArgs e)
+        private async void BtnDeleteBook_Click(object? sender, EventArgs e)
         {
             CatalogItemRecord? selected = GetCheckedOrSelectedRecord(CatalogEntryType.Book);
             using var dlg = new frmDeleteBookDialog(selected?.Title, selected?.Identifier);
-            if (dlg.ShowDialog(FindForm()) == DialogResult.OK && dlg.ResultData != null)
+            if (dlg.ShowDialog(FindForm()) != DialogResult.OK || dlg.ResultData is not DeleteLookupData q) return;
+
+            CatalogItemRecord? match = _records.FirstOrDefault(r =>
+                r.Type == CatalogEntryType.Book &&
+                ((!string.IsNullOrWhiteSpace(q.CodeOrIsbn) && r.Identifier.Equals(q.CodeOrIsbn, StringComparison.OrdinalIgnoreCase)) ||
+                 (!string.IsNullOrWhiteSpace(q.Title) && r.Title.Contains(q.Title, StringComparison.OrdinalIgnoreCase))));
+            try
             {
-                DeleteLookupData q = dlg.ResultData;
-                CatalogItemRecord? match = _records.FirstOrDefault(r =>
-                    r.Type == CatalogEntryType.Book &&
-                    ((!string.IsNullOrWhiteSpace(q.CodeOrIsbn) && r.Identifier.Equals(q.CodeOrIsbn, StringComparison.OrdinalIgnoreCase)) ||
-                     (!string.IsNullOrWhiteSpace(q.Title) && r.Title.Contains(q.Title, StringComparison.OrdinalIgnoreCase))));
-
-                if (match == null)
-                {
-                    MessageBox.Show(this, "Book not found.", "Not found",
-                        MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    return;
-                }
-
-                if (_checkedRecordId == match.Id) _checkedRecordId = null;
-                _records.RemoveAll(r => r.Id == match.Id);
-                RefreshGrid();
-                ActivityRecorded?.Invoke(this, $"Deleted book: \"{match.Title}\"");
+                await _catalogService.DeleteBookAsync(q.Title, q.CodeOrIsbn, _actorStaffId);
+                if (match is not null && _checkedRecordId == match.Id) _checkedRecordId = null;
+                await LoadCatalogAsync(_actorStaffId);
+                ActivityRecorded?.Invoke(this, $"Deleted book: \"{match?.Title ?? q.Title}\"");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "Delete book failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
-        private void BtnAddThesis_Click(object? sender, EventArgs e)
+        private async void BtnAddThesis_Click(object? sender, EventArgs e)
         {
             using var dlg = new frmAddThesisDialog();
-            if (dlg.ShowDialog(FindForm()) == DialogResult.OK && dlg.ResultData != null)
-            {
-                ThesisFormData d = dlg.ResultData;
-                var item = new CatalogItemRecord(
-                    Guid.NewGuid().ToString("N")[..8].ToUpperInvariant(),
-                    CatalogEntryType.Thesis,
-                    d.Title,
-                    "Student Researchers",
-                    d.ArchiveCode,
-                    "THESIS",
-                    "Filipiniana",
-                    "Donation",
-                    d.ArchiveCode,
-                    1,
-                    1,
-                    0,
-                    "Institutional Repository",
-                    d.Year,
-                    0,
-                    0m,
-                    d.AbstractText,
-                    string.Empty,
-                    d.FileLink,
-                    d.Status,
-                    !string.Equals(d.Status, "Archived", StringComparison.OrdinalIgnoreCase));
+            if (dlg.ShowDialog(FindForm()) != DialogResult.OK || dlg.ResultData is not ThesisFormData d) return;
 
-                _records.Insert(0, item);
-                _checkedRecordId = item.Id;
-                RefreshGrid();
-                ActivityRecorded?.Invoke(this, $"Added thesis: \"{item.Title}\"");
+            try
+            {
+                await _catalogService.AddThesisAsync(new ManageThesisCommand(d.Title, d.AbstractText, d.FileLink), _actorStaffId);
+                await LoadCatalogAsync(_actorStaffId);
+                ActivityRecorded?.Invoke(this, $"Added thesis: \"{d.Title}\"");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "Add thesis failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -451,29 +393,26 @@ namespace BOOKLAT.UI.Manage
             }
         }
 
-        private void BtnDeleteThesis_Click(object? sender, EventArgs e)
+        private async void BtnDeleteThesis_Click(object? sender, EventArgs e)
         {
             CatalogItemRecord? selected = GetCheckedOrSelectedRecord(CatalogEntryType.Thesis);
             using var dlg = new frmDeleteThesisDialog(selected?.Title, selected?.Identifier);
-            if (dlg.ShowDialog(FindForm()) == DialogResult.OK && dlg.ResultData != null)
+            if (dlg.ShowDialog(FindForm()) != DialogResult.OK || dlg.ResultData is not DeleteLookupData q) return;
+
+            CatalogItemRecord? match = _records.FirstOrDefault(r =>
+                r.Type == CatalogEntryType.Thesis &&
+                ((!string.IsNullOrWhiteSpace(q.CodeOrIsbn) && r.Identifier.Equals(q.CodeOrIsbn, StringComparison.OrdinalIgnoreCase)) ||
+                 (!string.IsNullOrWhiteSpace(q.Title) && r.Title.Contains(q.Title, StringComparison.OrdinalIgnoreCase))));
+            try
             {
-                DeleteLookupData q = dlg.ResultData;
-                CatalogItemRecord? match = _records.FirstOrDefault(r =>
-                    r.Type == CatalogEntryType.Thesis &&
-                    ((!string.IsNullOrWhiteSpace(q.CodeOrIsbn) && r.Identifier.Equals(q.CodeOrIsbn, StringComparison.OrdinalIgnoreCase)) ||
-                     (!string.IsNullOrWhiteSpace(q.Title) && r.Title.Contains(q.Title, StringComparison.OrdinalIgnoreCase))));
-
-                if (match == null)
-                {
-                    MessageBox.Show(this, "Thesis record not found.", "Not found",
-                        MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    return;
-                }
-
-                if (_checkedRecordId == match.Id) _checkedRecordId = null;
-                _records.RemoveAll(r => r.Id == match.Id);
-                RefreshGrid();
-                ActivityRecorded?.Invoke(this, $"Deleted thesis: \"{match.Title}\"");
+                await _catalogService.DeleteThesisAsync(q.Title, q.CodeOrIsbn, _actorStaffId);
+                if (match is not null && _checkedRecordId == match.Id) _checkedRecordId = null;
+                await LoadCatalogAsync(_actorStaffId);
+                ActivityRecorded?.Invoke(this, $"Deleted thesis: \"{match?.Title ?? q.Title}\"");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "Delete thesis failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 

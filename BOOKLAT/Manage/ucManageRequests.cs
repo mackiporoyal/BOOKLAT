@@ -201,7 +201,7 @@ namespace BOOKLAT.UI.Manage
                 new SampleRequestItem(
                     RequestId: "REQ-1041",
                     RequestType: "Borrow Request",
-                    BorrowerIdNo: "2026-00123",
+                    BorrowerIdNo: "02000123456",
                     BorrowerName: "Juan Dela Cruz",
                     ItemOrDetail: "Operating System Concepts (Copy #2)",
                     SubmittedDate: "Dec 13",

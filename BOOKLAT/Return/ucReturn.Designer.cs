@@ -180,7 +180,8 @@ namespace BOOKLAT.UI.Return
             txtStudentNo.BorderStyle = BorderStyle.FixedSingle;
             txtStudentNo.Margin = new Padding(0, 0, 12, 0);
             txtStudentNo.Name = "txtStudentNo";
-            txtStudentNo.PlaceholderText = "e.g., 2026-00123";
+            txtStudentNo.MaxLength = 11;
+            txtStudentNo.PlaceholderText = "e.g., 02000123456";
             txtStudentNo.KeyDown += txtStudentNo_KeyDown;
             //
             txtFilterQuery.Anchor = AnchorStyles.Left | AnchorStyles.Right;

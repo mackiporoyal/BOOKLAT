@@ -3,29 +3,24 @@ using System;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
+using BOOKLAT.Core.Borrowing;
 using BOOKLAT.UI.Browse;
 using BOOKLAT.UI.Common;
 using BOOKLAT.UI.Styling;
 
 namespace BOOKLAT.UI.Scan
 {
-    public sealed record BorrowRequestSubmission(
-        BookDisplayItem Book,
-        string NormalizedCode,
-        string StudentNo,
-        string LastName,
-        string FirstName,
-        string Status);
-
     public partial class ucScan : UserControl
     {
         private const string IdleHeadline = "Hold the ISBN barcode to the webcam";
 
         private readonly BarcodeWebcamScanner _scanner;
+        private readonly BorrowingService _borrowingService = new();
         private BookDisplayItem? _currentBook;
+        private ScannedBookDto? _scannedBook;
         private string _currentCode = string.Empty;
+        private int _scanLookupVersion;
 
-        public event EventHandler<BorrowRequestSubmission>? BorrowRequestSubmitted;
         public event EventHandler<BookDisplayItem>? ViewFullDetailsRequested;
 
         public ucScan()
@@ -99,17 +94,19 @@ namespace BOOKLAT.UI.Scan
             lblBorrowCardHeading.ForeColor = BooklatTheme.Primary;
             lblBorrowBadge.Font = BooklatTheme.CaptionFont;
             lblBorrowBadge.ForeColor = BooklatTheme.Primary;
+            lblBorrowCardHeading.Text = "Borrow this book";
+            lblBorrowBadge.Text = "LIBRARIAN REVIEW";
             foreach (Label cap in new[] { lblStudentNoCaption, lblLastNameCaption, lblFirstNameCaption })
             {
-                cap.Font = BooklatTheme.CaptionFont;
-                cap.ForeColor = BooklatTheme.TextSecondary;
+                cap.Visible = false;
             }
             foreach (TextBox box in new[] { txtStudentNo, txtLastName, txtFirstName })
             {
-                box.Font = BooklatTheme.BodyFont;
-                box.ForeColor = BooklatTheme.Primary;
+                box.Visible = false;
             }
+            btnSubmitBorrowRequest.Text = "Open borrowing form";
             btnSubmitBorrowRequest.Font = BooklatTheme.BoldFont;
+            lblBorrowRulesSummary.Text = "Enter the borrower's ID in the borrowing form to submit or cancel a request.";
             lblBorrowRulesSummary.Font = BooklatTheme.SmallFont;
             lblBorrowRulesSummary.ForeColor = BooklatTheme.TextSecondary;
             foreach (Label step in new[] { lblStepSubmitted, lblStepPendingAdmin, lblStepApproved })
@@ -350,10 +347,8 @@ namespace BOOKLAT.UI.Scan
         private void btnClearScan_Click(object? sender, EventArgs e)
         {
             _scanner.ResetLastCode();
+            _scanLookupVersion++;
             txtManualIsbn.Clear();
-            txtStudentNo.Clear();
-            txtLastName.Clear();
-            txtFirstName.Clear();
 
             lblScannerStatus.Text = "●  CLEARED";
             lblScannerStatus.ForeColor = BooklatTheme.AccentGold;
@@ -379,47 +374,23 @@ namespace BOOKLAT.UI.Scan
 
         private void btnSubmitBorrowRequest_Click(object? sender, EventArgs e)
         {
-            if (_currentBook == null)
+            if (_scannedBook == null)
             {
-                MessageBox.Show(this, "Scan or type a valid book ISBN first before borrowing.", "Scan Required", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, "Scan or type a catalog ISBN first.", "Scan Required", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
-            string studentNo = txtStudentNo.Text.Trim();
-            string lastName = txtLastName.Text.Trim();
-            string firstName = txtFirstName.Text.Trim();
-
-            if (string.IsNullOrWhiteSpace(studentNo) || string.IsNullOrWhiteSpace(lastName) || string.IsNullOrWhiteSpace(firstName))
+            using BorrowingForm form = new(_borrowingService, _scannedBook);
+            if (form.ShowDialog(FindForm()) == DialogResult.OK)
             {
-                MessageBox.Show(this, "Please enter Student No., Last Name, and First Name.", "Borrower Details Required", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                txtStudentNo.Focus();
-                return;
+                SetRequestStatusStage(hasBook: true, submittedPendingAdmin: true);
+                SetBorrowButton(enabled: false, text: "Request pending review");
             }
-
-            if (_currentBook.AvailableCopies <= 0)
-            {
-                MessageBox.Show(this, $"\"{_currentBook.Title}\" currently has 0 available copies.", "Unavailable", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
-
-            SetRequestStatusStage(hasBook: true, submittedPendingAdmin: true);
-            SetBorrowButton(enabled: false, text: "Pending admin approval");
-
-            var submission = new BorrowRequestSubmission(
-                _currentBook, _currentCode, studentNo, lastName, firstName, "Pending admin approval");
-            BorrowRequestSubmitted?.Invoke(this, submission);
-
-            MessageBox.Show(
-                this,
-                $"Borrow request submitted for \"{_currentBook.Title}\" ({firstName} {lastName} · {studentNo}).\n\nStatus: Pending admin approval. A librarian must approve it before the loan is finalized.",
-                "Borrow Request Submitted",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Information);
         }
 
         // ───────────────────────── Scan result ─────────────────────────
 
-        private void ApplyParsedScan(string? rawInput)
+        private async void ApplyParsedScan(string? rawInput)
         {
             ScanInputResult result = ScanParser.Parse(rawInput);
 
@@ -429,56 +400,78 @@ namespace BOOKLAT.UI.Scan
 
             if (!result.IsValid) return;
 
+            int requestId = ++_scanLookupVersion;
             _currentCode = result.NormalizedCode;
             SetManualEntryMode(isManual: false);
-
-            // The scanned code is shown here, and only here.
             lblBannerHeadline.Font = BooklatTheme.PageTitleFont;
             lblBannerHeadline.Text = result.NormalizedCode;
+            lblBannerSub.Text = "Looking up the scanned code in the catalog...";
 
-            string digitsOnly = new string(result.NormalizedCode.Where(char.IsDigit).ToArray());
-            BookDisplayItem? matchedBook = SampleUiData.GetCatalogBooks().FirstOrDefault(b =>
+            try
             {
-                string bookDigits = new string((b.Isbn ?? string.Empty).Where(char.IsDigit).ToArray());
-                return (!string.IsNullOrEmpty(digitsOnly) && !string.IsNullOrEmpty(bookDigits) &&
-                        string.Equals(digitsOnly, bookDigits, StringComparison.OrdinalIgnoreCase)) ||
-                       string.Equals(b.Isbn?.Trim(), result.NormalizedCode, StringComparison.OrdinalIgnoreCase);
-            });
+                ScannedBookDto? scannedBook = await _borrowingService.LookupBookByScanCodeAsync(result.NormalizedCode);
+                if (requestId != _scanLookupVersion || IsDisposed) return;
 
-            _currentBook = matchedBook;
+                _scannedBook = scannedBook;
+                _currentBook = scannedBook is null ? null : new BookDisplayItem(
+                    scannedBook.Isbn,
+                    scannedBook.Title,
+                    scannedBook.Author,
+                    scannedBook.SectionName,
+                    scannedBook.TotalCopies,
+                    scannedBook.AvailableCopies,
+                    scannedBook.ReturnPendingCopies,
+                    scannedBook.ShelfOrRemarks);
 
-            if (matchedBook != null)
-            {
-                string section = string.IsNullOrWhiteSpace(matchedBook.SectionName) ? "Circulation" : matchedBook.SectionName.Trim();
+                if (_currentBook is not null && scannedBook is not null)
+                {
+                    string section = string.IsNullOrWhiteSpace(scannedBook.SectionName) ? "Circulation" : scannedBook.SectionName.Trim();
+                    lblLccTag.Text = section.ToUpperInvariant();
+                    lblBookTitle.Text = scannedBook.Title;
+                    lblBookAuthor.Text = scannedBook.Author;
+                    lblSynopsisBody.Text = string.IsNullOrWhiteSpace(scannedBook.Synopsis)
+                        ? "No synopsis is available for this title."
+                        : scannedBook.Synopsis;
 
-                lblLccTag.Text = section.ToUpperInvariant();
-                lblBookTitle.Text = matchedBook.Title;
-                lblBookAuthor.Text = matchedBook.Author;
-                lblSynopsisBody.Text = SampleUiData.GetSynopsis(matchedBook);
-
-                UpdateAvailabilityVisuals(matchedBook);
-                UpdateBorrowRulesForSection(section);
-                ApplyCoverFromBook(matchedBook);
-                SetDetailsButton(true);
-                SetLocateButton(true);
-                SetRequestStatusStage(hasBook: true, submittedPendingAdmin: false);
+                    UpdateAvailabilityVisuals(_currentBook);
+                    UpdateBorrowRulesForSection(section);
+                    ApplyCoverFromBook(_currentBook);
+                    SetDetailsButton(true);
+                    SetLocateButton(true);
+                    SetRequestStatusStage(hasBook: true, submittedPendingAdmin: false);
+                    lblBannerSub.Text = "Book details loaded from the library catalog.";
+                }
+                else
+                {
+                    lblLccTag.Text = result.ScanKind.ToUpperInvariant();
+                    lblBookTitle.Text = "Not in the catalog";
+                    lblBookAuthor.Text = "No book matches this code";
+                    lblSynopsisBody.Text = "No matching active book was found in the database catalog.";
+                    lblAvailabilityBanner.Text = "Unlisted";
+                    lblAvailabilityBanner.BackColor = BooklatTheme.SurfaceSubtle;
+                    lblAvailabilityBanner.ForeColor = BooklatTheme.TextSecondary;
+                    lblCopiesHint.Text = "Not in the catalog";
+                    SetBorrowButton(false, "Open borrowing form");
+                    SetDetailsButton(false);
+                    SetLocateButton(false);
+                    ApplyCoverFromBook(null);
+                    SetRequestStatusStage(hasBook: false, submittedPendingAdmin: false);
+                }
             }
-            else
+            catch (Exception ex)
             {
-                lblLccTag.Text = result.ScanKind.ToUpperInvariant();
-                lblBookTitle.Text = "Not in the catalog";
-                lblBookAuthor.Text = "No book matches this code";
-                lblSynopsisBody.Text = "No matching book was found in the sample catalog for this code.";
-
-                lblAvailabilityBanner.Text = "Unlisted";
-                lblAvailabilityBanner.BackColor = BooklatTheme.SurfaceSubtle;
-                lblAvailabilityBanner.ForeColor = BooklatTheme.TextSecondary;
-                lblCopiesHint.Text = "Not in the catalog";
-                SetBorrowButton(false, "Borrow this book");
+                if (requestId != _scanLookupVersion || IsDisposed) return;
+                _scannedBook = null;
+                _currentBook = null;
+                SetBorrowButton(false, "Open borrowing form");
                 SetDetailsButton(false);
                 SetLocateButton(false);
-                ApplyCoverFromBook(null);
-                SetRequestStatusStage(hasBook: false, submittedPendingAdmin: false);
+                lblScannerStatus.Text = "●  CATALOG ERROR";
+                lblScannerStatus.ForeColor = Color.FromArgb(254, 202, 202);
+                lblBannerSub.Text = $"Unable to look up this code: {ex.Message}";
+                lblBookTitle.Text = "Catalog unavailable";
+                lblBookAuthor.Text = string.Empty;
+                lblSynopsisBody.Text = "The catalog lookup failed. Check the database connection and try again.";
             }
 
             pbBookCover.Invalidate();
@@ -496,15 +489,15 @@ namespace BOOKLAT.UI.Scan
                 lblAvailabilityBanner.BackColor = lastCopy ? Color.FromArgb(254, 243, 199) : Color.FromArgb(222, 245, 231);
                 lblAvailabilityBanner.ForeColor = lastCopy ? BooklatTheme.Primary : BooklatTheme.Success;
                 lblCopiesHint.Text = $"{available} of {total} copies on the shelf";
-                SetBorrowButton(true, lastCopy ? "Borrow the last copy" : "Borrow this book");
+                SetBorrowButton(true, lastCopy ? "Borrow the last copy" : "Open borrowing form");
             }
             else
             {
-                lblAvailabilityBanner.Text = "Unavailable";
+                lblAvailabilityBanner.Text = book.ReturnPendingCopies > 0 ? "Return pending" : "Unavailable";
                 lblAvailabilityBanner.BackColor = Color.FromArgb(254, 226, 226);
                 lblAvailabilityBanner.ForeColor = BooklatTheme.Danger;
                 lblCopiesHint.Text = $"0 of {total} copies on the shelf";
-                SetBorrowButton(false, "Borrow this book");
+                SetBorrowButton(true, "Join queue / Request");
             }
         }
 
@@ -515,22 +508,22 @@ namespace BOOKLAT.UI.Scan
                 : "Circulation books are lent for 5 days.";
 
             lblBorrowRulesSummary.Text =
-                $"{limit} Teacher accounts have no time limit. " +
-                "Your request goes to a librarian and shows as Pending admin approval.";
+                $"{limit} Submit a request for librarian review, or join the queue if no copies are available.";
         }
 
         private void SetRequestStatusStage(bool hasBook, bool submittedPendingAdmin)
         {
-            bool submittedOn = hasBook || submittedPendingAdmin;
-
-            lblStepSubmitted.BackColor = submittedOn ? Color.FromArgb(222, 245, 231) : BooklatTheme.SurfaceSubtle;
-            lblStepSubmitted.ForeColor = submittedOn ? BooklatTheme.Success : BooklatTheme.TextSecondary;
-
-            lblStepPendingAdmin.BackColor = submittedPendingAdmin ? BooklatTheme.AccentGold : BooklatTheme.SurfaceSubtle;
-            lblStepPendingAdmin.ForeColor = submittedPendingAdmin ? BooklatTheme.Primary : BooklatTheme.TextSecondary;
-
-            lblStepApproved.BackColor = BooklatTheme.SurfaceSubtle;
-            lblStepApproved.ForeColor = BooklatTheme.TextSecondary;
+            lblStepSubmitted.Text = submittedPendingAdmin
+                ? "Request submitted · Pending review"
+                : hasBook ? "Ready to request" : "Scan a book to begin";
+            lblStepSubmitted.BackColor = submittedPendingAdmin
+                ? Color.FromArgb(222, 245, 231)
+                : BooklatTheme.SurfaceSubtle;
+            lblStepSubmitted.ForeColor = submittedPendingAdmin
+                ? BooklatTheme.Success
+                : BooklatTheme.TextSecondary;
+            lblStepPendingAdmin.Visible = false;
+            lblStepApproved.Visible = false;
         }
 
         private void ApplyCoverFromBook(BookDisplayItem? book)
@@ -551,7 +544,9 @@ namespace BOOKLAT.UI.Scan
 
         private void ResetBookDetailsDisplay()
         {
+            _scanLookupVersion++;
             _currentBook = null;
+            _scannedBook = null;
             _currentCode = string.Empty;
 
             lblLccTag.Text = "SECTION";

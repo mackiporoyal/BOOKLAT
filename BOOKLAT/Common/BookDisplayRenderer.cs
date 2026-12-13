@@ -18,7 +18,10 @@ namespace BOOKLAT.UI.Common
         int TotalCopies,
         int AvailableCopies,
         int ReturnPendingCopies,
-        string ShelfOrRemarks);
+        string ShelfOrRemarks,
+        int Pages = 0,
+        string Publisher = "",
+        int YearPublished = 0);
 
     public readonly record struct BookStatusPresentation(
         string Label,

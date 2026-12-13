@@ -48,6 +48,12 @@ namespace BOOKLAT.UI
         private readonly BrowseCatalogService _catalogService = new();
         private readonly Panel _pnlBorrowRulesBar;
         private readonly SegmentedPillToggle _scopeToggle;
+        private readonly Button _btnCatalogTree = new();
+        private readonly DataGridView _catalogTreeGrid = new();
+        private readonly HashSet<string> _collapsedCatalogGroups = new(StringComparer.OrdinalIgnoreCase);
+        private bool _showCatalogTreeGrid;
+
+        private sealed record CatalogTreeGroup(string Name);
 
         private List<BookDisplayItem> _books = new();
         private List<BrowseThesisItemDto> _theses = new();
@@ -79,10 +85,17 @@ namespace BOOKLAT.UI
             btnResetFilters.Font = BooklatTheme.SmallBoldFont;
             StyleFilterButton(false);
 
+            _btnCatalogTree.Text = "Tree table";
+            _btnCatalogTree.Size = new Size(112, 38);
+            _btnCatalogTree.Font = BooklatTheme.SmallBoldFont;
+            _btnCatalogTree.Click += (_, _) => ToggleCatalogView();
+            BooklatTheme.ApplyButtonStyle(_btnCatalogTree, ButtonRole.Secondary);
+            pnlFilterBar.Controls.Add(_btnCatalogTree);
+
             _scopeToggle = new SegmentedPillToggle
             {
                 Segments = new[] { "All", "Books", "Theses" },
-                Size = new Size(300, 34),
+                Size = new Size(240, 32),
                 SelectedIndex = 0
             };
             _scopeToggle.SelectedIndexChanged += (_, _) =>
@@ -91,7 +104,7 @@ namespace BOOKLAT.UI
                 UpdateScopeControls();
                 RenderCatalog();
             };
-            Controls.Add(_scopeToggle);
+            pnlFilterBar.Controls.Add(_scopeToggle);
             _scopeToggle.BringToFront();
 
             // Replace legacy Designer strip with BorrowRulesBannerRenderer anchored below pnlCatalog
@@ -104,6 +117,9 @@ namespace BOOKLAT.UI
 
             BooklatTheme.ApplyCanvas(pnlCatalog);
             pnlCatalog.AutoScroll = true;
+            InitializeCatalogTreeGrid();
+            pnlCatalog.Controls.Add(_catalogTreeGrid);
+            _catalogTreeGrid.Visible = false;
 
             btnSearchCatalog.Click += (_, _) => { txtSearchCatalog.Focus(); RenderCatalog(); };
             btnUnifiedFilter.Click += (_, _) => OpenFilterDialog();
@@ -130,9 +146,9 @@ namespace BOOKLAT.UI
         {
             bool isThesesOnly = _activeScope == CatalogScope.Theses;
 
-            // Keep the toolbar controls in stable positions. Filters is the only control
-            // hidden for the Theses scope; Reset stays at the right edge in every scope.
+            // Keep the toolbar controls in stable positions; the tree table supports both books and theses.
             btnUnifiedFilter.Visible = !isThesesOnly;
+            _btnCatalogTree.Visible = true;
             LayoutSearchToolbar();
 
             txtSearchCatalog.PlaceholderText = _activeScope switch
@@ -198,21 +214,27 @@ namespace BOOKLAT.UI
             btnResetFilters.Location = new Point(resetLeft, top);
             btnResetFilters.Size = new Size(resetWidth, height);
 
-            int searchLeft;
+            int filterLeft = resetLeft;
             if (btnUnifiedFilter.Visible)
             {
-                int filterLeft = resetLeft - gap - filterWidth;
+                filterLeft = resetLeft - gap - filterWidth;
                 btnUnifiedFilter.Location = new Point(filterLeft, top);
                 btnUnifiedFilter.Size = new Size(filterWidth, height);
-                searchLeft = filterLeft - gap - searchWidth;
-            }
-            else
-            {
-                searchLeft = resetLeft - gap - searchWidth;
             }
 
+            int treeLeft = (_btnCatalogTree.Visible ? filterLeft : resetLeft) - gap - _btnCatalogTree.Width;
+            if (_btnCatalogTree.Visible)
+            {
+                _btnCatalogTree.Location = new Point(treeLeft, top);
+            }
+
+            int searchLeft = (_btnCatalogTree.Visible ? treeLeft : filterLeft) - gap - searchWidth;
             btnSearchCatalog.Location = new Point(searchLeft, top);
             btnSearchCatalog.Size = new Size(searchWidth, height);
+
+            int scopeLeft = Math.Max(sideMargin, filterLeft + (filterWidth - _scopeToggle.Width) / 2);
+            _scopeToggle.Location = new Point(scopeLeft, 60);
+            _scopeToggle.BringToFront();
 
             pnlSearchBox.Location = new Point(sideMargin, top);
             pnlSearchBox.Size = new Size(
@@ -244,7 +266,10 @@ namespace BOOKLAT.UI
                     b.AvailableCopies,
                     b.TotalCopies,
                     0,
-                    b.CategoryName)).ToList();
+                    b.CategoryName,
+                    b.Pages,
+                    b.Publisher,
+                    b.YearPublished)).ToList();
 
                 _theses = snapshot.Theses.ToList();
             }
@@ -256,6 +281,148 @@ namespace BOOKLAT.UI
                     "Browse Catalog",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Warning);
+            }
+        }
+
+        private void ToggleCatalogView()
+        {
+            _showCatalogTreeGrid = !_showCatalogTreeGrid;
+            _btnCatalogTree.Text = _showCatalogTreeGrid ? "Card grid" : "Tree table";
+            RenderCatalog();
+        }
+
+        private void InitializeCatalogTreeGrid()
+        {
+            _catalogTreeGrid.AllowUserToAddRows = false;
+            _catalogTreeGrid.AllowUserToDeleteRows = false;
+            _catalogTreeGrid.AllowUserToResizeRows = false;
+            _catalogTreeGrid.AutoGenerateColumns = false;
+            _catalogTreeGrid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            _catalogTreeGrid.BackgroundColor = Color.White;
+            _catalogTreeGrid.BorderStyle = BorderStyle.None;
+            _catalogTreeGrid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
+            _catalogTreeGrid.ColumnHeadersHeight = 38;
+            _catalogTreeGrid.EnableHeadersVisualStyles = false;
+            _catalogTreeGrid.GridColor = BooklatTheme.BorderWarm;
+            _catalogTreeGrid.ReadOnly = true;
+            _catalogTreeGrid.RowHeadersVisible = false;
+            _catalogTreeGrid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            _catalogTreeGrid.MultiSelect = false;
+            _catalogTreeGrid.DefaultCellStyle.Font = BooklatTheme.SmallFont;
+            _catalogTreeGrid.DefaultCellStyle.ForeColor = BooklatTheme.Primary;
+            _catalogTreeGrid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(224, 234, 250);
+            _catalogTreeGrid.DefaultCellStyle.SelectionForeColor = BooklatTheme.Primary;
+            _catalogTreeGrid.ColumnHeadersDefaultCellStyle.BackColor = BooklatTheme.Primary;
+            _catalogTreeGrid.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
+            _catalogTreeGrid.ColumnHeadersDefaultCellStyle.Font = BooklatTheme.SmallBoldFont;
+            _catalogTreeGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "title", HeaderText = "Title / tree", FillWeight = 175 });
+            _catalogTreeGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "author", HeaderText = "Author", FillWeight = 110 });
+            _catalogTreeGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "isbn", HeaderText = "ISBN / QR", FillWeight = 90 });
+            _catalogTreeGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "publisher", HeaderText = "Publisher", FillWeight = 90 });
+            _catalogTreeGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "year", HeaderText = "Year", FillWeight = 45 });
+            _catalogTreeGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "pages", HeaderText = "Pages", FillWeight = 45 });
+            _catalogTreeGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "category", HeaderText = "Category / type", FillWeight = 85 });
+            _catalogTreeGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "availability", HeaderText = "Available", FillWeight = 55 });
+            _catalogTreeGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "copies", HeaderText = "Total copies", FillWeight = 55 });
+            _catalogTreeGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "location", HeaderText = "Section", FillWeight = 75 });
+            _catalogTreeGrid.CellClick += CatalogTreeGrid_CellClick;
+            _catalogTreeGrid.CellDoubleClick += CatalogTreeGrid_CellDoubleClick;
+        }
+
+        private void CatalogTreeGrid_CellClick(object? sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0 || _catalogTreeGrid.Rows[e.RowIndex].Tag is not CatalogTreeGroup group) return;
+
+            if (!_collapsedCatalogGroups.Add(group.Name))
+            {
+                _collapsedCatalogGroups.Remove(group.Name);
+            }
+            RenderCatalog();
+        }
+
+        private void CatalogTreeGrid_CellDoubleClick(object? sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0 || _catalogTreeGrid.Rows[e.RowIndex].Tag is not BookDisplayItem book) return;
+            _selectedBook = book;
+            BookSelected?.Invoke(this, book);
+        }
+
+        private void RenderCatalogTreeGrid(
+            IReadOnlyList<BookDisplayItem> books,
+            IReadOnlyList<BrowseThesisItemDto> theses)
+        {
+            _catalogTreeGrid.Rows.Clear();
+            _catalogTreeGrid.Dock = DockStyle.Fill;
+            _catalogTreeGrid.DefaultCellStyle.WrapMode = DataGridViewTriState.False;
+            _catalogTreeGrid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.None;
+
+            foreach (IGrouping<string, BookDisplayItem> section in books
+                .OrderBy(book => book.Title, StringComparer.OrdinalIgnoreCase)
+                .GroupBy(book => string.IsNullOrWhiteSpace(book.SectionName) ? "General" : book.SectionName.Trim(), StringComparer.OrdinalIgnoreCase)
+                .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase))
+            {
+                AddCatalogTreeGroup(section.Key, section);
+            }
+
+            if (theses.Count > 0)
+            {
+                IEnumerable<BookDisplayItem> thesisItems = theses.Select(thesis => new BookDisplayItem(
+                    thesis.QrCodeValue,
+                    thesis.Title,
+                    "Thesis Archive",
+                    "Thesis Archive",
+                    0,
+                    0,
+                    0,
+                    thesis.Abstract));
+                AddCatalogTreeGroup("Thesis Archive (QR Only)", thesisItems);
+            }
+
+            if (_catalogTreeGrid.Rows.Count == 0)
+            {
+                _catalogTreeGrid.Rows.Add("No matching titles", string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);
+            }
+
+            _catalogTreeGrid.Visible = true;
+            _catalogTreeGrid.BringToFront();
+        }
+
+        private void AddCatalogTreeGroup(string groupName, IEnumerable<BookDisplayItem> books)
+        {
+            bool collapsed = _collapsedCatalogGroups.Contains(groupName);
+            int groupRowIndex = _catalogTreeGrid.Rows.Add(
+                $"{(collapsed ? "+" : "−")}  {groupName}",
+                string.Empty,
+                string.Empty,
+                string.Empty,
+                string.Empty,
+                string.Empty,
+                string.Empty,
+                string.Empty,
+                string.Empty,
+                string.Empty);
+            DataGridViewRow groupRow = _catalogTreeGrid.Rows[groupRowIndex];
+            groupRow.Tag = new CatalogTreeGroup(groupName);
+            groupRow.DefaultCellStyle.BackColor = Color.FromArgb(238, 242, 248);
+            groupRow.DefaultCellStyle.Font = BooklatTheme.SmallBoldFont;
+            groupRow.DefaultCellStyle.ForeColor = BooklatTheme.Primary;
+
+            if (collapsed) return;
+
+            foreach (BookDisplayItem book in books)
+            {
+                int rowIndex = _catalogTreeGrid.Rows.Add(
+                    $"    └ {book.Title}",
+                    book.Author,
+                    book.Isbn,
+                    book.Publisher,
+                    book.YearPublished > 0 ? book.YearPublished.ToString() : "—",
+                    book.Pages > 0 ? book.Pages.ToString() : "—",
+                    book.SectionName == "Thesis Archive" ? "Thesis" : book.ShelfOrRemarks,
+                    book.AvailableCopies.ToString(),
+                    book.TotalCopies.ToString(),
+                    book.SectionName);
+                _catalogTreeGrid.Rows[rowIndex].Tag = book;
             }
         }
 
@@ -398,12 +565,23 @@ namespace BOOKLAT.UI
 
             pnlCatalog.SuspendLayout();
             pnlCatalog.AutoScrollPosition = Point.Empty;
-            pnlCatalog.Controls.Clear();
+            foreach (Control control in pnlCatalog.Controls.Cast<Control>().Where(control => control != _catalogTreeGrid).ToList())
+            {
+                pnlCatalog.Controls.Remove(control);
+            }
+            _catalogTreeGrid.Visible = _showCatalogTreeGrid;
 
             List<BookDisplayItem> bookMatches = GetFilteredBooks();
             List<BrowseThesisItemDto> thesisMatches = GetFilteredTheses();
             int totalMatches = bookMatches.Count + thesisMatches.Count;
             lblResultsCount.Text = $"{totalMatches} {(totalMatches == 1 ? "title" : "titles")}";
+
+            if (_showCatalogTreeGrid)
+            {
+                RenderCatalogTreeGrid(bookMatches, thesisMatches);
+                pnlCatalog.ResumeLayout(true);
+                return;
+            }
 
             if (totalMatches == 0)
             {

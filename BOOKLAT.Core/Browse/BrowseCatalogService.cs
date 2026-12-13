@@ -24,7 +24,10 @@ namespace BOOKLAT.Core.Browse
         string SectionName,
         string CategoryName,
         int AvailableCopies,
-        int TotalCopies)
+        int TotalCopies,
+        int Pages = 0,
+        string Publisher = "",
+        int YearPublished = 0)
     {
         public bool IsAvailable => AvailableCopies > 0;
     }
@@ -67,6 +70,9 @@ namespace BOOKLAT.Core.Browse
                     b.Isbn,
                     b.Title,
                     b.Author,
+                    b.Pages,
+                    b.Publisher,
+                    b.YearPublished,
                     CategoryName = b.Category != null ? b.Category.CategoryName : "General",
                     Copies = b.Copies.Select(c => new
                     {
@@ -92,7 +98,10 @@ namespace BOOKLAT.Core.Browse
                     sectionName,
                     b.CategoryName,
                     availableCopies,
-                    totalCopies));
+                    totalCopies,
+                    b.Pages,
+                    b.Publisher,
+                    b.YearPublished));
             }
 
             var rawTheses = await db.Theses

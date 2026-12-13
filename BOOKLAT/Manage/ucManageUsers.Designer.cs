@@ -224,7 +224,7 @@ namespace BOOKLAT.UI.Manage
             txtSearchUser.Font = new Font("Segoe UI", 9.75F);
             txtSearchUser.Location = new Point(28, 108);
             txtSearchUser.Name = "txtSearchUser";
-            txtSearchUser.PlaceholderText = "Search ID No. or Name (e.g. 2026-00123, Maria Santos)";
+            txtSearchUser.PlaceholderText = "Search ID No. or Name (e.g. 02000123456, Maria Santos)";
             txtSearchUser.Size = new Size(640, 30);
 
             btnSearchUser.Anchor = AnchorStyles.Top | AnchorStyles.Right;
@@ -279,7 +279,7 @@ namespace BOOKLAT.UI.Manage
             lblUserSubInfo.ForeColor = capColor;
             lblUserSubInfo.Location = new Point(18, 60);
             lblUserSubInfo.Name = "lblUserSubInfo";
-            lblUserSubInfo.Text = "2026-00123 · juan@email.com";
+            lblUserSubInfo.Text = "02000123456 · juan@email.com";
 
             lblRoleStatusCaption.AutoSize = true;
             lblRoleStatusCaption.Font = capFont;
@@ -534,7 +534,7 @@ namespace BOOKLAT.UI.Manage
             lblDeactivateTargetInfo.Location = new Point(18, 136);
             lblDeactivateTargetInfo.MaximumSize = new Size(266, 0);
             lblDeactivateTargetInfo.Name = "lblDeactivateTargetInfo";
-            lblDeactivateTargetInfo.Text = "Juan Dela Cruz (2026-00123) · Registered";
+            lblDeactivateTargetInfo.Text = "Juan Dela Cruz (02000123456) · Registered";
 
             pnlDeactivateMetrics.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             pnlDeactivateMetrics.BackColor = softTint;

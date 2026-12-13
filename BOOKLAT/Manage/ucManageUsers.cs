@@ -185,7 +185,7 @@ namespace BOOKLAT.UI.Manage
             _users.AddRange(new[]
             {
                 new SampleUserRecord(
-                    IdNo: "2026-00123",
+                    IdNo: "02000123456",
                     FirstName: "Juan",
                     LastName: "Dela Cruz",
                     Email: "juan@email.com",

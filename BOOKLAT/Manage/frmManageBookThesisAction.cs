@@ -532,7 +532,7 @@ namespace BOOKLAT.UI.Manage
             _txtTitle = BooklatPopupTheme.Input(20, 68, 452);
             _txtTitle.Text = existing?.Title ?? string.Empty;
 
-            _txtCode = BooklatPopupTheme.Input(20, 122, 180, placeholder: "THS-2026-001");
+            _txtCode = BooklatPopupTheme.Input(20, 122, 180, placeholder: "THS-0001");
             _txtCode.Text = existing?.Identifier ?? string.Empty;
 
             _numYear = new NumericUpDown
@@ -559,11 +559,11 @@ namespace BOOKLAT.UI.Manage
             _cmbStatus.SelectedItem = existing?.Status ?? "Available";
             if (_cmbStatus.SelectedIndex < 0) _cmbStatus.SelectedIndex = 0;
 
-            _txtAbstract = BooklatPopupTheme.Input(20, 176, 452, 54, multiline: true);
+            _txtAbstract = BooklatPopupTheme.Input(20, 122, 452, 74, multiline: true);
             _txtAbstract.Text = existing?.Synopsis ?? string.Empty;
 
             _selectedFile = existing?.FileLink;
-            var btnUpload = BooklatPopupTheme.OutlineButton("Upload file", 20, 240, 150, 34);
+            var btnUpload = BooklatPopupTheme.OutlineButton("Upload file", 20, 210, 150, 34);
             _lblFileStatus = new Label
             {
                 Text = string.IsNullOrWhiteSpace(_selectedFile) ? "No file_link attached yet." : _selectedFile,
@@ -571,7 +571,7 @@ namespace BOOKLAT.UI.Manage
                 ForeColor = string.IsNullOrWhiteSpace(_selectedFile) ? BooklatPopupTheme.Muted : Color.FromArgb(22, 128, 61),
                 AutoSize = true,
                 MaximumSize = new Size(290, 0),
-                Location = new Point(180, 248)
+                Location = new Point(180, 218)
             };
 
             btnUpload.Click += (_, _) =>
@@ -589,7 +589,7 @@ namespace BOOKLAT.UI.Manage
                 }
             };
 
-            var btnSave = BooklatPopupTheme.PrimaryButton(isEdit ? "Save changes" : "Save thesis", 20, 304, 148, 38);
+            var btnSave = BooklatPopupTheme.PrimaryButton(isEdit ? "Save changes" : "Save thesis", 20, 264, 148, 38);
             btnSave.Click += (_, _) =>
             {
                 if (string.IsNullOrWhiteSpace(_txtTitle.Text))
@@ -616,13 +616,7 @@ namespace BOOKLAT.UI.Manage
                 lblHeader,
                 BooklatPopupTheme.Caption("TITLE", 20, 50),
                 _txtTitle,
-                BooklatPopupTheme.Caption("ARCHIVE CODE", 20, 104),
-                _txtCode,
-                BooklatPopupTheme.Caption("YEAR", 212, 104),
-                _numYear,
-                BooklatPopupTheme.Caption("IS_ACTIVE / STATUS", 332, 104),
-                _cmbStatus,
-                BooklatPopupTheme.Caption("ABSTRACT", 20, 158),
+                BooklatPopupTheme.Caption("ABSTRACT", 20, 104),
                 _txtAbstract,
                 btnUpload,
                 _lblFileStatus,

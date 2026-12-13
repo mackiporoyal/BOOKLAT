@@ -130,6 +130,7 @@ namespace BOOKLAT.UI
         public void openReturn()
         {
             SetActiveNavButton(btnReturn);
+            _returnView ??= new ucReturn(new BOOKLAT.Core.Return.ReturnService()) { Dock = DockStyle.Fill };
             ShowView(ref _returnView);
         }
 

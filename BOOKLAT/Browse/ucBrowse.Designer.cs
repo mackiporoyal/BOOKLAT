@@ -85,7 +85,7 @@ namespace BOOKLAT.UI
             pnlFilterBar.Controls.Add(pnlSearchBox);
             pnlFilterBar.Location = new Point(28, 94);
             pnlFilterBar.Name = "pnlFilterBar";
-            pnlFilterBar.Size = new Size(1000, 62);
+            pnlFilterBar.Size = new Size(1000, 104);
             pnlFilterBar.TabIndex = 1;
             pnlFilterBar.Paint += WarmBorder_Paint;
             // 

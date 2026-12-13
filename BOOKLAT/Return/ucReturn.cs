@@ -3,10 +3,9 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
-using System.Text.RegularExpressions;
-using System.Threading;
-using System.Threading.Tasks;
 using System.Windows.Forms;
+using BOOKLAT.Core.Return;
+using BOOKLAT.Models;
 using BOOKLAT.UI.Common;
 using BOOKLAT.UI.Styling;
 
@@ -28,23 +27,11 @@ namespace BOOKLAT.UI.Return
         DateTime Date,
         string? Reason = null);
 
-    public sealed record ReturnRequestSubmission(
-        string StudentNo,
-        IReadOnlyList<ReturnLoanItem> Loans,
-        string Note);
-
     public partial class ucReturn : UserControl
     {
-        private sealed record SampleLookupResult(
-            string StudentName,
-            IReadOnlyList<ReturnLoanItem> Loans,
-            IReadOnlyList<ReturnHistoryItem> History);
+        private const string LookupPrompt = "Enter the borrower's ID, then press Look up.";
 
-        private const string LookupPrompt = "Enter borrower ID (11 digits, e.g., 02000123456), then press Look up.";
-
-        // 11 digits, e.g. 02000123456
-        private static readonly Regex StudentNoPattern = new(@"^\d{11}$", RegexOptions.Compiled);
-
+        private readonly ReturnService _returnService;
         private readonly List<ReturnLoanItem> _loans = new();
         private readonly List<ReturnHistoryItem> _history = new();
         private readonly HashSet<string> _selected = new(StringComparer.OrdinalIgnoreCase);
@@ -55,14 +42,14 @@ namespace BOOKLAT.UI.Return
         private bool _isLoadingLookup;
         private int _lookupVersion;
 
-        /// <summary>Raised on a valid Look up. Handle it to load real data with SetLoans / SetHistory.</summary>
-        public event EventHandler<string>? LoansLookupRequested;
-
-        /// <summary>Raised when the borrower submits one or more return requests.</summary>
-        public event EventHandler<ReturnRequestSubmission>? ReturnRequestSubmitted;
-
         public ucReturn()
+            : this(new ReturnService())
         {
+        }
+
+        public ucReturn(ReturnService returnService)
+        {
+            _returnService = returnService ?? throw new ArgumentNullException(nameof(returnService));
             InitializeComponent();
             txtStudentNo.KeyPress += txtStudentNo_KeyPress;
             txtStudentNo.TextChanged += txtStudentNo_TextChanged;
@@ -283,12 +270,11 @@ namespace BOOKLAT.UI.Return
                 DataGridViewRow row = dgvLoans.Rows[index];
                 row.Tag = loan;
                 row.Cells[colState.Index].Style.ForeColor = stateColor;
+                row.Cells[colSelect.Index].ReadOnly = true;
 
                 if (loan.ReturnPending)
                 {
-                    // Keep the checkbox cell (the column needs a bool) but make it read-only;
-                    // CellPainting hides the box itself.
-                    row.Cells[colSelect.Index].ReadOnly = true;
+                    // Keep the checkbox cell (the column needs a bool) but hide it for pending returns.
                     row.DefaultCellStyle.ForeColor = BooklatTheme.TextSecondary;
                     row.Cells[colState.Index].Style.BackColor = BooklatTheme.AccentGold;
                     row.Cells[colState.Index].Style.ForeColor = BooklatTheme.Primary;
@@ -337,11 +323,13 @@ namespace BOOKLAT.UI.Return
         {
             int count = SelectedLoans().Count;
 
+            bool hasEligibleLoan = _loans.Any(loan => !loan.ReturnPending);
             btnSubmitReturn.Text = count switch
             {
-                0 => "Select a book to return",
                 1 => "Submit return request (1 book)",
-                _ => $"Submit return request ({count} books)"
+                > 1 => $"Submit return request ({count} books)",
+                _ when _loans.Count > 0 && !hasEligibleLoan => "Return request already pending",
+                _ => "Select a book to return"
             };
 
             bool enabled = count > 0;
@@ -410,7 +398,6 @@ namespace BOOKLAT.UI.Return
 
         private void txtStudentNo_KeyPress(object? sender, KeyPressEventArgs e)
         {
-            // digits only
             if (!char.IsControl(e.KeyChar) && !char.IsDigit(e.KeyChar))
             {
                 e.Handled = true;
@@ -441,11 +428,11 @@ namespace BOOKLAT.UI.Return
 
             string studentNo = txtStudentNo.Text.Trim();
 
-            if (!StudentNoPattern.IsMatch(studentNo))
+            if (studentNo.Length != 11 || studentNo.Any(character => !char.IsDigit(character)))
             {
                 ResetLookup();
                 lblStudentSummary.ForeColor = BooklatTheme.Danger;
-                lblStudentSummary.Text = "Borrower ID must be 11 digits, e.g., 02000123456.";
+                lblStudentSummary.Text = "Borrower ID must be exactly 11 digits, e.g., 02000123456.";
                 txtStudentNo.Focus();
                 return;
             }
@@ -455,37 +442,35 @@ namespace BOOKLAT.UI.Return
 
             try
             {
-                if (LoansLookupRequested != null)
-                {
-                    _lookedUpNo = studentNo;
-                    await Task.Run(() =>
-                    {
-                        if (!IsDisposed && IsHandleCreated)
-                        {
-                            BeginInvoke(() =>
-                            {
-                                if (requestId == _lookupVersion && !IsDisposed)
-                                {
-                                    LoansLookupRequested.Invoke(this, studentNo);
-                                }
-                            });
-                        }
-                    });
-                }
-                else
-                {
-                    SampleLookupResult sample = await Task.Run(() =>
-                    {
-                        Thread.Sleep(450);
-                        return BuildSampleData();
-                    });
+                ReturnLookupResult result = await _returnService.LookupBorrowerReturnsAsync(studentNo);
+                if (requestId != _lookupVersion || IsDisposed) return;
 
-                    if (requestId != _lookupVersion || IsDisposed) return;
-
-                    _lookedUpNo = studentNo;
-                    SetLoans(sample.StudentName, sample.Loans);
-                    SetHistory(sample.History);
+                if (!result.BorrowerFound)
+                {
+                    ResetLookup();
+                    lblStudentSummary.ForeColor = BooklatTheme.Danger;
+                    lblStudentSummary.Text = "No borrower was found with that ID.";
+                    return;
                 }
+
+                _lookedUpNo = result.BorrowerId;
+                SetLoans(result.BorrowerName, result.Loans.Select(loan => new ReturnLoanItem(
+                    loan.Title,
+                    loan.AccessionNumber,
+                    loan.SectionName,
+                    loan.DueDate,
+                    loan.Isbn,
+                    string.Equals(loan.Status, BorrowTransactionStatuses.ReturnPending, StringComparison.OrdinalIgnoreCase))));
+                SetHistory(result.History.Select(item => new ReturnHistoryItem(
+                    item.Title,
+                    item.Status switch
+                    {
+                        BorrowTransactionStatuses.Returned => ReturnRequestState.Returned,
+                        BorrowTransactionStatuses.Rejected => ReturnRequestState.Rejected,
+                        _ => ReturnRequestState.Pending
+                    },
+                    item.Date,
+                    item.RejectReason)));
             }
             catch (Exception ex)
             {
@@ -529,16 +514,18 @@ namespace BOOKLAT.UI.Return
             UpdateSubmitState();
         }
 
-        /// <summary>Clicking anywhere on a row toggles its checkbox.</summary>
+        /// <summary>Clicking a selectable checkbox or its row toggles the return selection.</summary>
         private void dgvLoans_CellClick(object? sender, DataGridViewCellEventArgs e)
         {
-            if (e.RowIndex < 0 || e.ColumnIndex == colSelect.Index) return;
+            if (e.RowIndex < 0) return;
             if (dgvLoans.Rows[e.RowIndex].Tag is not ReturnLoanItem loan || loan.ReturnPending) return;
 
-            if (dgvLoans.Rows[e.RowIndex].Cells[colSelect.Index] is DataGridViewCheckBoxCell box)
-            {
-                box.Value = box.Value is not true;
-            }
+            DataGridViewCell cell = dgvLoans.Rows[e.RowIndex].Cells[colSelect.Index];
+            bool isChecked = cell.Value is true;
+            cell.Value = !isChecked;
+            if (isChecked) _selected.Remove(loan.Accession);
+            else _selected.Add(loan.Accession);
+            UpdateSubmitState();
         }
 
         /// <summary>Rows that already have a request show no checkbox at all.</summary>
@@ -555,15 +542,28 @@ namespace BOOKLAT.UI.Return
         private void dgvLoans_DataError(object? sender, DataGridViewDataErrorEventArgs e) => e.ThrowException = false;
         private void dgvHistory_DataError(object? sender, DataGridViewDataErrorEventArgs e) => e.ThrowException = false;
 
-        private void btnSubmitReturn_Click(object? sender, EventArgs e)
+        private async void btnSubmitReturn_Click(object? sender, EventArgs e)
         {
             List<ReturnLoanItem> chosen = SelectedLoans();
             if (chosen.Count == 0 || string.IsNullOrEmpty(_lookedUpNo)) return;
 
-            ReturnRequestSubmitted?.Invoke(this,
-                new ReturnRequestSubmission(_lookedUpNo, chosen, txtLibrarianNote.Text.Trim()));
+            btnSubmitReturn.Enabled = false;
+            try
+            {
+                await _returnService.SubmitReturnRequestAsync(
+                    _lookedUpNo,
+                    chosen.Select(loan => loan.Accession),
+                    txtLibrarianNote.Text.Trim());
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this,
+                    $"Unable to submit the return request: {ex.Message}",
+                    "Return request failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                UpdateSubmitState();
+                return;
+            }
 
-            // Each chosen book now has a request waiting for a librarian.
             for (int i = 0; i < _loans.Count; i++)
             {
                 if (chosen.Contains(_loans[i]))
@@ -585,26 +585,5 @@ namespace BOOKLAT.UI.Return
                 "Request submitted", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
-        // ───────────────────────── Sample data (remove when connected to the database) ─────────────────────────
-
-        private static SampleLookupResult BuildSampleData()
-        {
-            DateTime today = DateTime.Today;
-
-            return new SampleLookupResult(
-                "Juan Dela Cruz",
-                new[]
-                {
-                    new ReturnLoanItem("Physics for Scientists", "ACC-2026-0142", "Circulation", today.AddDays(-2)),
-                    new ReturnLoanItem("Database Systems",       "ACC-2026-0088", "Circulation", today.AddDays(2)),
-                    new ReturnLoanItem("Python Basics",          "ACC-2026-0201", "Filipiniana", today.AddDays(-1), ReturnPending: true)
-                },
-                new[]
-                {
-                    new ReturnHistoryItem("Database Systems", ReturnRequestState.Returned, today.AddDays(-9)),
-                    new ReturnHistoryItem("Python Basics",    ReturnRequestState.Returned, today.AddDays(-15)),
-                    new ReturnHistoryItem("Astronomy",        ReturnRequestState.Rejected, today.AddDays(-23), "Book not received")
-                });
-        }
     }
 }

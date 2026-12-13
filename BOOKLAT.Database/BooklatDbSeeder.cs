@@ -72,7 +72,7 @@ namespace BOOKLAT.Database
             // 4. Borrowers
             var studentOne = new Borrower
             {
-                Id = "2026-00123",
+                Id = "02000123456",
                 FirstName = "Juan",
                 LastName = "Dela Cruz",
                 Email = "juan.delacruz@sti.edu.ph",
@@ -85,7 +85,7 @@ namespace BOOKLAT.Database
 
             var studentTwo = new Borrower
             {
-                Id = "2026-00124",
+                Id = "02000123457",
                 FirstName = "Ana",
                 LastName = "Cruz",
                 Email = "ana.cruz@sti.edu.ph",
@@ -212,10 +212,10 @@ namespace BOOKLAT.Database
                 AccessionNumber = "ACC-2026-0143",
                 Isbn = cleanCode.Isbn,
                 SectionId = circulation.Id,
-                Status = "Available",
+                Status = BookCopyStatuses.Borrowed,
                 AcquisitionSource = "Donation",
                 Cost = 0.00m,
-                Remarks = "Shelf B-04"
+                Remarks = "Return demo loan"
             };
 
             var copyDiscretePending = new BookCopy
@@ -257,6 +257,16 @@ namespace BOOKLAT.Database
             await db.SaveChangesAsync(ct);
 
             // 7. Borrow Transactions (including ReturnPending & overdue examples)
+            var txActiveCleanCode = new BorrowTransaction
+            {
+                AccessionNumber = copyCleanCode1.AccessionNumber,
+                BorrowerId = studentOne.Id,
+                ProcessedByStaffId = librarian.Id,
+                BorrowedAt = seedNow.AddDays(-2),
+                DueDate = seedNow.AddDays(3),
+                Status = BorrowTransactionStatuses.Active
+            };
+
             var txPendingPhysics = new BorrowTransaction
             {
                 AccessionNumber = copyPhysicsPending.AccessionNumber,
@@ -266,7 +276,8 @@ namespace BOOKLAT.Database
                 DueDate = seedNow.AddDays(-2),
                 ReturnedAt = null,
                 ConditionOnReturn = null,
-                PenaltyFee = 20.00m
+                PenaltyFee = 20.00m,
+                Status = BorrowTransactionStatuses.ReturnPending
             };
 
             var txPendingDiscrete = new BorrowTransaction
@@ -278,10 +289,11 @@ namespace BOOKLAT.Database
                 DueDate = seedNow.AddDays(-3),
                 ReturnedAt = null,
                 ConditionOnReturn = null,
-                PenaltyFee = 30.00m
+                PenaltyFee = 30.00m,
+                Status = BorrowTransactionStatuses.ReturnPending
             };
 
-            db.BorrowTransactions.AddRange(txPendingPhysics, txPendingDiscrete);
+            db.BorrowTransactions.AddRange(txActiveCleanCode, txPendingPhysics, txPendingDiscrete);
             await db.SaveChangesAsync(ct);
 
             // 8. Fine record for overdue pending return

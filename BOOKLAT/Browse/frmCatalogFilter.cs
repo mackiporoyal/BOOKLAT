@@ -98,8 +98,8 @@ namespace BOOKLAT.UI.Browse
                 Location = new Point(14, 38),
                 Size = new Size(484, 222),
                 FlowDirection = FlowDirection.TopDown,
-                WrapContents = true,
-                AutoScroll = false
+                WrapContents = false,
+                AutoScroll = true
             };
             BooklatTheme.ApplySurface(lccFlow);
 
@@ -111,7 +111,8 @@ namespace BOOKLAT.UI.Browse
                     Tag = cat.Label,
                     Font = BooklatTheme.SmallFont,
                     ForeColor = BooklatTheme.TextPrimary,
-                    Size = new Size(236, 26),
+                    UseMnemonic = false,
+                    Size = new Size(452, 26),
                     Margin = new Padding(2, 1, 6, 1),
                     Checked = ResultSelection.SelectedLccLabels.Contains(cat.Label)
                 };

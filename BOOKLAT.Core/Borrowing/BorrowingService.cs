@@ -1,0 +1,236 @@
+#nullable enable
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using BOOKLAT.Database;
+using BOOKLAT.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace BOOKLAT.Core.Borrowing
+{
+    public sealed record ScannedBookDto(
+        string Isbn,
+        string Title,
+        string Author,
+        string Synopsis,
+        string SectionName,
+        int TotalCopies,
+        int AvailableCopies,
+        int ReturnPendingCopies,
+        string ShelfOrRemarks);
+
+    public sealed record BorrowRequestResult(
+        int QueuePosition,
+        bool IsAlreadyQueued);
+
+    public sealed record BorrowQueueStatus(
+        bool IsQueued,
+        bool IsNotified,
+        int QueuePosition);
+
+    public sealed class BorrowingService
+    {
+        private readonly Func<BooklatDbContext> _contextFactory;
+
+        public BorrowingService()
+            : this(() => new BooklatDbContext())
+        {
+        }
+
+        public BorrowingService(Func<BooklatDbContext> contextFactory)
+        {
+            _contextFactory = contextFactory ?? throw new ArgumentNullException(nameof(contextFactory));
+        }
+
+        public async Task<ScannedBookDto?> LookupBookByScanCodeAsync(
+            string scanCode,
+            CancellationToken cancellationToken = default)
+        {
+            string normalizedCode = scanCode?.Trim().ToUpperInvariant() ?? string.Empty;
+            if (normalizedCode.Length == 0)
+            {
+                throw new ArgumentException("ISBN or accession number is required.", nameof(scanCode));
+            }
+
+            await using BooklatDbContext db = _contextFactory();
+            string isbn = normalizedCode;
+            if (normalizedCode.StartsWith("ACC-", StringComparison.Ordinal))
+            {
+                isbn = await db.BookCopies
+                    .AsNoTracking()
+                    .Where(copy => copy.AccessionNumber == normalizedCode)
+                    .Select(copy => copy.Isbn)
+                    .FirstOrDefaultAsync(cancellationToken) ?? string.Empty;
+            }
+            else
+            {
+                string compactCode = KeepIsbnCharacters(normalizedCode);
+                isbn = await db.BookMasters
+                    .AsNoTracking()
+                    .Where(book => book.IsActive && book.DeletedByStaffId == null &&
+                        (book.Isbn == normalizedCode ||
+                         book.Isbn.Replace("-", "").Replace(" ", "") == compactCode))
+                    .Select(book => book.Isbn)
+                    .FirstOrDefaultAsync(cancellationToken) ?? string.Empty;
+            }
+
+            if (isbn.Length == 0) return null;
+
+            var bookData = await db.BookMasters
+                .AsNoTracking()
+                .Where(book => book.Isbn == isbn && book.IsActive && book.DeletedByStaffId == null)
+                .Select(book => new
+                {
+                    book.Isbn,
+                    book.Title,
+                    book.Author,
+                    book.Synopsis,
+                    Copies = book.Copies.Select(copy => new
+                    {
+                        copy.Status,
+                        copy.Remarks,
+                        SectionName = copy.Section != null ? copy.Section.SectionName : "Circulation"
+                    }).ToList()
+                })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (bookData is null) return null;
+
+            int available = bookData.Copies.Count(copy =>
+                string.Equals(copy.Status, BookCopyStatuses.Available, StringComparison.OrdinalIgnoreCase));
+            int returnPending = bookData.Copies.Count(copy =>
+                string.Equals(copy.Status, BookCopyStatuses.ReturnPending, StringComparison.OrdinalIgnoreCase));
+            string section = bookData.Copies.Select(copy => copy.SectionName).FirstOrDefault() ?? "Circulation";
+            string remarks = bookData.Copies.Select(copy => copy.Remarks)
+                .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value)) ?? string.Empty;
+
+            return new ScannedBookDto(
+                bookData.Isbn,
+                bookData.Title,
+                bookData.Author,
+                bookData.Synopsis,
+                section,
+                bookData.Copies.Count,
+                available,
+                returnPending,
+                remarks);
+        }
+
+        public async Task<BorrowQueueStatus> GetQueueStatusAsync(
+            string borrowerId,
+            string isbn,
+            CancellationToken cancellationToken = default)
+        {
+            string normalizedBorrowerId = NormalizeBorrowerId(borrowerId);
+            string normalizedIsbn = isbn?.Trim() ?? string.Empty;
+            if (normalizedIsbn.Length == 0) throw new ArgumentException("ISBN is required.", nameof(isbn));
+
+            await using BooklatDbContext db = _contextFactory();
+            var requests = await db.BorrowQueues
+                .AsNoTracking()
+                .Where(request => request.Isbn == normalizedIsbn)
+                .OrderBy(request => request.QueuedAt)
+                .Select(request => new { request.Id, request.BorrowerId, request.Notified })
+                .ToListAsync(cancellationToken);
+
+            var ownRequest = requests.FirstOrDefault(request => request.BorrowerId == normalizedBorrowerId);
+            if (ownRequest is null) return new BorrowQueueStatus(false, false, 0);
+
+            int position = requests.FindIndex(request => request.Id == ownRequest.Id) + 1;
+            return new BorrowQueueStatus(true, ownRequest.Notified, position);
+        }
+
+        public async Task<BorrowRequestResult> AddToQueueAsync(
+            string borrowerId,
+            string isbn,
+            CancellationToken cancellationToken = default)
+        {
+            string normalizedBorrowerId = NormalizeBorrowerId(borrowerId);
+            string normalizedIsbn = isbn?.Trim() ?? string.Empty;
+            if (normalizedIsbn.Length == 0) throw new ArgumentException("ISBN is required.", nameof(isbn));
+
+            await using BooklatDbContext db = _contextFactory();
+            Borrower borrower = await db.Borrowers
+                .FirstOrDefaultAsync(candidate => candidate.Id == normalizedBorrowerId, cancellationToken)
+                ?? throw new InvalidOperationException("No borrower was found with that ID.");
+
+            if (!borrower.IsActive || !borrower.IsVerified || !borrower.IdVerificationStatus || (borrower.CreditScore ?? 0) < 60)
+            {
+                throw new InvalidOperationException("This borrower is not eligible to submit borrowing requests. Check account verification and credit standing.");
+            }
+
+            bool bookExists = await db.BookMasters.AnyAsync(book =>
+                book.Isbn == normalizedIsbn && book.IsActive && book.DeletedByStaffId == null, cancellationToken);
+            if (!bookExists) throw new InvalidOperationException("The selected book is no longer in the catalog.");
+
+            bool alreadyBorrowing = await db.BorrowTransactions.AnyAsync(transaction =>
+                transaction.BorrowerId == borrower.Id && transaction.BookCopy != null && transaction.BookCopy.Isbn == normalizedIsbn &&
+                (transaction.Status == BorrowTransactionStatuses.Active ||
+                 transaction.Status == BorrowTransactionStatuses.Overdue ||
+                 transaction.Status == BorrowTransactionStatuses.ReturnPending), cancellationToken);
+            if (alreadyBorrowing)
+            {
+                throw new InvalidOperationException("This borrower already has an active loan for this title.");
+            }
+
+            BorrowQueue? existingRequest = await db.BorrowQueues
+                .FirstOrDefaultAsync(request => request.BorrowerId == borrower.Id && request.Isbn == normalizedIsbn, cancellationToken);
+            if (existingRequest is not null)
+            {
+                int currentPosition = await db.BorrowQueues
+                    .CountAsync(request => request.Isbn == normalizedIsbn && request.QueuedAt <= existingRequest.QueuedAt, cancellationToken);
+                return new BorrowRequestResult(currentPosition, true);
+            }
+
+            BorrowQueue queueEntry = new()
+            {
+                BorrowerId = borrower.Id,
+                Isbn = normalizedIsbn,
+                QueuedAt = DateTime.Now,
+                Notified = false
+            };
+            db.BorrowQueues.Add(queueEntry);
+            await db.SaveChangesAsync(cancellationToken);
+
+            int position = await db.BorrowQueues
+                .CountAsync(request => request.Isbn == normalizedIsbn && request.QueuedAt <= queueEntry.QueuedAt, cancellationToken);
+            return new BorrowRequestResult(position, false);
+        }
+
+        public async Task ClearQueueAsync(
+            string borrowerId,
+            string isbn,
+            CancellationToken cancellationToken = default)
+        {
+            string normalizedBorrowerId = NormalizeBorrowerId(borrowerId);
+            string normalizedIsbn = isbn?.Trim() ?? string.Empty;
+            if (normalizedIsbn.Length == 0) throw new ArgumentException("ISBN is required.", nameof(isbn));
+
+            await using BooklatDbContext db = _contextFactory();
+            BorrowQueue? request = await db.BorrowQueues
+                .FirstOrDefaultAsync(entry => entry.BorrowerId == normalizedBorrowerId && entry.Isbn == normalizedIsbn, cancellationToken);
+            if (request is null) return;
+            if (request.Notified)
+            {
+                throw new InvalidOperationException("This request has already been processed for pickup and cannot be cancelled here.");
+            }
+
+            db.BorrowQueues.Remove(request);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        private static string NormalizeBorrowerId(string borrowerId)
+        {
+            string normalizedId = borrowerId?.Trim() ?? string.Empty;
+            if (normalizedId.Length != 11 || normalizedId.Any(character => !char.IsDigit(character)))
+            {
+                throw new ArgumentException("Borrower ID must be exactly 11 digits.", nameof(borrowerId));
+            }
+            return normalizedId;
+        }
+
+        private static string KeepIsbnCharacters(string value) =>
+            new(value.Where(character => char.IsDigit(character) || character == 'X').ToArray());
+    }
+}

@@ -464,15 +464,15 @@ namespace BOOKLAT.UI.Scan
             // tlpBorrowHeader
             //
             tlpBorrowHeader.AutoSize = true;
-            tlpBorrowHeader.ColumnCount = 2;
+            tlpBorrowHeader.ColumnCount = 1;
             tlpBorrowHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            tlpBorrowHeader.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            tlpBorrowHeader.RowCount = 1;
+            tlpBorrowHeader.RowCount = 2;
+            tlpBorrowHeader.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             tlpBorrowHeader.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             tlpBorrowHeader.Controls.Add(lblBorrowCardHeading, 0, 0);
-            tlpBorrowHeader.Controls.Add(lblBorrowBadge, 1, 0);
+            tlpBorrowHeader.Controls.Add(lblBorrowBadge, 0, 1);
             tlpBorrowHeader.Dock = DockStyle.Fill;
-            tlpBorrowHeader.Margin = new Padding(0, 0, 0, 6);
+            tlpBorrowHeader.Margin = new Padding(0, 0, 0, 10);
             tlpBorrowHeader.Name = "tlpBorrowHeader";
             //
             // lblBorrowCardHeading
@@ -485,10 +485,10 @@ namespace BOOKLAT.UI.Scan
             //
             // lblBorrowBadge
             //
-            lblBorrowBadge.Anchor = AnchorStyles.Right;
+            lblBorrowBadge.Anchor = AnchorStyles.Left;
             lblBorrowBadge.AutoSize = true;
             lblBorrowBadge.BackColor = Color.FromArgb(242, 183, 5);
-            lblBorrowBadge.Margin = new Padding(0);
+            lblBorrowBadge.Margin = new Padding(0, 6, 0, 0);
             lblBorrowBadge.Name = "lblBorrowBadge";
             lblBorrowBadge.Padding = new Padding(8, 3, 8, 3);
             lblBorrowBadge.Text = "Needs approval";
@@ -498,7 +498,7 @@ namespace BOOKLAT.UI.Scan
             SetupCaption(lblStudentNoCaption, "lblStudentNoCaption", "STUDENT NO.");
             SetupCaption(lblLastNameCaption, "lblLastNameCaption", "LAST NAME");
             SetupCaption(lblFirstNameCaption, "lblFirstNameCaption", "FIRST NAME");
-            SetupInput(txtStudentNo, "txtStudentNo", "e.g., 2026-00123");
+            SetupInput(txtStudentNo, "txtStudentNo", "e.g., 02000123456");
             SetupInput(txtLastName, "txtLastName", "Enter last name");
             SetupInput(txtFirstName, "txtFirstName", "Enter first name");
             //

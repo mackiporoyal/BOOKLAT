@@ -469,7 +469,7 @@ namespace BOOKLAT.UI.Manage
             }
         }
 
-        private void SignIn()
+        private async void SignIn()
         {
             _lblError.Text = string.Empty;
             string userInput = _txtUsername.Text.Trim();
@@ -508,6 +508,7 @@ namespace BOOKLAT.UI.Manage
 
             SelectSubTab("Books & Thesis");
             ApplyState();
+            await _manageBooksThesis.LoadCatalogAsync(matched.StaffId);
         }
 
         private void SignOut()

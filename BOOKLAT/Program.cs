@@ -9,7 +9,7 @@ internal static class Program
     ///  The main entry point for the application.
     /// </summary>
     [STAThread]
-    static async Task Main()
+    static void Main()
     {
         // To customize application configuration such as set high DPI settings or default font,
         // see https://aka.ms/applicationconfiguration.
@@ -19,8 +19,8 @@ internal static class Program
             .UseSqlServer(BooklatDbContext.DefaultLocalDbConnectionString)
             .Options;
 
-        await using var db = new BooklatDbContext(options);
-        await BooklatDbSeeder.SeedAsync(db);
+        using var db = new BooklatDbContext(options);
+        BooklatDbSeeder.SeedAsync(db).GetAwaiter().GetResult();
 
         _ = new DashboardService();
         Application.Run(new frmMain());
