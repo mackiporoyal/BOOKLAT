@@ -24,6 +24,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<ProjectReference Include="..\BOOKLAT.Cores\BOOKLAT.Cores\BOOKLAT.Cores.csproj" />
 		<ProjectReference Include="..\BOOKLAT.Database\BOOKLAT.Database.csproj" />
 		<ProjectReference Include="..\BOOKLAT.DataRetrieval\BOOKLAT.DataRetrieval.csproj" />
 		<ProjectReference Include="..\BOOKLAT.Models\BOOKLAT.Models.csproj" />

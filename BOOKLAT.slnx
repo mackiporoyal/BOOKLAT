@@ -2,6 +2,7 @@
   <Folder Name="/.github/">
     <File Path=".github/pull_request_template.md" />
   </Folder>
+  <Project Path="BOOKLAT.Cores/BOOKLAT.Cores/BOOKLAT.Cores.csproj" Id="654f091a-eca1-4ab2-9538-4712f0748928" />
   <Project Path="BOOKLAT.Database/BOOKLAT.Database.csproj" Id="3692413d-c93e-470a-abdd-0986edf56a82" />
   <Project Path="BOOKLAT.DataRetrieval/BOOKLAT.DataRetrieval.csproj" Id="34c253a4-054e-42f3-8150-bfea46743d5e" />
   <Project Path="BOOKLAT.Models/BOOKLAT.Models.csproj" Id="24800253-8710-4198-8431-d548054b5def" />
