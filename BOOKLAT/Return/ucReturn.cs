@@ -507,7 +507,7 @@ namespace BOOKLAT.UI.Return
                     item.Date,
                     item.RejectReason,
                     item.FineStatus != null
-                        ? $"Fine assessed: {item.FineAmount:C} · Paid: {item.FinePaidAmount:C} · Outstanding: {item.FineOutstanding:C} ({item.FineStatus})"
+                        ? $"Fine assessed: {PesoFormatter.Format(item.FineAmount)} · Paid: {PesoFormatter.Format(item.FinePaidAmount)} · Outstanding: {PesoFormatter.Format(item.FineOutstanding)} ({item.FineStatus})"
                         : null)));
             }
             catch (Exception ex)

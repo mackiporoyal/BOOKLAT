@@ -360,7 +360,7 @@ namespace BOOKLAT.Core.Return
 
             decimal fineAmount = assessedFineAmount ?? ComputeFineAmount(transaction.DueDate, processedAt);
             if (fineAmount > MaximumFineAmount)
-                throw new ArgumentOutOfRangeException(nameof(assessedFineAmount), $"Fine cannot exceed {MaximumFineAmount:C}.");
+                throw new ArgumentOutOfRangeException(nameof(assessedFineAmount), $"Fine cannot exceed {PesoFormatter.Format(MaximumFineAmount)}.");
             transaction.ReturnedAt = processedAt;
             transaction.ConditionOnReturn = normalizedCondition;
             transaction.PenaltyFee = fineAmount;
@@ -431,7 +431,7 @@ namespace BOOKLAT.Core.Return
             {
                 StaffId = staff.Id,
                 ActionType = "ReturnProcessed",
-                Details = $"Returned {transaction.AccessionNumber}; condition: {normalizedCondition}; fine assessed: {fineAmount:0.00}; payment received: {initialPaymentAmount:0.00}.",
+                Details = $"Returned {transaction.AccessionNumber}; condition: {normalizedCondition}; fine assessed: {PesoFormatter.Format(fineAmount)}; payment received: {PesoFormatter.Format(initialPaymentAmount)}.",
                 Timestamp = processedAt
             });
 
@@ -559,7 +559,7 @@ namespace BOOKLAT.Core.Return
             {
                 StaffId = staff.Id,
                 ActionType = "FinePaymentRecorded",
-                Details = $"Recorded {amountToPay:0.00} fine payment for {fine.BorrowTransaction.AccessionNumber} by {fine.BorrowTransaction.BorrowerId}; outstanding balance: {fine.Amount - totalPaid:0.00} ({normalizedMethod}{(normalizedReference is null ? string.Empty : $", reference {normalizedReference}")}).",
+                Details = $"Recorded {PesoFormatter.Format(amountToPay)} fine payment for {fine.BorrowTransaction.AccessionNumber} by {fine.BorrowTransaction.BorrowerId}; outstanding balance: {PesoFormatter.Format(fine.Amount - totalPaid)} ({normalizedMethod}{(normalizedReference is null ? string.Empty : $", reference {normalizedReference}")}).",
                 Timestamp = paidAt
             });
 

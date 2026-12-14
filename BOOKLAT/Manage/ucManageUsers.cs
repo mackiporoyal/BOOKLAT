@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using BOOKLAT.Core.Manage;
+using BOOKLAT.Models;
 using BOOKLAT.UI.Common;
 using BOOKLAT.UI.Styling;
 
@@ -29,6 +30,9 @@ namespace BOOKLAT.UI.Manage
         private readonly Label _directoryCaption = new();
         private readonly SegmentedPillToggle _directoryFilter = new();
         private readonly SplitContainer _directoryDetailsSplit = new();
+        private readonly Label _currentBorrowingHeader = new();
+        private readonly Label _currentBorrowingSub = new();
+        private readonly DataGridView _currentBorrowingGrid = new();
         private ManageUserAccount? _selectedUser;
         private string _currentStaffRole = string.Empty;
         private ManageUserSection _activeSection = ManageUserSection.SearchEdit;
@@ -146,6 +150,69 @@ namespace BOOKLAT.UI.Manage
             }
         }
 
+        private void ConfigureCurrentBorrowingGrid()
+        {
+            _currentBorrowingHeader.AutoSize = true;
+            _currentBorrowingHeader.Font = new Font("Georgia", 11F, FontStyle.Bold);
+            _currentBorrowingHeader.ForeColor = Color.FromArgb(16, 35, 72);
+            _currentBorrowingHeader.Text = "Current borrowed books";
+
+            _currentBorrowingSub.AutoSize = true;
+            _currentBorrowingSub.Font = new Font("Segoe UI", 8.75F);
+            _currentBorrowingSub.ForeColor = Color.FromArgb(95, 108, 128);
+
+            _currentBorrowingGrid.AllowUserToAddRows = false;
+            _currentBorrowingGrid.AllowUserToDeleteRows = false;
+            _currentBorrowingGrid.AllowUserToResizeRows = false;
+            _currentBorrowingGrid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            _currentBorrowingGrid.BackgroundColor = Color.White;
+            _currentBorrowingGrid.BorderStyle = BorderStyle.FixedSingle;
+            _currentBorrowingGrid.ColumnHeadersHeight = 28;
+            _currentBorrowingGrid.EnableHeadersVisualStyles = false;
+            _currentBorrowingGrid.ReadOnly = true;
+            _currentBorrowingGrid.RowHeadersVisible = false;
+            _currentBorrowingGrid.RowTemplate.Height = 26;
+            _currentBorrowingGrid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            _currentBorrowingGrid.MultiSelect = false;
+            _currentBorrowingGrid.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(16, 35, 72);
+            _currentBorrowingGrid.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
+            _currentBorrowingGrid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 8.25F, FontStyle.Bold);
+            _currentBorrowingGrid.DefaultCellStyle.Font = new Font("Segoe UI", 8.75F);
+            _currentBorrowingGrid.DefaultCellStyle.ForeColor = Color.FromArgb(16, 35, 72);
+            _currentBorrowingGrid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(234, 240, 250);
+            _currentBorrowingGrid.DefaultCellStyle.SelectionForeColor = Color.FromArgb(16, 35, 72);
+            _currentBorrowingGrid.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                Name = "Book",
+                HeaderText = "BOOK",
+                FillWeight = 46
+            });
+            _currentBorrowingGrid.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                Name = "Borrowed",
+                HeaderText = "DATE BORROWED",
+                FillWeight = 18,
+                DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleCenter }
+            });
+            _currentBorrowingGrid.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                Name = "Due",
+                HeaderText = "DUE DATE",
+                FillWeight = 18,
+                DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleCenter }
+            });
+            _currentBorrowingGrid.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                Name = "Status",
+                HeaderText = "STATUS",
+                FillWeight = 18,
+                DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleCenter }
+            });
+
+            foreach (DataGridViewColumn col in _currentBorrowingGrid.Columns)
+                col.HeaderCell.Style.Alignment = col.DefaultCellStyle.Alignment;
+        }
+
         private void ConfigureDirectory()
         {
             _directoryDetailsSplit.Orientation = Orientation.Horizontal;
@@ -181,7 +248,10 @@ namespace BOOKLAT.UI.Manage
                 txtEditName,
                 lblEditEmailCaption,
                 txtEditEmail,
-                btnConfirmUpdate
+                btnConfirmUpdate,
+                _currentBorrowingHeader,
+                _currentBorrowingSub,
+                _currentBorrowingGrid
             });
 
             _directoryCaption.AutoSize = true;
@@ -196,6 +266,7 @@ namespace BOOKLAT.UI.Manage
             _directoryFilter.Size = new Size(360, 32);
             _directoryFilter.SelectedIndexChanged += (_, _) => RefreshDirectory();
             _directoryDetailsSplit.Panel1.Controls.Add(_directoryFilter);
+            ConfigureCurrentBorrowingGrid();
 
             _directoryGrid.AllowUserToAddRows = false;
             _directoryGrid.AllowUserToDeleteRows = false;
@@ -250,7 +321,7 @@ namespace BOOKLAT.UI.Manage
             int width = Math.Max(320, pnlSearchEditView.ClientSize.Width - 40);
             int height = Math.Max(268, pnlSearchEditView.ClientSize.Height - 176);
             _directoryDetailsSplit.Bounds = new Rectangle(20, 156, width, height);
-            int targetDistance = Math.Clamp((height - _directoryDetailsSplit.SplitterWidth) * 55 / 100,
+            int targetDistance = Math.Clamp((height - _directoryDetailsSplit.SplitterWidth) * 44 / 100,
                 _directoryDetailsSplit.Panel1MinSize,
                 height - _directoryDetailsSplit.Panel2MinSize - _directoryDetailsSplit.SplitterWidth);
             if (_directoryDetailsSplit.SplitterDistance != targetDistance)
@@ -275,18 +346,22 @@ namespace BOOKLAT.UI.Manage
             lblCreditScore.Location = new Point(540, 36);
             lblEmailStatusCaption.Location = new Point(750, 12);
             lblEmailVerified.Location = new Point(750, 36);
-            pnlEditDivider.Location = new Point(12, 102);
-            pnlEditDivider.Size = new Size(detailsWidth, 1);
-            lblEditSectionTitle.Location = new Point(12, 112);
-            lblEditNameCaption.Location = new Point(12, 142);
-            txtEditName.Location = new Point(12, 160);
             txtEditName.Width = Math.Max(160, detailsWidth / 2 - 24);
-            lblEditEmailCaption.Location = new Point(detailsWidth / 2, 142);
-            txtEditEmail.Location = new Point(detailsWidth / 2, 160);
+            _currentBorrowingHeader.Location = new Point(12, 112);
+            _currentBorrowingSub.Location = new Point(12, 138);
+            _currentBorrowingGrid.Location = new Point(12, 160);
+            _currentBorrowingGrid.Size = new Size(detailsWidth, 142);
+            pnlEditDivider.Location = new Point(12, 314);
+            pnlEditDivider.Size = new Size(detailsWidth, 1);
+            lblEditSectionTitle.Location = new Point(12, 324);
+            lblEditNameCaption.Location = new Point(12, 354);
+            txtEditName.Location = new Point(12, 372);
+            lblEditEmailCaption.Location = new Point(detailsWidth / 2, 354);
+            txtEditEmail.Location = new Point(detailsWidth / 2, 372);
             txtEditEmail.Width = Math.Max(160, detailsWidth / 2 - 12);
-            btnConfirmUpdate.Location = new Point(12, 200);
+            btnConfirmUpdate.Location = new Point(12, 412);
             btnConfirmUpdate.Size = new Size(180, 34);
-            _directoryDetailsSplit.Panel2.AutoScrollMinSize = new Size(0, 246);
+            _directoryDetailsSplit.Panel2.AutoScrollMinSize = new Size(0, 458);
         }
 
         private void RefreshDirectory()
@@ -587,6 +662,7 @@ namespace BOOKLAT.UI.Manage
 
             txtEditName.Text = user.FullName;
             txtEditEmail.Text = user.Email;
+            RefreshCurrentBorrowingRows(user);
             dgvBorrowing.Rows.Clear();
             lblBorrowingSub.Text = user.AccountType == "Admin"
                 ? "Staff accounts do not have borrower loan history."
@@ -627,6 +703,46 @@ namespace BOOKLAT.UI.Manage
                 : Color.FromArgb(228, 148, 140);
         }
 
+        private void RefreshCurrentBorrowingRows(ManageUserAccount user)
+        {
+            _currentBorrowingGrid.Rows.Clear();
+            ManageUserLoan[] currentLoans = user.BorrowingRows
+                .Where(loan => string.Equals(loan.Status, BorrowTransactionStatuses.Active, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(loan.Status, BorrowTransactionStatuses.Overdue, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(loan.Status, BorrowTransactionStatuses.ReturnPending, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(loan => loan.DueDate)
+                .ToArray();
+
+            _currentBorrowingSub.Text = user.AccountType == "Admin"
+                ? "Staff accounts do not have borrower loans."
+                : currentLoans.Length == 0
+                    ? "No books are currently borrowed by this user."
+                    : $"{currentLoans.Length} book{(currentLoans.Length == 1 ? string.Empty : "s")} currently out · due dates shown below.";
+
+            foreach (ManageUserLoan loan in currentLoans)
+            {
+                string status = loan.Status;
+                if (string.Equals(status, BorrowTransactionStatuses.Active, StringComparison.OrdinalIgnoreCase) &&
+                    loan.DueDate.Date < DateTime.Today)
+                    status = BorrowTransactionStatuses.Overdue;
+
+                int rowIndex = _currentBorrowingGrid.Rows.Add(
+                    loan.Title,
+                    loan.BorrowedAt.ToString("MMM d, yyyy"),
+                    loan.DueDate.ToString("MMM d, yyyy"),
+                    status == BorrowTransactionStatuses.ReturnPending ? "Return pending" : status);
+                if (status == BorrowTransactionStatuses.Overdue)
+                {
+                    _currentBorrowingGrid.Rows[rowIndex].Cells["Status"].Style.ForeColor = Color.FromArgb(182, 54, 42);
+                    _currentBorrowingGrid.Rows[rowIndex].Cells["Status"].Style.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+                }
+                else if (status == BorrowTransactionStatuses.ReturnPending)
+                {
+                    _currentBorrowingGrid.Rows[rowIndex].Cells["Status"].Style.ForeColor = Color.FromArgb(180, 110, 0);
+                }
+            }
+        }
+
         private void ClearSelectedUser()
         {
             _selectedUser = null;
@@ -638,6 +754,8 @@ namespace BOOKLAT.UI.Manage
             lblEmailVerified.Text = "—";
             txtEditName.Clear();
             txtEditEmail.Clear();
+            _currentBorrowingGrid.Rows.Clear();
+            _currentBorrowingSub.Text = "Select a borrower to view current books and due dates.";
             dgvBorrowing.Rows.Clear();
             lblDeactivateTargetInfo.Text = "Search for a borrower to view deactivation eligibility.";
             lblDeactivateBody.Text = "Unreturned loans and pending penalties must be resolved first.";

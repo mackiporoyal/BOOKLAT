@@ -451,6 +451,8 @@ namespace BOOKLAT.Core.Manage
             if (string.IsNullOrWhiteSpace(command.Title) || string.IsNullOrWhiteSpace(command.Author) ||
                 string.IsNullOrWhiteSpace(command.Isbn) || string.IsNullOrWhiteSpace(command.AccessionNumber))
                 throw new ArgumentException("Title, author, ISBN, and accession number are required.", nameof(command));
+            if (!IsbnFormatter.IsValidStandardIsbn(command.Isbn))
+                throw new ArgumentException("Enter a valid ISBN-10 or ISBN-13, including its correct check digit. ISBN-10 may end with X.", nameof(command));
             if (command.TotalCopies < 1 || command.AvailableCopies < 0 || command.AvailableCopies > command.TotalCopies)
                 throw new ArgumentOutOfRangeException(nameof(command), "Copy counts must be valid and available copies cannot exceed total copies.");
             if (command.Pages < 1 || command.YearPublished < 1 || command.Cost < 0)

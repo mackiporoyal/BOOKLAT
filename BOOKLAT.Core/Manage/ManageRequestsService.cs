@@ -25,7 +25,8 @@ namespace BOOKLAT.Core.Manage
         int? TransactionId = null,
         int? BorrowRequestId = null,
         DateTime? DueDate = null,
-        decimal AmountDue = 0m);
+        decimal AmountDue = 0m,
+        DateTime? BorrowedAt = null);
 
     public sealed class ManageRequestsService
     {
@@ -129,7 +130,7 @@ namespace BOOKLAT.Core.Manage
                         : fine.BorrowTransaction.AccessionNumber,
                     fine.BorrowTransaction.ReturnedAt,
                     fine.Status,
-                    $"Assessed: {fine.Amount:C} · Paid: {fine.Payments.Sum(payment => payment.Amount):C} · Outstanding: {fine.Amount - fine.Payments.Sum(payment => payment.Amount):C}",
+                    $"Assessed: {PesoFormatter.Format(fine.Amount)} · Paid: {PesoFormatter.Format(fine.Payments.Sum(payment => payment.Amount))} · Outstanding: {PesoFormatter.Format(fine.Amount - fine.Payments.Sum(payment => payment.Amount))}",
                     null,
                     fine.TransactionId,
                     null,
@@ -155,9 +156,13 @@ namespace BOOKLAT.Core.Manage
                     history.Status,
                     $"{(string.IsNullOrWhiteSpace(history.Note) ? string.Empty : history.Note + " · ")}" +
                     $"{(history.Condition == null ? string.Empty : $"Condition: {history.Condition} · ")}" +
-                    $"{(history.BorrowTransaction.Fine == null ? string.Empty : $"Fine assessed: {history.BorrowTransaction.Fine.Amount:C} · Paid: {history.BorrowTransaction.Fine.Payments.Sum(payment => payment.Amount):C} · Outstanding: {(history.BorrowTransaction.Fine.Amount > history.BorrowTransaction.Fine.Payments.Sum(payment => payment.Amount) ? history.BorrowTransaction.Fine.Amount - history.BorrowTransaction.Fine.Payments.Sum(payment => payment.Amount) : 0m):C} ({history.BorrowTransaction.Fine.Status})")}",
+                    $"{(history.BorrowTransaction.Fine == null ? string.Empty : $"Fine assessed: {PesoFormatter.Format(history.BorrowTransaction.Fine.Amount)} · Paid: {PesoFormatter.Format(history.BorrowTransaction.Fine.Payments.Sum(payment => payment.Amount))} · Outstanding: {PesoFormatter.Format(history.BorrowTransaction.Fine.Amount > history.BorrowTransaction.Fine.Payments.Sum(payment => payment.Amount) ? history.BorrowTransaction.Fine.Amount - history.BorrowTransaction.Fine.Payments.Sum(payment => payment.Amount) : 0m)} ({history.BorrowTransaction.Fine.Status})")}",
                     null,
-                    null))
+                    null,
+                    null,
+                    history.BorrowTransaction.DueDate,
+                    0m,
+                    history.BorrowTransaction.BorrowedAt))
                 .ToListAsync(cancellationToken);
 
             var returnRequests = await db.BorrowTransactions
@@ -186,7 +191,9 @@ namespace BOOKLAT.Core.Manage
                     null,
                     transaction.Id,
                     null,
-                    transaction.DueDate))
+                    transaction.DueDate,
+                    0m,
+                    transaction.BorrowedAt))
 
                 .ToListAsync(cancellationToken);
 

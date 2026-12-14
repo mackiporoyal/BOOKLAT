@@ -282,7 +282,7 @@ namespace BOOKLAT.UI.Manage
             ScanInputResult parsed = ScanParser.Parse(rawValue);
             if (!parsed.IsValid || (parsed.ScanKind != "ISBN-10" && parsed.ScanKind != "ISBN-13"))
             {
-                _status.Text = "Scan or enter a valid ISBN-10 or ISBN-13 barcode.";
+                _status.Text = "Scan or enter a valid ISBN-10 or ISBN-13 barcode with a correct check digit.";
                 _status.ForeColor = BooklatPopupTheme.Danger;
                 return;
             }
@@ -593,6 +593,13 @@ namespace BOOKLAT.UI.Manage
                 {
                     MessageBox.Show(this, "Title, Author, and ISBN are required.",
                         "Missing information", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                if (!BOOKLAT.Models.IsbnFormatter.IsValidStandardIsbn(_txtIsbn.Text))
+                {
+                    MessageBox.Show(this, "Enter a valid ISBN-10 or ISBN-13 with the correct check digit. ISBN-10 may end with X.",
+                        "Invalid ISBN", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    _txtIsbn.Focus();
                     return;
                 }
 

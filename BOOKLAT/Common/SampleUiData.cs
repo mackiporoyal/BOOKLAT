@@ -19,13 +19,13 @@ namespace BOOKLAT.UI.Common
     {
         private static readonly Dictionary<string, string> SynopsesByIsbn = new()
         {
-            ["978-0-00-000001-0"] =
+            ["978-0-00-000001-9"] =
                 "Covers mechanics, oscillations, waves, thermodynamics, and electromagnetism with calculus-based problem sets for foundational science and engineering coursework.",
             ["978-0-13-235088-4"] =
                 "Practical guide to writing readable, maintainable, and testable code, covering naming, functions, error handling, formatting, and refactoring practices.",
             ["978-1-25-967651-2"] =
                 "Introduces logic, proofs, sets, functions, combinatorics, graph theory, and discrete structures core to computer science and algorithm analysis.",
-            ["978-9-71-000042-1"] =
+            ["978-9-71-000042-5"] =
                 "Chronicles key periods, institutions, and primary themes in Philippine history from pre-colonial communities through modern nation-building.",
             ["979-8-21-848244-2"] =
                 "Sample catalog record configured for testing barcode and ISBN lookup, availability states, and pickup queue workflows in BOOKLAT."
@@ -34,10 +34,10 @@ namespace BOOKLAT.UI.Common
         // Placeholder active queue count per ISBN (set > 0 to mark book as Unavailable)
         private static readonly Dictionary<string, int> QueueCountsByIsbn = new()
         {
-            ["978-0-00-000001-0"] = 0,
+            ["978-0-00-000001-9"] = 0,
             ["978-0-13-235088-4"] = 3, // Active queue -> Unavailable even if a copy exists
             ["978-1-25-967651-2"] = 0, // 0/4 available -> Unavailable
-            ["978-9-71-000042-1"] = 0,
+            ["978-9-71-000042-5"] = 0,
             ["979-8-21-848244-2"] = 0
         };
 
@@ -84,7 +84,7 @@ namespace BOOKLAT.UI.Common
         public static IReadOnlyList<BookDisplayItem> GetCatalogBooks() =>
         [
             new(
-                Isbn: "978-0-00-000001-0",
+                Isbn: "978-0-00-000001-9",
                 Title: "Physics for Scientists",
                 Author: "Author Name",
                 SectionName: "Circulation",
@@ -114,7 +114,7 @@ namespace BOOKLAT.UI.Common
                 ShelfOrRemarks: "0/4 available (Overdue return submitted at desk)"),
 
             new(
-                Isbn: "978-9-71-000042-1",
+                Isbn: "978-9-71-000042-5",
                 Title: "Kasaysayan ng Pilipinas",
                 Author: "Filipiniana Editorial",
                 SectionName: "Filipiniana",

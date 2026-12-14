@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using BOOKLAT.Core.Manage;
 using BOOKLAT.Core.Return;
+using BOOKLAT.Models;
 using BOOKLAT.UI.Styling;
 
 namespace BOOKLAT.UI.Manage
@@ -25,7 +26,8 @@ namespace BOOKLAT.UI.Manage
         int? TransactionId = null,
         int? BorrowRequestId = null,
         DateTime? DueDate = null,
-        decimal AmountDue = 0m);
+        decimal AmountDue = 0m,
+        DateTime? BorrowedAt = null);
 
     public sealed partial class ucManageRequests : UserControl
     {
@@ -41,7 +43,7 @@ namespace BOOKLAT.UI.Manage
         private readonly ManageRequestsService _requestService = new();
         private readonly IReturnService _returnService;
         private readonly ManageUsersService _usersService = new();
-        private string _activeFilter = "All";
+        private string _activeFilter = "Borrow Request";
         private int _currentStaffId;
         private bool _isPopulatingGrid;
 
@@ -60,9 +62,9 @@ namespace BOOKLAT.UI.Manage
             BooklatTheme.ApplySearchField(txtSearchReq, height: 38);
             BooklatTheme.ApplyButtonStyle(btnSearchReq, ButtonRole.Primary);
             BuildFilterSegmentedSwitch();
-            ConfigureRequestsGrid();
+            ConfigureRequestsGrid(_activeFilter);
             WireEvents();
-            ApplyFilter("All");
+            ApplyFilter(_activeFilter);
             LayoutTopBarControls();
         }
 
@@ -71,8 +73,8 @@ namespace BOOKLAT.UI.Manage
             pnlFilterSwitchHost.Controls.Clear();
             _filterSwitchButtons.Clear();
 
-            string[] labels = { "All", "Borrow req.", "Book queue", "New accounts", "Returns", "Fines" };
-            string[] filterKeys = { "All", "Borrow Request", "Book Queue", "New Account", "Returns", "Fine Payment" };
+            string[] labels = { "Borrow req.", "Book queue", "New accounts", "Returns", "Fines" };
+            string[] filterKeys = { "Borrow Request", "Book Queue", "New Account", "Returns", "Fine Payment" };
 
             int width = pnlFilterSwitchHost.Width > 0 ? pnlFilterSwitchHost.Width : 368;
             int height = pnlFilterSwitchHost.Height > 0 ? pnlFilterSwitchHost.Height : 34;
@@ -165,60 +167,50 @@ namespace BOOKLAT.UI.Manage
             return path;
         }
 
-        private void ConfigureRequestsGrid()
+        private void ConfigureRequestsGrid(string filter)
         {
             dgvRequests.Columns.Clear();
+            AddRequestColumn(new DataGridViewCheckBoxColumn { Name = "Select", HeaderText = "", FillWeight = 6, MinimumWidth = 26 });
+            AddRequestColumn(new DataGridViewTextBoxColumn { Name = "ReqId", HeaderText = "REQ ID", FillWeight = 12, MinimumWidth = 58 });
+            AddRequestColumn(new DataGridViewTextBoxColumn { Name = "Borrower", HeaderText = "BORROWER", FillWeight = 22, MinimumWidth = 92 });
 
-            dgvRequests.Columns.Add(new DataGridViewCheckBoxColumn
+            switch (filter)
             {
-                Name = "Select",
-                HeaderText = "",
-                FillWeight = 6,
-                MinimumWidth = 26
-            });
-            dgvRequests.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                Name = "ReqId",
-                HeaderText = "REQ ID",
-                FillWeight = 13,
-                MinimumWidth = 58
-            });
-            dgvRequests.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                Name = "Type",
-                HeaderText = "TYPE",
-                FillWeight = 20,
-                MinimumWidth = 86
-            });
-            dgvRequests.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                Name = "Borrower",
-                HeaderText = "BORROWER",
-                FillWeight = 23,
-                MinimumWidth = 92
-            });
-            dgvRequests.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                Name = "Detail",
-                HeaderText = "ITEM / DETAIL",
-                FillWeight = 21,
-                MinimumWidth = 92
-            });
-            dgvRequests.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                Name = "Submitted",
-                HeaderText = "DATE",
-                FillWeight = 8,
-                MinimumWidth = 42
-            });
-            dgvRequests.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                Name = "Status",
-                HeaderText = "STATUS",
-                FillWeight = 9,
-                MinimumWidth = 52
-            });
+                case "Borrow Request":
+                    AddRequestColumn(new DataGridViewTextBoxColumn { Name = "Detail", HeaderText = "ITEM", FillWeight = 28, MinimumWidth = 92 });
+                    AddRequestColumn(new DataGridViewTextBoxColumn { Name = "Submitted", HeaderText = "REQUESTED", FillWeight = 14, MinimumWidth = 72 });
+                    AddRequestColumn(new DataGridViewTextBoxColumn { Name = "Status", HeaderText = "STATUS", FillWeight = 12, MinimumWidth = 58 });
+                    break;
+                case "Book Queue":
+                    AddRequestColumn(new DataGridViewTextBoxColumn { Name = "Detail", HeaderText = "ITEM", FillWeight = 30, MinimumWidth = 92 });
+                    AddRequestColumn(new DataGridViewTextBoxColumn { Name = "Submitted", HeaderText = "QUEUED", FillWeight = 14, MinimumWidth = 72 });
+                    AddRequestColumn(new DataGridViewTextBoxColumn { Name = "Status", HeaderText = "STATUS", FillWeight = 12, MinimumWidth = 58 });
+                    break;
+                case "New Account":
+                    AddRequestColumn(new DataGridViewTextBoxColumn { Name = "Submitted", HeaderText = "SUBMITTED", FillWeight = 16, MinimumWidth = 72 });
+                    AddRequestColumn(new DataGridViewTextBoxColumn { Name = "Detail", HeaderText = "DETAILS", FillWeight = 30, MinimumWidth = 92 });
+                    AddRequestColumn(new DataGridViewTextBoxColumn { Name = "Status", HeaderText = "STATUS", FillWeight = 12, MinimumWidth = 58 });
+                    break;
+                case "Returns":
+                    AddRequestColumn(new DataGridViewTextBoxColumn { Name = "Detail", HeaderText = "ITEM", FillWeight = 20, MinimumWidth = 92 });
+                    AddRequestColumn(new DataGridViewTextBoxColumn { Name = "DateBorrowed", HeaderText = "DATE BORROWED", FillWeight = 13, MinimumWidth = 76 });
+                    AddRequestColumn(new DataGridViewTextBoxColumn { Name = "DueDate", HeaderText = "DUE DATE", FillWeight = 13, MinimumWidth = 70 });
+                    AddRequestColumn(new DataGridViewTextBoxColumn { Name = "DaysOverdue", HeaderText = "DAYS OVERDUE", FillWeight = 12, MinimumWidth = 76 });
+                    AddRequestColumn(new DataGridViewTextBoxColumn { Name = "Submitted", HeaderText = "RETURN DATE", FillWeight = 13, MinimumWidth = 72 });
+                    AddRequestColumn(new DataGridViewTextBoxColumn { Name = "Status", HeaderText = "STATUS", FillWeight = 10, MinimumWidth = 58 });
+                    break;
+                case "Fine Payment":
+                    AddRequestColumn(new DataGridViewTextBoxColumn { Name = "Detail", HeaderText = "ITEM", FillWeight = 26, MinimumWidth = 92 });
+                    AddRequestColumn(new DataGridViewTextBoxColumn { Name = "Submitted", HeaderText = "ASSESSED", FillWeight = 14, MinimumWidth = 72 });
+                    AddRequestColumn(new DataGridViewTextBoxColumn { Name = "AmountDue", HeaderText = "BALANCE (PHP)", FillWeight = 16, MinimumWidth = 78 });
+                    AddRequestColumn(new DataGridViewTextBoxColumn { Name = "Status", HeaderText = "STATUS", FillWeight = 12, MinimumWidth = 58 });
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(filter), filter, "Unknown request category.");
+            }
         }
+
+        private void AddRequestColumn(DataGridViewColumn column) => dgvRequests.Columns.Add(column);
 
         public void SetCurrentStaffId(int staffId)
         {
@@ -245,7 +237,8 @@ namespace BOOKLAT.UI.Manage
                     request.TransactionId,
                     request.BorrowRequestId,
                     request.DueDate,
-                    request.AmountDue)));
+                    request.AmountDue,
+                    request.BorrowedAt)));
                 ApplyFilter(_activeFilter);
             }
             catch (Exception ex)
@@ -255,6 +248,17 @@ namespace BOOKLAT.UI.Manage
                 MessageBox.Show(this, $"Unable to load requests from the database.\r\n{ex.Message}",
                     "Requests unavailable", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
+        }
+
+        private static string FormatRequestDate(DateTime? date) => date?.ToString("MMM d, yyyy") ?? "—";
+
+        private static string FormatDaysOverdue(DateTime? dueDate, DateTime? asOfDate = null)
+        {
+            DateTime today = (asOfDate ?? DateTime.Today).Date;
+            if (!dueDate.HasValue || today <= dueDate.Value.Date) return "—";
+
+            int daysOverdue = (today - dueDate.Value.Date).Days;
+            return $"{daysOverdue} day{(daysOverdue == 1 ? string.Empty : "s")}";
         }
 
         private static string FormatRequestId(ManageRequestItem request, int fallbackId)
@@ -337,16 +341,12 @@ namespace BOOKLAT.UI.Manage
         {
             _activeFilter = filter;
             UpdateFilterButtonStyles();
+            ConfigureRequestsGrid(filter);
 
             string query = txtSearchReq.Text.Trim();
-            IEnumerable<SampleRequestItem> filtered = _requests;
-
-            if (!string.Equals(filter, "All", StringComparison.OrdinalIgnoreCase))
-            {
-                filtered = string.Equals(filter, "Returns", StringComparison.OrdinalIgnoreCase)
-                    ? filtered.Where(request => request.RequestType is "Return Request" or "Return History")
-                    : filtered.Where(request => request.RequestType.Equals(filter, StringComparison.OrdinalIgnoreCase));
-            }
+            IEnumerable<SampleRequestItem> filtered = string.Equals(filter, "Returns", StringComparison.OrdinalIgnoreCase)
+                ? _requests.Where(request => request.RequestType is "Return Request" or "Return History")
+                : _requests.Where(request => request.RequestType.Equals(filter, StringComparison.OrdinalIgnoreCase));
 
             if (!string.IsNullOrWhiteSpace(query))
             {
@@ -366,14 +366,40 @@ namespace BOOKLAT.UI.Manage
 
             foreach (SampleRequestItem req in rows)
             {
-                int idx = dgvRequests.Rows.Add(
-                    false,
-                    req.RequestId,
-                    req.RequestType,
-                    $"{req.BorrowerName} ({req.BorrowerIdNo})",
-                    req.ItemOrDetail,
-                    req.SubmittedDate,
-                    req.Status);
+                bool isReturnRequest = req.RequestType == "Return Request";
+                DateTime? overdueAsOf = isReturnRequest ? DateTime.Today : req.SubmittedDate == "-" ? null : DateTime.TryParse(req.SubmittedDate, out DateTime submittedDate) ? submittedDate : null;
+                object[] rowValues = filter switch
+                {
+                    "Borrow Request" or "Book Queue" => new object[]
+                    {
+                        false, req.RequestId, $"{req.BorrowerName} ({req.BorrowerIdNo})", req.ItemOrDetail, req.SubmittedDate, req.Status
+                    },
+                    "New Account" => new object[]
+                    {
+                        false, req.RequestId, $"{req.BorrowerName} ({req.BorrowerIdNo})", req.SubmittedDate, req.Notes, req.Status
+                    },
+                    "Returns" => new object[]
+                    {
+                        false, req.RequestId, $"{req.BorrowerName} ({req.BorrowerIdNo})", req.ItemOrDetail,
+                        FormatRequestDate(req.BorrowedAt), FormatRequestDate(req.DueDate),
+                        FormatDaysOverdue(req.DueDate, overdueAsOf), req.SubmittedDate, req.Status
+                    },
+                    "Fine Payment" => new object[]
+                    {
+                        false, req.RequestId, $"{req.BorrowerName} ({req.BorrowerIdNo})", req.ItemOrDetail,
+                        req.SubmittedDate, PesoFormatter.Format(req.AmountDue), req.Status
+                    },
+                    _ => throw new ArgumentOutOfRangeException(nameof(filter), filter, "Unknown request category.")
+                };
+                int idx = dgvRequests.Rows.Add(rowValues);
+
+                if (filter == "Returns")
+                    dgvRequests.Rows[idx].Cells["Submitted"].ToolTipText = req.RequestType == "Return Request"
+                        ? "Date the borrower requested to return the book."
+                        : "Date this return request was resolved.";
+
+                if (isReturnRequest && req.DueDate.HasValue && DateTime.Today > req.DueDate.Value.Date)
+                    dgvRequests.Rows[idx].Cells["DaysOverdue"].Style.ForeColor = Color.FromArgb(182, 54, 42);
 
                 DataGridViewCell statusCell = dgvRequests.Rows[idx].Cells["Status"];
                 statusCell.Style.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
@@ -485,9 +511,12 @@ namespace BOOKLAT.UI.Manage
                     AutoSize = true
                 };
 
+                string returnDates = req.RequestType is "Return Request" or "Return History"
+                    ? $"Date borrowed: {FormatRequestDate(req.BorrowedAt)} · Due date: {FormatRequestDate(req.DueDate)} · Days overdue: {FormatDaysOverdue(req.DueDate, req.RequestType == "Return Request" ? DateTime.Today : DateTime.TryParse(req.SubmittedDate, out DateTime completedDate) ? completedDate : DateTime.Today)} · "
+                    : string.Empty;
                 var lblMeta = new Label
                 {
-                    Text = $"Date: {req.SubmittedDate} · {req.Notes}",
+                    Text = $"{returnDates}Requested: {req.SubmittedDate} · {req.Notes}",
                     Font = new Font("Segoe UI", 8F),
                     ForeColor = muted,
                     Location = new Point(8, 62),
@@ -779,7 +808,7 @@ namespace BOOKLAT.UI.Manage
                 AutoSize = true,
                 Location = new Point(16, 16)
             };
-            Label fineLabel = new() { Text = "FINE ASSESSED", AutoSize = true, Location = new Point(16, 66) };
+            Label fineLabel = new() { Text = "FINE ASSESSED (PHP)", AutoSize = true, Location = new Point(16, 66) };
             NumericUpDown fineAmount = new()
             {
                 Location = new Point(16, 88),
@@ -792,7 +821,7 @@ namespace BOOKLAT.UI.Manage
             };
             Label fineHint = new()
             {
-                Text = $"Suggested late fee: {ReturnService.FinePerOverdueDay:C} per overdue day. Adjust this amount for damage/loss according to library policy; enter 0 to waive.",
+                Text = $"Suggested late fee: {PesoFormatter.Format(ReturnService.FinePerOverdueDay)} per overdue day. Adjust this amount for damage/loss according to library policy; enter 0 to waive.",
                 AutoSize = false,
                 Location = new Point(16, 122),
                 Size = new Size(448, 38)
@@ -807,7 +836,7 @@ namespace BOOKLAT.UI.Manage
             paymentChoice.Items.AddRange(new object[] { "No payment now", "Pay full fine now", "Record partial payment" });
             paymentChoice.SelectedIndex = 0;
 
-            Label paymentAmountLabel = new() { Text = "PARTIAL AMOUNT", AutoSize = true, Location = new Point(248, 170) };
+            Label paymentAmountLabel = new() { Text = "PARTIAL AMOUNT (PHP)", AutoSize = true, Location = new Point(248, 170) };
             NumericUpDown paymentAmount = new()
             {
                 Location = new Point(248, 192),
@@ -900,11 +929,11 @@ namespace BOOKLAT.UI.Manage
             };
             Label amount = new()
             {
-                Text = $"{request.BorrowerName} · Outstanding: {request.AmountDue:C}",
+                Text = $"{request.BorrowerName} · Outstanding: {PesoFormatter.Format(request.AmountDue)}",
                 AutoSize = true,
                 Location = new Point(16, 16)
             };
-            Label paymentAmountLabel = new() { Text = "AMOUNT TO PAY", AutoSize = true, Location = new Point(16, 50) };
+            Label paymentAmountLabel = new() { Text = "AMOUNT TO PAY (PHP)", AutoSize = true, Location = new Point(16, 50) };
             NumericUpDown paymentAmount = new()
             {
                 Location = new Point(16, 72),

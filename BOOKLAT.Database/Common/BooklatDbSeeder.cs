@@ -103,7 +103,7 @@ namespace BOOKLAT.Database
             // 5. Books (ISBN-13 and ISBN-10 test books)
             var physics = new BookMaster
             {
-                Isbn = "978-0-00-000001-0",
+                Isbn = "978-0-00-000001-9",
                 Title = "Physics for Scientists",
                 Author = "Author Name",
                 Publisher = "Publisher Name",
@@ -145,7 +145,7 @@ namespace BOOKLAT.Database
 
             var kasaysayan = new BookMaster
             {
-                Isbn = "978-9-71-000042-1",
+                Isbn = "978-9-71-000042-5",
                 Title = "Kasaysayan ng Pilipinas",
                 Author = "Filipiniana Editorial",
                 Publisher = "Manila Academic Press",
@@ -370,16 +370,16 @@ namespace BOOKLAT.Database
                 db, "02000990004", "Jordan", "LowScore", "jordan.lowscore@example.test", 55, true, ct, () => addedDemoRows = true);
 
             BookMaster requestBook = await GetOrAddDemoBookAsync(
-                db, staff.Id, technology.Id, seedNow, "9798123456789", "Demo: Data Structures Lab",
+                db, staff.Id, technology.Id, seedNow, "9798123456781", "Demo: Data Structures Lab",
                 "Sample title for librarian borrow-request approval.", ct, () => addedDemoRows = true);
             BookMaster availableBook = await GetOrAddDemoBookAsync(
-                db, staff.Id, technology.Id, seedNow, "9798123456796", "Demo: Database Design Workshop",
+                db, staff.Id, technology.Id, seedNow, "9798123456798", "Demo: Database Design Workshop",
                 "Sample title with available copies for submitting a new borrow request.", ct, () => addedDemoRows = true);
             BookMaster returnBook = await GetOrAddDemoBookAsync(
-                db, staff.Id, technology.Id, seedNow, "9798123456802", "Demo: Return Condition Practice",
+                db, staff.Id, technology.Id, seedNow, "9798123456804", "Demo: Return Condition Practice",
                 "Sample title with a late return request for practicing condition and fine assessment.", ct, () => addedDemoRows = true);
             BookMaster paidFineBook = await GetOrAddDemoBookAsync(
-                db, staff.Id, technology.Id, seedNow, "9798123456819", "Demo: Damaged Copy Ledger",
+                db, staff.Id, technology.Id, seedNow, "9798123456811", "Demo: Damaged Copy Ledger",
                 "Sample title with a returned damaged copy and a partially paid fine.", ct, () => addedDemoRows = true);
 
             await AddDemoCopyIfMissingAsync(db, "DEMO-2026-001", requestBook.Isbn, circulation.Id,
@@ -575,12 +575,15 @@ namespace BOOKLAT.Database
             CancellationToken ct,
             Action onAdded)
         {
-            BookMaster? book = await db.BookMasters.FirstOrDefaultAsync(candidate => candidate.Isbn == isbn, ct);
+            string normalizedIsbn = IsbnFormatter.NormalizeForStorage(isbn);
+            string compactIsbn = IsbnFormatter.GetCompactKey(normalizedIsbn);
+            BookMaster? book = await db.BookMasters.FirstOrDefaultAsync(candidate =>
+                candidate.Isbn == normalizedIsbn || candidate.Isbn.Replace("-", "").Replace(" ", "") == compactIsbn, ct);
             if (book is not null) return book;
 
             book = new BookMaster
             {
-                Isbn = isbn,
+                Isbn = normalizedIsbn,
                 CategoryCode = categoryCode,
                 AddedByStaffId = staffId,
                 IsActive = true,
