@@ -134,17 +134,17 @@ namespace BOOKLAT.UI.Manage
             btnGenerateReport.Text = "Generate Report";
             btnGenerateReport.UseVisualStyleBackColor = false;
 
-            btnExportReport.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnExportReport.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             btnExportReport.BackColor = gold;
             btnExportReport.Cursor = Cursors.Hand;
             btnExportReport.FlatAppearance.BorderSize = 0;
             btnExportReport.FlatStyle = FlatStyle.Flat;
             btnExportReport.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
             btnExportReport.ForeColor = navy;
-            btnExportReport.Location = new Point(802, 8);
+            btnExportReport.Location = new Point(606, 8);
             btnExportReport.Name = "btnExportReport";
-            btnExportReport.Size = new Size(162, 28);
-            btnExportReport.Text = "Generate CSV";
+            btnExportReport.Size = new Size(142, 28);
+            btnExportReport.Text = "Export Full CSV";
             btnExportReport.UseVisualStyleBackColor = false;
 
             //

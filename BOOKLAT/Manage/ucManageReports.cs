@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Linq;
 using System.Text;
 using System.IO;
+using System.Globalization;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using BOOKLAT.Core.Manage;
@@ -14,12 +15,15 @@ namespace BOOKLAT.UI.Manage
     {
         private readonly ManageReportsService _reportsService = new();
         private int _reportRequestId;
+        private ManageReportSnapshot? _currentReport;
+        private string _currentReportSection = "All Sections";
 
         public event EventHandler<string>? ActivityRecorded;
 
         public ucManageReports()
         {
             InitializeComponent();
+            btnExportReport.Visible = true;
             ConfigureSummaryStripGrid();
             ConfigureBookReportGrid();
             dtpRangeStart.Value = DateTime.Today;
@@ -175,6 +179,8 @@ namespace BOOKLAT.UI.Manage
 
             if (startDate > endDate)
             {
+                _currentReport = null;
+                btnExportReport.Enabled = false;
                 dgvSummaryStrip.Rows.Clear();
                 dgvBookReport.Rows.Clear();
                 lblCoverageRange.Text = "Choose a start date on or before the end date.";
@@ -182,6 +188,7 @@ namespace BOOKLAT.UI.Manage
             }
 
             btnGenerateReport.Enabled = false;
+            btnExportReport.Enabled = false;
             try
             {
                 ManageReportSnapshot report = await _reportsService.GetReportAsync(
@@ -189,6 +196,8 @@ namespace BOOKLAT.UI.Manage
                     customStartDate: startDate,
                     customEndDate: endDate);
                 if (requestId != _reportRequestId) return;
+                _currentReport = report;
+                _currentReportSection = selectedSection;
                 string rangeEndText = report.RangeEndExclusive.AddDays(-1).ToString("MMM dd, yyyy");
                 string rangeText = report.RangeStart.Date == report.RangeEndExclusive.Date.AddDays(-1)
                     ? report.RangeStart.ToString("MMM dd, yyyy")
@@ -245,86 +254,103 @@ namespace BOOKLAT.UI.Manage
             finally
             {
                 if (requestId == _reportRequestId)
+                {
                     btnGenerateReport.Enabled = true;
+                    btnExportReport.Enabled = _currentReport != null;
+                }
             }
         }
 
-        private async Task GenerateCsvAsync()
+        private Task GenerateCsvAsync()
         {
-            DateTime startDate = dtpRangeStart.Value.Date;
-            DateTime endDate = dtpRangeEnd.Value.Date;
-            if (startDate > endDate)
+            ManageReportSnapshot? report = _currentReport;
+            if (report == null)
             {
-                MessageBox.Show(this, "Choose a start date on or before the end date.",
-                    "Invalid date range", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
+                MessageBox.Show(this, "Generate a report before exporting it.",
+                    "No report to export", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return Task.CompletedTask;
             }
 
-            btnExportReport.Enabled = false;
             try
             {
-                string selectedSection = cmbSectionFilter.SelectedItem?.ToString() ?? "All Sections";
-                ManageReportSnapshot report = await _reportsService.GetReportAsync(
-                    "Custom", endDate, selectedSection,
-                    customStartDate: startDate,
-                    customEndDate: endDate);
-
+                DateTime startDate = report.RangeStart.Date;
+                DateTime endDate = report.RangeEndExclusive.AddDays(-1).Date;
                 using var dialog = new SaveFileDialog
                 {
-                    Title = "Generate Report CSV",
+                    Title = "Export Full Report CSV",
                     Filter = "CSV Files (*.csv)|*.csv",
                     DefaultExt = "csv",
                     AddExtension = true,
                     FileName = $"BOOKLAT_Report_{startDate:yyyyMMdd}_{endDate:yyyyMMdd}.csv"
                 };
                 if (dialog.ShowDialog(FindForm()) != DialogResult.OK)
-                    return;
+                    return Task.CompletedTask;
 
                 StringBuilder csv = new();
-                csv.AppendLine("ISBN,Title,Author,Section,Date Received,Call Number,Edition,Volumes,Available / Total,Availability,Borrow Request Status,Borrowed in Period,Active Queue");
+                AppendCsvRow(csv, "BOOKLAT Report");
+                AppendCsvRow(csv, "Period Start", startDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+                AppendCsvRow(csv, "Period End", endDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+                AppendCsvRow(csv, "Section", _currentReportSection);
+                AppendCsvRow(csv);
+                AppendCsvRow(csv, "Summary");
+                AppendCsvRow(csv, "Metric", "Value");
+                AppendCsvRow(csv, "Book Titles", report.TotalTitles.ToString(CultureInfo.InvariantCulture));
+                AppendCsvRow(csv, "Total Copies", report.TotalCopies.ToString(CultureInfo.InvariantCulture));
+                AppendCsvRow(csv, "Available Copies", report.AvailableCopies.ToString(CultureInfo.InvariantCulture));
+                AppendCsvRow(csv, "Return Pending Copies", report.ReturnPendingCopies.ToString(CultureInfo.InvariantCulture));
+                AppendCsvRow(csv, "Active Queue Entries", report.ActiveQueueEntries.ToString(CultureInfo.InvariantCulture));
+                AppendCsvRow(csv, "Most Borrowed Title", report.MostBorrowedTitle);
+                AppendCsvRow(csv);
+                AppendCsvRow(csv, "ISBN", "Title", "Author", "Section", "Date Received", "Call Number",
+                    "Edition", "Volumes", "Available Copies", "Total Copies", "Borrowed Copies",
+                    "Return Pending Copies", "Borrow Request Pending Copies", "Availability",
+                    "Borrow Request Status", "Borrowed in Period", "Active Queue");
                 foreach (ManageReportBook book in report.Books)
                 {
-                    string availability = book.AvailabilityStatus;
-                    string[] fields =
-                    {
-                        EscapeCsv(BOOKLAT.Models.IsbnFormatter.FormatForDisplay(book.Isbn)),
-                        EscapeCsv(book.Title),
-                        EscapeCsv(book.Author),
-                        EscapeCsv(book.Section),
-                        EscapeCsv(book.DateReceived?.ToString("yyyy-MM-dd") ?? "Not recorded"),
-                        EscapeCsv(string.IsNullOrWhiteSpace(book.CallNumber) ? "Not recorded" : book.CallNumber),
-                        EscapeCsv(string.IsNullOrWhiteSpace(book.Edition) ? "Not recorded" : book.Edition),
-                        EscapeCsv(book.Volumes > 0 ? book.Volumes.ToString() : string.Empty),
-                        EscapeCsv($"{book.AvailableCopies} / {book.TotalCopies}"),
-                        EscapeCsv(availability),
-                        EscapeCsv(book.BorrowRequestStatus),
-                        EscapeCsv(book.BorrowCount.ToString()),
-                        EscapeCsv(book.QueueCount.ToString())
-                    };
-                    csv.AppendLine(string.Join(",", fields));
+                    AppendCsvRow(csv,
+                        BOOKLAT.Models.IsbnFormatter.FormatForDisplay(book.Isbn),
+                        book.Title,
+                        book.Author,
+                        book.Section,
+                        book.DateReceived?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "Not recorded",
+                        string.IsNullOrWhiteSpace(book.CallNumber) ? "Not recorded" : book.CallNumber,
+                        book.Edition,
+                        book.Volumes.ToString(CultureInfo.InvariantCulture),
+                        book.AvailableCopies.ToString(CultureInfo.InvariantCulture),
+                        book.TotalCopies.ToString(CultureInfo.InvariantCulture),
+                        book.BorrowedCopies.ToString(CultureInfo.InvariantCulture),
+                        book.ReturnPendingCopies.ToString(CultureInfo.InvariantCulture),
+                        book.BorrowRequestPendingCopies.ToString(CultureInfo.InvariantCulture),
+                        book.AvailabilityStatus,
+                        book.BorrowRequestStatus,
+                        book.BorrowCount.ToString(CultureInfo.InvariantCulture),
+                        book.QueueCount.ToString(CultureInfo.InvariantCulture));
                 }
 
                 File.WriteAllText(dialog.FileName, csv.ToString(), Encoding.UTF8);
-                ActivityRecorded?.Invoke(this, $"Generated report CSV for {startDate:yyyy-MM-dd} to {endDate:yyyy-MM-dd}.");
-                MessageBox.Show(this, "Report CSV generated successfully.", "CSV Generated", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                ActivityRecorded?.Invoke(this,
+                    $"Exported full report CSV for {startDate:yyyy-MM-dd} to {endDate:yyyy-MM-dd} ({_currentReportSection}).");
+                MessageBox.Show(this, "The full report CSV was exported successfully.", "CSV Exported",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, $"Unable to generate the report CSV.\r\n{ex.Message}",
-                    "CSV generation failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(this, $"Unable to export the report CSV.\r\n{ex.Message}",
+                    "CSV export failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
-            finally
-            {
-                btnExportReport.Enabled = true;
-            }
+
+            return Task.CompletedTask;
+        }
+
+        private static void AppendCsvRow(StringBuilder csv, params string?[] values)
+        {
+            csv.AppendLine(string.Join(",", values.Select(EscapeCsv)));
         }
 
         private static string EscapeCsv(string? value)
         {
             string safe = value ?? string.Empty;
-            return safe.Contains(',') || safe.Contains('"') || safe.Contains('\r') || safe.Contains('\n')
-                ? $"\"{safe.Replace("\"", "\"\"")}\""
-                : safe;
+            return $"\"{safe.Replace("\"", "\"\"")}\"";
         }
     }
 }
