@@ -151,6 +151,7 @@ namespace BOOKLAT.UI.Common
                     Location = new Point(22, 28),
                     Size = new Size(cardWidth - 32, 100),
                     BackColor = Color.Transparent,
+                    UseMnemonic = false,
                     Cursor = Cursors.Hand
                 });
                 cover.Controls.Add(new Label
@@ -162,6 +163,7 @@ namespace BOOKLAT.UI.Common
                     Size = new Size(cardWidth - 32, 20),
                     BackColor = Color.Transparent,
                     AutoEllipsis = true,
+                    UseMnemonic = false,
                     Cursor = Cursors.Hand
                 });
             }
@@ -176,6 +178,7 @@ namespace BOOKLAT.UI.Common
                 Location = new Point(0, coverHeight + 4),
                 Size = new Size(cardWidth, 24),
                 AutoEllipsis = true,
+                UseMnemonic = false,
                 Cursor = Cursors.Hand
             });
             card.Controls.Add(new Label

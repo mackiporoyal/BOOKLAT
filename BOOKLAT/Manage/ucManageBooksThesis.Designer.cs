@@ -35,6 +35,7 @@ namespace BOOKLAT.UI.Manage
             btnSearch = new Button();
             btnClearSearch = new Button();
             btnEditBook = new Button();
+            btnCopyIsbn = new Button();
             btnEditThesis = new Button();
             pnlFilterHost = new Panel();
             pnlTableCard = new Panel();
@@ -193,6 +194,7 @@ namespace BOOKLAT.UI.Manage
             pnlLeftControls.Controls.Add(txtSearch);
             pnlLeftControls.Controls.Add(btnSearch);
             pnlLeftControls.Controls.Add(btnEditBook);
+            pnlLeftControls.Controls.Add(btnCopyIsbn);
             pnlLeftControls.Controls.Add(btnEditThesis);
             pnlLeftControls.Dock = DockStyle.Fill;
             pnlLeftControls.Location = new Point(0, 0);
@@ -264,6 +266,23 @@ namespace BOOKLAT.UI.Manage
             btnEditBook.UseVisualStyleBackColor = false;
             btnEditBook.Visible = false;
             // 
+            // btnCopyIsbn
+            // 
+            btnCopyIsbn.BackColor = Color.White;
+            btnCopyIsbn.Cursor = Cursors.Hand;
+            btnCopyIsbn.FlatAppearance.BorderColor = Color.FromArgb(16, 35, 72);
+            btnCopyIsbn.FlatStyle = FlatStyle.Flat;
+            btnCopyIsbn.Font = new Font("Segoe UI", 9.25F, FontStyle.Bold);
+            btnCopyIsbn.ForeColor = Color.FromArgb(16, 35, 72);
+            btnCopyIsbn.Location = new Point(485, 2);
+            btnCopyIsbn.Margin = new Padding(0, 2, 8, 2);
+            btnCopyIsbn.Name = "btnCopyIsbn";
+            btnCopyIsbn.Size = new Size(106, 42);
+            btnCopyIsbn.TabIndex = 4;
+            btnCopyIsbn.Text = "Copy ISBN";
+            btnCopyIsbn.UseVisualStyleBackColor = false;
+            btnCopyIsbn.Visible = false;
+            // 
             // btnEditThesis
             // 
             btnEditThesis.BackColor = Color.White;
@@ -272,11 +291,11 @@ namespace BOOKLAT.UI.Manage
             btnEditThesis.FlatStyle = FlatStyle.Flat;
             btnEditThesis.Font = new Font("Segoe UI", 9.25F, FontStyle.Bold);
             btnEditThesis.ForeColor = Color.FromArgb(16, 35, 72);
-            btnEditThesis.Location = new Point(485, 2);
+            btnEditThesis.Location = new Point(599, 2);
             btnEditThesis.Margin = new Padding(0, 2, 8, 2);
             btnEditThesis.Name = "btnEditThesis";
             btnEditThesis.Size = new Size(106, 42);
-            btnEditThesis.TabIndex = 4;
+            btnEditThesis.TabIndex = 5;
             btnEditThesis.Text = "Edit thesis";
             btnEditThesis.UseVisualStyleBackColor = false;
             btnEditThesis.Visible = false;
@@ -460,6 +479,7 @@ namespace BOOKLAT.UI.Manage
         private Button btnSearch;
         private Button btnClearSearch;
         private Button btnEditBook;
+        private Button btnCopyIsbn;
         private Button btnEditThesis;
         private Panel pnlFilterHost;
         private Panel pnlTableCard;

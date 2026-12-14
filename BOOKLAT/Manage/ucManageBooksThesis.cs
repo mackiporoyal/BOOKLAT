@@ -104,6 +104,7 @@ namespace BOOKLAT.UI.Manage
             };
 
             btnEditBook.Click += BtnEditBook_Click;
+            btnCopyIsbn.Click += BtnCopyIsbn_Click;
             btnEditThesis.Click += BtnEditThesis_Click;
 
             txtSearch.KeyDown += (_, e) =>
@@ -278,8 +279,45 @@ namespace BOOKLAT.UI.Manage
 
         private void SyncCategoryEditButtons()
         {
-            btnEditBook.Visible = string.Equals(_activeFilter, "Book", StringComparison.OrdinalIgnoreCase);
-            btnEditThesis.Visible = string.Equals(_activeFilter, "Thesis", StringComparison.OrdinalIgnoreCase);
+            bool showingBooks = string.Equals(_activeFilter, "Book", StringComparison.OrdinalIgnoreCase);
+            bool showingTheses = string.Equals(_activeFilter, "Thesis", StringComparison.OrdinalIgnoreCase);
+            btnEditBook.Visible = showingBooks;
+            btnCopyIsbn.Visible = !showingTheses;
+            btnEditThesis.Visible = showingTheses;
+        }
+
+        private CatalogItemRecord? GetSelectedBookRecord()
+        {
+            if (!string.IsNullOrEmpty(_checkedRecordId))
+                return _records.FirstOrDefault(record => record.Id == _checkedRecordId && record.Type == CatalogEntryType.Book);
+
+            return gridCatalog.CurrentRow?.Tag is CatalogItemRecord current && current.Type == CatalogEntryType.Book
+                ? current
+                : null;
+        }
+
+        private void BtnCopyIsbn_Click(object? sender, EventArgs e)
+        {
+            CatalogItemRecord? selected = GetSelectedBookRecord();
+            if (selected == null)
+            {
+                MessageBox.Show(this, "Select a book row first to copy its ISBN.", "Copy ISBN",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            try
+            {
+                string formattedIsbn = BOOKLAT.Models.IsbnFormatter.FormatForDisplay(selected.Identifier);
+                Clipboard.SetText(formattedIsbn);
+                MessageBox.Show(this, $"ISBN copied: {formattedIsbn}", "Copy ISBN",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, $"Unable to copy the ISBN to the clipboard.\r\n{ex.Message}",
+                    "Copy ISBN failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private async void BtnAddBook_Click(object? sender, EventArgs e)

@@ -172,6 +172,7 @@ namespace BOOKLAT.UI.Manage
             lblQueueHeader.Location = new Point(16, 12);
             lblQueueHeader.Name = "lblQueueHeader";
             lblQueueHeader.Text = "Requests & book queues";
+            lblQueueHeader.UseMnemonic = false;
 
             lblQueueSub.AutoSize = true;
             lblQueueSub.Font = new Font("Segoe UI", 8.25F);

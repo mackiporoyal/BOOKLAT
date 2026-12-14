@@ -41,7 +41,6 @@ namespace BOOKLAT.UI.Manage
             InitializeComponent();
             BooklatTheme.ApplySearchField(txtSearch, height: 38);
             BooklatTheme.ApplyButtonStyle(btnSearch, ButtonRole.Primary);
-            BooklatTheme.ApplyButtonStyle(btnClearSearch, ButtonRole.Secondary);
             BuildSegmentedSwitch();
             WireEvents();
             ApplyFilter("All");
@@ -165,12 +164,6 @@ namespace BOOKLAT.UI.Manage
                     e.SuppressKeyPress = true;
                     ReloadLogGrid();
                 }
-            };
-
-            btnClearSearch.Click += (_, _) =>
-            {
-                txtSearch.Clear();
-                ReloadLogGrid();
             };
 
             btnExportCsv.Click += (_, _) => ExportVisibleEntriesToCsv();

@@ -199,6 +199,7 @@ namespace BOOKLAT.UI.Manage
             lblStatementHeader.Location = new Point(0, 0);
             lblStatementHeader.Name = "lblStatementHeader";
             lblStatementHeader.Text = "Book holdings & circulation statement";
+            lblStatementHeader.UseMnemonic = false;
 
             lblCoverageRange.AutoSize = true;
             lblCoverageRange.Font = new Font("Segoe UI", 8.25F);

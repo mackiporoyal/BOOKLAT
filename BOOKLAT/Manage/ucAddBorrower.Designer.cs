@@ -154,6 +154,7 @@ namespace BOOKLAT.UI.Manage
             btnVerifyAndSave.Size = new Size(188, 32);
             btnVerifyAndSave.TabIndex = 2;
             btnVerifyAndSave.Text = "Verify & Save user";
+            btnVerifyAndSave.UseMnemonic = false;
             btnVerifyAndSave.UseVisualStyleBackColor = false;
             // 
             // txtOtpCode

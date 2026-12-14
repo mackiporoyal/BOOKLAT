@@ -28,7 +28,6 @@ namespace BOOKLAT.UI.Manage
             pnlLeftControls = new FlowLayoutPanel();
             txtSearch = new TextBox();
             btnSearch = new Button();
-            btnClearSearch = new Button();
             btnExportCsv = new Button();
             pnlSwitchHost = new Panel();
             pnlGridCard = new Panel();
@@ -87,7 +86,6 @@ namespace BOOKLAT.UI.Manage
             pnlLeftControls.BackColor = Color.Transparent;
             pnlLeftControls.Controls.Add(txtSearch);
             pnlLeftControls.Controls.Add(btnSearch);
-            pnlLeftControls.Controls.Add(btnClearSearch);
             pnlLeftControls.Controls.Add(btnExportCsv);
             pnlLeftControls.Dock = DockStyle.Fill;
             pnlLeftControls.Location = new Point(0, 0);
@@ -126,22 +124,6 @@ namespace BOOKLAT.UI.Manage
             btnSearch.Text = "Search";
             btnSearch.UseVisualStyleBackColor = false;
             // 
-            // btnClearSearch
-            // 
-            btnClearSearch.BackColor = Color.White;
-            btnClearSearch.Cursor = Cursors.Hand;
-            btnClearSearch.FlatAppearance.BorderColor = Color.FromArgb(190, 184, 174);
-            btnClearSearch.FlatStyle = FlatStyle.Flat;
-            btnClearSearch.Font = new Font("Segoe UI", 9.25F, FontStyle.Bold);
-            btnClearSearch.ForeColor = Color.FromArgb(95, 108, 128);
-            btnClearSearch.Location = new Point(318, 2);
-            btnClearSearch.Margin = new Padding(0, 2, 8, 2);
-            btnClearSearch.Name = "btnClearSearch";
-            btnClearSearch.Size = new Size(70, 42);
-            btnClearSearch.TabIndex = 2;
-            btnClearSearch.Text = "Clear";
-            btnClearSearch.UseVisualStyleBackColor = false;
-            // 
             // btnExportCsv
             // 
             btnExportCsv.BackColor = Color.White;
@@ -154,7 +136,7 @@ namespace BOOKLAT.UI.Manage
             btnExportCsv.Margin = new Padding(0, 2, 0, 2);
             btnExportCsv.Name = "btnExportCsv";
             btnExportCsv.Size = new Size(106, 42);
-            btnExportCsv.TabIndex = 3;
+            btnExportCsv.TabIndex = 2;
             btnExportCsv.Text = "Export CSV";
             btnExportCsv.UseVisualStyleBackColor = false;
             // 
@@ -295,7 +277,6 @@ namespace BOOKLAT.UI.Manage
         private FlowLayoutPanel pnlLeftControls;
         private System.Windows.Forms.TextBox txtSearch;
         private System.Windows.Forms.Button btnSearch;
-        private System.Windows.Forms.Button btnClearSearch;
         private System.Windows.Forms.Button btnExportCsv;
         private System.Windows.Forms.Panel pnlSwitchHost;
         private System.Windows.Forms.Panel pnlGridCard;

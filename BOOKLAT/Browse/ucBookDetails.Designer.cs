@@ -56,15 +56,15 @@ namespace BOOKLAT.UI.Browse
             _pnlCover = new Panel { Location = new Point(28, 60), Size = new Size(216, 286), BackColor = Color.FromArgb(36, 72, 152) };
             _pnlCover.Controls.Add(new Panel { Location = new Point(0, 0), Size = new Size(11, 286), BackColor = Color.FromArgb(30, 0, 0, 0) });
             _pnlCover.Controls.Add(new Panel { Location = new Point(24, 20), Size = new Size(30, 4), BackColor = BooklatTheme.AccentGold });
-            _lblCoverTitle = new Label { Font = BooklatTheme.CoverTitleFont, ForeColor = Color.White, Location = new Point(24, 34), Size = new Size(174, 165), BackColor = Color.Transparent };
-            _lblCoverAuthor = new Label { Font = BooklatTheme.CoverAuthorFont, ForeColor = Color.FromArgb(235, 255, 255, 255), Location = new Point(24, 248), Size = new Size(174, 26), AutoEllipsis = true, BackColor = Color.Transparent };
+            _lblCoverTitle = new Label { Font = BooklatTheme.CoverTitleFont, ForeColor = Color.White, Location = new Point(24, 34), Size = new Size(174, 165), BackColor = Color.Transparent, UseMnemonic = false };
+            _lblCoverAuthor = new Label { Font = BooklatTheme.CoverAuthorFont, ForeColor = Color.FromArgb(235, 255, 255, 255), Location = new Point(24, 248), Size = new Size(174, 26), AutoEllipsis = true, BackColor = Color.Transparent, UseMnemonic = false };
             _pnlCover.Controls.AddRange(new Control[] { _lblCoverTitle, _lblCoverAuthor });
 
             _lblAvailabilityBadge = new Label { Location = new Point(28, 356), Size = new Size(216, 38), Font = BooklatTheme.BoldFont, TextAlign = ContentAlignment.MiddleCenter };
             _lblCopiesBreakdown = new Label { Location = new Point(28, 400), Size = new Size(216, 44), Font = BooklatTheme.SmallFont, ForeColor = BooklatTheme.TextSecondary, TextAlign = ContentAlignment.TopCenter };
 
-            _lblTitle = new Label { Font = BooklatTheme.HeroTitleFont, ForeColor = BooklatTheme.TextPrimary, AutoSize = true, Location = new Point(264, 52) };
-            _lblAuthor = new Label { Font = BooklatTheme.PageTitleFont, ForeColor = BooklatTheme.TextSecondary, AutoSize = true, Location = new Point(268, 98) };
+            _lblTitle = new Label { Font = BooklatTheme.HeroTitleFont, ForeColor = BooklatTheme.TextPrimary, AutoSize = true, Location = new Point(264, 52), UseMnemonic = false };
+            _lblAuthor = new Label { Font = BooklatTheme.PageTitleFont, ForeColor = BooklatTheme.TextSecondary, AutoSize = true, Location = new Point(268, 98), UseMnemonic = false };
             _btnPrimaryAction = MakeButton("Borrow book", new Point(268, 138), new Size(175, 40), ButtonRole.Primary);
             _btnPrimaryAction.Font = BooklatTheme.BoldFont;
 

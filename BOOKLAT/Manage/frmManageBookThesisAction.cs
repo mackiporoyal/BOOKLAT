@@ -355,7 +355,8 @@ namespace BOOKLAT.UI.Manage
                 Font = new Font("Georgia", 12.5F, FontStyle.Bold),
                 ForeColor = BooklatPopupTheme.Navy,
                 AutoSize = true,
-                Location = new Point(20, 14)
+                Location = new Point(20, 14),
+                UseMnemonic = false
             };
             card.Controls.Add(lblHeader);
 
@@ -687,7 +688,8 @@ namespace BOOKLAT.UI.Manage
                 ForeColor = BooklatPopupTheme.Muted,
                 AutoSize = true,
                 Location = new Point(20, 44),
-                MaximumSize = new Size(300, 0)
+                MaximumSize = new Size(300, 0),
+                UseMnemonic = false
             };
 
             _txtTitle = BooklatPopupTheme.Input(20, 98, 300);

@@ -51,6 +51,7 @@ namespace BOOKLAT.UI
             lblSectionKicker.Size = new Size(145, 15);
             lblSectionKicker.TabIndex = 4;
             lblSectionKicker.Text = "Catalog & Archive Directory";
+            lblSectionKicker.UseMnemonic = false;
             // 
             // lblBrowseTitle
             // 

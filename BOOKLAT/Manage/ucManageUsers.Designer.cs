@@ -222,6 +222,7 @@ namespace BOOKLAT.UI.Manage
             lblSearchHeader.Location = new Point(28, 22);
             lblSearchHeader.Name = "lblSearchHeader";
             lblSearchHeader.Text = "Search & edit user";
+            lblSearchHeader.UseMnemonic = false;
 
             lblSearchSub.AutoSize = true;
             lblSearchSub.Font = new Font("Segoe UI", 9F);
