@@ -18,7 +18,28 @@ namespace BOOKLAT.Core.Manage
         int AvailableCopies,
         int TotalCopies,
         int QueueCount,
-        int BorrowCount);
+        int BorrowCount,
+        DateTime? DateReceived,
+        string CallNumber,
+        string Edition,
+        int Volumes,
+        int BorrowedCopies,
+        int ReturnPendingCopies,
+        int BorrowRequestPendingCopies,
+        string BorrowRequestStatus)
+    {
+        public string AvailabilityStatus => AvailableCopies > 0
+            ? BorrowRequestPendingCopies > 0 || ReturnPendingCopies > 0
+                ? "Available · Requests pending"
+                : "Available — request to borrow"
+            : ReturnPendingCopies > 0
+                ? "Return request pending"
+                : BorrowRequestPendingCopies > 0
+                    ? "Borrow request pending"
+                    : BorrowedCopies > 0
+                        ? "Currently borrowed"
+                        : QueueCount > 0 ? "Queue active" : "Unavailable";
+    }
 
     public sealed record ManageReportSnapshot(
         DateTime RangeStart,
@@ -85,12 +106,21 @@ namespace BOOKLAT.Core.Manage
                     book.Isbn,
                     book.Title,
                     book.Author,
+                    book.DateReceived,
+                    book.CallNumber,
+                    book.Edition,
+                    book.Volumes,
                     Copies = book.Copies.Select(copy => new
                     {
                         copy.Status,
                         Section = copy.Section != null ? copy.Section.SectionName : "Circulation"
                     }).ToList(),
-                    QueueCount = book.BorrowQueues.Count()
+                    QueueCount = book.BorrowQueues.Count(),
+                    RequestStatuses = book.BorrowRequests.Select(request => new
+                    {
+                        request.Status,
+                        Section = request.BookCopy.Section != null ? request.BookCopy.Section.SectionName : "Circulation"
+                    }).ToList()
                 })
                 .OrderBy(book => book.Title)
                 .ToListAsync(cancellationToken);
@@ -101,9 +131,16 @@ namespace BOOKLAT.Core.Manage
                     book.Isbn,
                     book.Title,
                     book.Author,
+                    book.DateReceived,
+                    book.CallNumber,
+                    book.Edition,
+                    book.Volumes,
                     Copies = book.Copies.Where(copy => string.Equals(section, "All Sections", StringComparison.OrdinalIgnoreCase) ||
                         string.Equals(copy.Section, section, StringComparison.OrdinalIgnoreCase)).ToList(),
-                    book.QueueCount
+                    book.QueueCount,
+                    RequestStatuses = book.RequestStatuses.Where(request =>
+                        string.Equals(section, "All Sections", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(request.Section, section, StringComparison.OrdinalIgnoreCase)).ToList()
                 })
                 .Where(book => string.Equals(section, "All Sections", StringComparison.OrdinalIgnoreCase) || book.Copies.Count > 0)
                 .ToList();
@@ -121,17 +158,23 @@ namespace BOOKLAT.Core.Manage
                 .ToListAsync(cancellationToken);
             Dictionary<string, int> countsByIsbn = borrowCounts.ToDictionary(item => item.Isbn, item => item.Count, StringComparer.OrdinalIgnoreCase);
 
-            bool customRange = string.Equals(period, "Custom", StringComparison.OrdinalIgnoreCase);
             List<ManageReportBook> books = filteredCatalog.Select(book => new ManageReportBook(
                 book.Isbn,
                 book.Title,
                 book.Author,
                 book.Copies.FirstOrDefault()?.Section ?? "Circulation",
                 book.Copies.Count(copy => copy.Status == BookCopyStatuses.Available),
-                book.Copies.Count,
-                book.QueueCount,
-                countsByIsbn.GetValueOrDefault(book.Isbn)))
-                .Where(book => !customRange || book.BorrowCount > 0)
+                 book.Copies.Count,
+                 book.QueueCount,
+                 countsByIsbn.GetValueOrDefault(book.Isbn),
+                 book.DateReceived,
+                 book.CallNumber,
+                 book.Edition,
+                 book.Volumes,
+                 book.Copies.Count(copy => copy.Status == BookCopyStatuses.Borrowed),
+                 book.Copies.Count(copy => copy.Status == BookCopyStatuses.ReturnPending),
+                 book.Copies.Count(copy => copy.Status == BookCopyStatuses.BorrowRequestPending),
+                 FormatBorrowRequestStatus(book.RequestStatuses.Select(request => request.Status))))
                 .ToList();
 
             int returnPending = filteredCatalog.Sum(book => book.Copies.Count(copy => copy.Status == BookCopyStatuses.ReturnPending));
@@ -149,6 +192,16 @@ namespace BOOKLAT.Core.Manage
                 queueCount,
                 mostBorrowed,
                 books);
+        }
+
+        private static string FormatBorrowRequestStatus(IEnumerable<string> statuses)
+        {
+            var counts = statuses
+                .GroupBy(status => status, StringComparer.OrdinalIgnoreCase)
+                .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase)
+                .Select(group => $"{group.Key} ({group.Count()})")
+                .ToList();
+            return counts.Count == 0 ? "No requests" : string.Join("; ", counts);
         }
     }
 }

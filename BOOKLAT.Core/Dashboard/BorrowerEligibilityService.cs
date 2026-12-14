@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using BOOKLAT.Core.Borrowing;
 using BOOKLAT.Database;
 using BOOKLAT.Models;
 using Microsoft.EntityFrameworkCore;
@@ -55,7 +56,7 @@ namespace BOOKLAT.Core.Dashboard
         public static string GetCreditStanding(int creditScore)
         {
             if (creditScore >= 80) return "Good Standing";
-            if (creditScore >= 60) return "Warning";
+            if (creditScore >= BorrowerBorrowingRules.MinimumCreditScore) return "Warning";
             return "Suspended";
         }
 
@@ -102,27 +103,31 @@ namespace BOOKLAT.Core.Dashboard
 
             var borrowedBooks = new List<BorrowedBookItemDto>();
             bool hasOverdue = false;
+            DateTime today = DateTime.Today;
 
             foreach (var tx in transactions)
             {
                 if (!ActiveStatuses.Contains(tx.Status))
                     continue;
 
-                if (string.Equals(tx.Status, BorrowTransactionStatuses.Overdue, StringComparison.OrdinalIgnoreCase))
+                bool isOverdue = string.Equals(tx.Status, BorrowTransactionStatuses.Overdue, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(tx.Status, BorrowTransactionStatuses.Active, StringComparison.OrdinalIgnoreCase) && tx.DueDate.Date < today;
+                if (isOverdue)
                     hasOverdue = true;
 
                 borrowedBooks.Add(new BorrowedBookItemDto(
                     tx.AccessionNumber,
                     tx.Isbn,
                     tx.Title,
-                    tx.Status,
+                    isOverdue ? BorrowTransactionStatuses.Overdue : tx.Status,
                     tx.BorrowedAt,
                     tx.DueDate));
             }
 
             bool canBorrow = borrower.IsActive
                              && borrower.IsVerified
-                             && score >= 60
+                             && borrower.IdVerificationStatus
+                             && score >= BorrowerBorrowingRules.MinimumCreditScore
                              && !hasOverdue;
 
             return new BorrowerEligibilityDto(
@@ -132,7 +137,7 @@ namespace BOOKLAT.Core.Dashboard
                 Role: borrower.Role,
                 Email: borrower.Email,
                 IsActive: borrower.IsActive,
-                IsVerified: borrower.IsVerified,
+                IsVerified: borrower.IsVerified && borrower.IdVerificationStatus,
                 CreditScore: score,
                 CreditStanding: standing,
                 CanBorrow: canBorrow,

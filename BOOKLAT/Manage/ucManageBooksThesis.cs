@@ -36,15 +36,33 @@ namespace BOOKLAT.UI.Manage
         string? FileLink,
         string Status,
         bool IsActive = true,
-        string AccessionNumbers = "")
+        string AccessionNumbers = "",
+        DateTime? DateReceived = null,
+        string CallNumber = "",
+        string Edition = "",
+        int Volumes = 0,
+        int ReturnPendingCopies = 0,
+        int BorrowedCopies = 0,
+        int BorrowRequestPendingCopies = 0)
     {
         public string CopiesRatioText =>
             Type == CatalogEntryType.Book ? $"{AvailableCopies}/{CopiesCount}" : "—";
 
-        public string EffectiveAvailabilityStatus =>
-            Type == CatalogEntryType.Book
-                ? (AvailableCopies <= 0 || QueueCount > 0 ? "Unavailable" : Status)
-                : Status;
+        public string EffectiveAvailabilityStatus
+        {
+            get
+            {
+                if (Type == CatalogEntryType.Thesis) return "Archive only";
+                if (AvailableCopies > 0)
+                    return BorrowRequestPendingCopies > 0 || ReturnPendingCopies > 0
+                        ? "Available · Requests pending"
+                        : "Available — request to borrow";
+                if (ReturnPendingCopies > 0) return "Return request pending";
+                if (BorrowRequestPendingCopies > 0) return "Borrow request pending";
+                if (BorrowedCopies > 0) return "Currently borrowed";
+                return QueueCount > 0 ? "Queue active" : "Unavailable";
+            }
+        }
     }
 
     public partial class ucManageBooksThesis : UserControl
@@ -151,7 +169,14 @@ namespace BOOKLAT.UI.Manage
                     item.FileLink,
                     item.Status,
                     item.IsActive,
-                    item.AccessionNumbers)));
+                    item.AccessionNumbers,
+                    item.DateReceived,
+                    item.CallNumber,
+                    item.Edition,
+                    item.Volumes,
+                    item.ReturnPendingCopies,
+                    item.BorrowedCopies,
+                    item.BorrowRequestPendingCopies)));
                 _checkedRecordId = null;
                 RefreshGrid();
             }
@@ -267,7 +292,8 @@ namespace BOOKLAT.UI.Manage
                 await _catalogService.AddBookAsync(new ManageBookCommand(
                     d.Title, d.Author, d.Isbn, d.CategoryCode, d.SectionName, d.AcquisitionSource,
                     d.AccessionNumber, d.AvailableCopies, d.CopiesCount, d.Publisher, d.YearPublished,
-                    d.Pages, d.Cost, d.Synopsis, d.Remarks, d.Status), _actorStaffId);
+                    d.Pages, d.Cost, d.Synopsis, d.Remarks, d.Status,
+                    d.DateReceived, d.CallNumber, d.Edition, d.Volumes), _actorStaffId);
                 await LoadCatalogAsync(_actorStaffId);
                 _checkedRecordId = d.Isbn;
                 RefreshGrid();
@@ -279,7 +305,7 @@ namespace BOOKLAT.UI.Manage
             }
         }
 
-        private void BtnEditBook_Click(object? sender, EventArgs e)
+        private async void BtnEditBook_Click(object? sender, EventArgs e)
         {
             CatalogItemRecord? target = GetCheckedOrSelectedRecord(CatalogEntryType.Book);
             if (target == null)
@@ -293,31 +319,21 @@ namespace BOOKLAT.UI.Manage
             if (dlg.ShowDialog(FindForm()) == DialogResult.OK && dlg.ResultData != null)
             {
                 BookFormData d = dlg.ResultData;
-                int idx = _records.FindIndex(r => r.Id == target.Id);
-                if (idx >= 0)
+                try
                 {
-                    _records[idx] = target with
-                    {
-                        Title = d.Title,
-                        AuthorOrResearchers = d.Author,
-                        Identifier = d.Isbn,
-                        CategoryCode = d.CategoryCode,
-                        SectionOrDept = d.SectionName,
-                        AcquisitionSource = d.AcquisitionSource,
-                        AccessionNumber = d.AccessionNumber,
-                        AvailableCopies = d.AvailableCopies,
-                        CopiesCount = d.CopiesCount,
-                        QueueCount = d.QueueCount,
-                        Publisher = d.Publisher,
-                        CopiesOrYear = d.YearPublished,
-                        Pages = d.Pages,
-                        Cost = d.Cost,
-                        Synopsis = d.Synopsis,
-                        Remarks = d.Remarks,
-                        Status = d.Status,
-                        IsActive = !string.Equals(d.Status, "Archived", StringComparison.OrdinalIgnoreCase)
-                    };
+                    await _catalogService.UpdateBookAsync(target.Identifier, new ManageBookCommand(
+                        d.Title, d.Author, d.Isbn, d.CategoryCode, d.SectionName, d.AcquisitionSource,
+                        d.AccessionNumber, d.AvailableCopies, d.CopiesCount, d.Publisher, d.YearPublished,
+                        d.Pages, d.Cost, d.Synopsis, d.Remarks, d.Status,
+                        d.DateReceived, d.CallNumber, d.Edition, d.Volumes), _actorStaffId);
                 }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(this, ex.Message, "Edit book failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
+
+                await LoadCatalogAsync(_actorStaffId);
                 _checkedRecordId = target.Id;
                 RefreshGrid();
                 ActivityRecorded?.Invoke(this, $"Edited book: \"{d.Title}\" ({d.AvailableCopies}/{d.CopiesCount} copies)");
@@ -447,9 +463,12 @@ namespace BOOKLAT.UI.Manage
                 if (!matchesType) return false;
                 if (string.IsNullOrEmpty(q)) return true;
 
+                string compactQuery = BOOKLAT.Models.IsbnFormatter.GetCompactKey(q);
+                string compactIdentifier = BOOKLAT.Models.IsbnFormatter.GetCompactKey(r.Identifier);
                 return r.Title.Contains(q, StringComparison.OrdinalIgnoreCase)
                     || r.AuthorOrResearchers.Contains(q, StringComparison.OrdinalIgnoreCase)
                     || r.Identifier.Contains(q, StringComparison.OrdinalIgnoreCase)
+                    || compactIdentifier.Contains(compactQuery, StringComparison.OrdinalIgnoreCase)
                     || r.AccessionNumbers.Contains(q, StringComparison.OrdinalIgnoreCase)
                     || r.SectionOrDept.Contains(q, StringComparison.OrdinalIgnoreCase)
                     || r.CategoryCode.Contains(q, StringComparison.OrdinalIgnoreCase)
@@ -465,7 +484,7 @@ namespace BOOKLAT.UI.Manage
                     item.Type == CatalogEntryType.Thesis ? "Thesis" : "Book",
                     item.Title,
                     item.AuthorOrResearchers,
-                    item.Identifier,
+                    item.Type == CatalogEntryType.Book ? BOOKLAT.Models.IsbnFormatter.FormatForDisplay(item.Identifier) : item.Identifier,
                     item.AccessionNumbers,
                     item.SectionOrDept,
                     item.CopiesRatioText,
@@ -473,14 +492,16 @@ namespace BOOKLAT.UI.Manage
                     statusText);
 
                 gridCatalog.Rows[rowIndex].Tag = item;
-                if (statusText == "Available")
+                gridCatalog.Rows[rowIndex].Cells["colStatus"].ToolTipText = statusText;
+                if (statusText.StartsWith("Available", StringComparison.OrdinalIgnoreCase))
                     gridCatalog.Rows[rowIndex].Cells["colStatus"].Style.ForeColor = Color.FromArgb(22, 128, 61);
+                else if (statusText.Contains("pending", StringComparison.OrdinalIgnoreCase) ||
+                         statusText == "Currently borrowed" || statusText == "Queue active")
+                    gridCatalog.Rows[rowIndex].Cells["colStatus"].Style.ForeColor = Color.FromArgb(180, 110, 0);
                 else if (statusText == "Unavailable")
                     gridCatalog.Rows[rowIndex].Cells["colStatus"].Style.ForeColor = Color.FromArgb(182, 54, 42);
-                else if (statusText == "Borrowed" || statusText == "Checked Out")
-                    gridCatalog.Rows[rowIndex].Cells["colStatus"].Style.ForeColor = Color.FromArgb(180, 110, 0);
-                else if (statusText == "Damaged" || statusText == "Lost")
-                    gridCatalog.Rows[rowIndex].Cells["colStatus"].Style.ForeColor = Color.FromArgb(182, 54, 42);
+                else
+                    gridCatalog.Rows[rowIndex].Cells["colStatus"].Style.ForeColor = Color.FromArgb(16, 35, 72);
             }
 
             if (gridCatalog.Rows.Count > 0)

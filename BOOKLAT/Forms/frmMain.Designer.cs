@@ -249,7 +249,7 @@ namespace BOOKLAT.UI
             ClientSize = new Size(1280, 780);
             Controls.Add(pnlContent);
             Controls.Add(pnlSidebar);
-            MinimumSize = new Size(1100, 700);
+            MinimumSize = new Size(900, 600);
             Name = "frmMain";
             Text = "BOOKLAT — Library Management, Cataloging & Archive System";
             pnlSidebar.ResumeLayout(false);

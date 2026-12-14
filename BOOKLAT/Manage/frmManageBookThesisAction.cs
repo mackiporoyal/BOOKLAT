@@ -25,7 +25,11 @@ namespace BOOKLAT.UI.Manage
         decimal Cost,
         string Synopsis,
         string Remarks,
-        string Status);
+        string Status,
+        DateTime? DateReceived = null,
+        string CallNumber = "",
+        string Edition = "",
+        int Volumes = 0);
 
     public sealed record ThesisFormData(
         string Title,
@@ -316,6 +320,10 @@ namespace BOOKLAT.UI.Manage
         private readonly NumericUpDown _numYear;
         private readonly NumericUpDown _numPages;
         private readonly NumericUpDown _numCost;
+        private readonly DateTimePicker _dtpDateReceived;
+        private readonly TextBox _txtCallNumber;
+        private readonly TextBox _txtEdition;
+        private readonly NumericUpDown _numVolumes;
         private readonly TextBox _txtSynopsis;
         private readonly TextBox _txtRemarks;
         private readonly ComboBox _cmbStatus;
@@ -326,7 +334,7 @@ namespace BOOKLAT.UI.Manage
         public frmAddBookDialog(CatalogItemRecord? existing = null, bool isEdit = false)
         {
             Text = isEdit ? "Edit book" : "Add book";
-            ClientSize = new Size(528, 486);
+            ClientSize = new Size(528, 538);
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
@@ -336,7 +344,7 @@ namespace BOOKLAT.UI.Manage
             var card = new Panel
             {
                 Location = new Point(18, 16),
-                Size = new Size(492, 454),
+                Size = new Size(492, 506),
                 BackColor = Color.White,
                 BorderStyle = BorderStyle.FixedSingle
             };
@@ -362,17 +370,18 @@ namespace BOOKLAT.UI.Manage
             card.Controls.Add(_txtAuthor);
 
             card.Controls.Add(BooklatPopupTheme.Caption("ISBN", 20, 96));
-            _txtIsbn = BooklatPopupTheme.Input(20, 112, 112, placeholder: "ISBN-10/13");
-            _txtIsbn.Text = existing?.Identifier ?? string.Empty;
+            _txtIsbn = BooklatPopupTheme.Input(20, 112, 128, placeholder: "ISBN-10/13");
+            _txtIsbn.Text = BOOKLAT.Models.IsbnFormatter.FormatForDisplay(existing?.Identifier);
             _txtIsbn.ReadOnly = isEdit;
+            _txtIsbn.Validated += (_, _) => _txtIsbn.Text = BOOKLAT.Models.IsbnFormatter.FormatForDisplay(_txtIsbn.Text);
             card.Controls.Add(_txtIsbn);
-            var btnScanIsbn = BooklatPopupTheme.OutlineButton("Scan", 138, 108, 72, 32);
+            var btnScanIsbn = BooklatPopupTheme.OutlineButton("Scan", 152, 108, 60, 32);
             btnScanIsbn.Enabled = !isEdit;
             btnScanIsbn.Click += (_, _) =>
             {
                 using var scanDialog = new frmIsbnScanDialog();
                 if (scanDialog.ShowDialog(this) == DialogResult.OK)
-                    _txtIsbn.Text = scanDialog.Isbn;
+                    _txtIsbn.Text = BOOKLAT.Models.IsbnFormatter.FormatForDisplay(scanDialog.Isbn);
             };
             card.Controls.Add(btnScanIsbn);
 
@@ -513,19 +522,53 @@ namespace BOOKLAT.UI.Manage
             };
             card.Controls.Add(_numCost);
 
-            card.Controls.Add(BooklatPopupTheme.Caption("REMARKS", 20, 316));
-            _txtRemarks = BooklatPopupTheme.Input(20, 332, 310);
+            card.Controls.Add(BooklatPopupTheme.Caption("DATE RECEIVED", 20, 316));
+            _dtpDateReceived = new DateTimePicker
+            {
+                Format = DateTimePickerFormat.Short,
+                Location = new Point(20, 332),
+                Size = new Size(120, 26),
+                Value = (existing?.DateReceived ?? DateTime.Today).Date,
+                Font = new Font("Segoe UI", 9.25F)
+            };
+            card.Controls.Add(_dtpDateReceived);
+
+            card.Controls.Add(BooklatPopupTheme.Caption("CALL NUMBER", 148, 316));
+            _txtCallNumber = BooklatPopupTheme.Input(148, 332, 130);
+            _txtCallNumber.Text = existing?.CallNumber ?? string.Empty;
+            card.Controls.Add(_txtCallNumber);
+
+            card.Controls.Add(BooklatPopupTheme.Caption("EDITION", 286, 316));
+            _txtEdition = BooklatPopupTheme.Input(286, 332, 108);
+            _txtEdition.Text = existing?.Edition ?? string.Empty;
+            card.Controls.Add(_txtEdition);
+
+            card.Controls.Add(BooklatPopupTheme.Caption("VOLUMES", 402, 316));
+            _numVolumes = new NumericUpDown
+            {
+                Location = new Point(402, 332),
+                Size = new Size(70, 26),
+                Minimum = 0,
+                Maximum = 999,
+                Value = Math.Clamp(existing?.Volumes ?? 1, 0, 999),
+                Font = new Font("Segoe UI", 9.25F),
+                ForeColor = BooklatPopupTheme.Navy
+            };
+            card.Controls.Add(_numVolumes);
+
+            card.Controls.Add(BooklatPopupTheme.Caption("REMARKS", 20, 366));
+            _txtRemarks = BooklatPopupTheme.Input(20, 382, 310);
             _txtRemarks.Text = existing?.Remarks ?? string.Empty;
             card.Controls.Add(_txtRemarks);
 
-            card.Controls.Add(BooklatPopupTheme.Caption("BASE STATUS", 340, 316));
+            card.Controls.Add(BooklatPopupTheme.Caption("BASE STATUS", 340, 366));
             _cmbStatus = new ComboBox
             {
                 DropDownStyle = ComboBoxStyle.DropDownList,
                 FlatStyle = FlatStyle.Flat,
                 Font = new Font("Segoe UI", 9F),
                 ForeColor = BooklatPopupTheme.Navy,
-                Location = new Point(340, 332),
+                Location = new Point(340, 382),
                 Size = new Size(132, 26)
             };
             _cmbStatus.Items.AddRange(new object[] { "Available", "Unavailable", "Borrowed", "Damaged", "Lost", "Archived" });
@@ -539,11 +582,11 @@ namespace BOOKLAT.UI.Manage
                 Font = new Font("Segoe UI", 8F, FontStyle.Italic),
                 ForeColor = BooklatPopupTheme.Muted,
                 AutoSize = true,
-                Location = new Point(20, 366)
+                Location = new Point(20, 416)
             };
             card.Controls.Add(lblQueueNote);
 
-            var btnConfirm = BooklatPopupTheme.PrimaryButton(isEdit ? "Save changes" : "Confirm details", 20, 396, 160, 38);
+            var btnConfirm = BooklatPopupTheme.PrimaryButton(isEdit ? "Save changes" : "Confirm details", 20, 446, 160, 38);
             btnConfirm.Click += (_, _) =>
             {
                 if (string.IsNullOrWhiteSpace(_txtTitle.Text) || string.IsNullOrWhiteSpace(_txtAuthor.Text) || string.IsNullOrWhiteSpace(_txtIsbn.Text))
@@ -556,11 +599,13 @@ namespace BOOKLAT.UI.Manage
                 int total = (int)_numTotalCopies.Value;
                 int avail = Math.Min((int)_numAvailableCopies.Value, total);
                 int queue = (int)_numQueueCount.Value;
+                string formattedIsbn = BOOKLAT.Models.IsbnFormatter.NormalizeForStorage(_txtIsbn.Text);
+                _txtIsbn.Text = formattedIsbn;
 
                 ResultData = new BookFormData(
                     _txtTitle.Text.Trim(),
                     _txtAuthor.Text.Trim(),
-                    _txtIsbn.Text.Trim(),
+                    formattedIsbn,
                     string.IsNullOrWhiteSpace(_txtCategoryCode.Text) ? "GEN" : _txtCategoryCode.Text.Trim(),
                     _cmbSection.SelectedItem?.ToString() ?? "Circulation",
                     _cmbSource.SelectedItem?.ToString() ?? "Purchase",
@@ -574,14 +619,18 @@ namespace BOOKLAT.UI.Manage
                     _numCost.Value,
                     _txtSynopsis.Text.Trim(),
                     _txtRemarks.Text.Trim(),
-                    _cmbStatus.SelectedItem?.ToString() ?? "Available");
+                    _cmbStatus.SelectedItem?.ToString() ?? "Available",
+                    _dtpDateReceived.Value.Date,
+                    _txtCallNumber.Text.Trim(),
+                    _txtEdition.Text.Trim(),
+                    (int)_numVolumes.Value);
 
                 DialogResult = DialogResult.OK;
                 Close();
             };
             card.Controls.Add(btnConfirm);
 
-            var btnCancel = BooklatPopupTheme.OutlineButton("Cancel", 190, 398, 100, 36);
+            var btnCancel = BooklatPopupTheme.OutlineButton("Cancel", 190, 448, 100, 36);
             btnCancel.Click += (_, _) => { DialogResult = DialogResult.Cancel; Close(); };
             card.Controls.Add(btnCancel);
 

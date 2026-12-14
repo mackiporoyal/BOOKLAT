@@ -104,6 +104,27 @@ namespace BOOKLAT.UI.Manage
             });
             dgvBookReport.Columns.Add(new DataGridViewTextBoxColumn
             {
+                Name = "DateReceived",
+                HeaderText = "DATE RECEIVED",
+                FillWeight = 12,
+                MinimumWidth = 100
+            });
+            dgvBookReport.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                Name = "CallNumber",
+                HeaderText = "CALL NUMBER",
+                FillWeight = 12,
+                MinimumWidth = 100
+            });
+            dgvBookReport.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                Name = "EditionVolumes",
+                HeaderText = "EDITION / VOLUMES",
+                FillWeight = 13,
+                MinimumWidth = 110
+            });
+            dgvBookReport.Columns.Add(new DataGridViewTextBoxColumn
+            {
                 Name = "Ratio",
                 HeaderText = "AVAIL / TOTAL",
                 FillWeight = 9,
@@ -115,6 +136,13 @@ namespace BOOKLAT.UI.Manage
                 HeaderText = "AVAILABILITY",
                 FillWeight = 10,
                 MinimumWidth = 80
+            });
+            dgvBookReport.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                Name = "BorrowRequestStatus",
+                HeaderText = "BORROW REQUEST STATUS",
+                FillWeight = 18,
+                MinimumWidth = 150
             });
             dgvBookReport.Columns.Add(new DataGridViewTextBoxColumn
             {
@@ -174,17 +202,35 @@ namespace BOOKLAT.UI.Manage
                 dgvBookReport.Rows.Clear();
                 foreach (ManageReportBook book in report.Books)
                 {
-                    string availability = book.AvailableCopies > 0 ? "Available" : "Unavailable";
+                    string availability = book.AvailabilityStatus;
                     int rowIndex = dgvBookReport.Rows.Add(
-                        book.Isbn,
+                        BOOKLAT.Models.IsbnFormatter.FormatForDisplay(book.Isbn),
                         book.Title,
                         book.Author,
                         book.Section,
+                        book.DateReceived?.ToString("yyyy-MM-dd") ?? "Not recorded",
+                        string.IsNullOrWhiteSpace(book.CallNumber) ? "Not recorded" : book.CallNumber,
+                        $"{(string.IsNullOrWhiteSpace(book.Edition) ? "Not recorded" : book.Edition)} / {(book.Volumes > 0 ? book.Volumes.ToString() : "—")}",
                         $"{book.AvailableCopies} / {book.TotalCopies}",
                         availability,
+                        book.BorrowRequestStatus,
                         book.BorrowCount,
                         book.QueueCount);
-                    if (availability == "Unavailable")
+                    dgvBookReport.Rows[rowIndex].Cells["BorrowRequestStatus"].ToolTipText = book.BorrowRequestStatus;
+                    dgvBookReport.Rows[rowIndex].Cells["Availability"].ToolTipText =
+                        $"Available {book.AvailableCopies} · Borrowed {book.BorrowedCopies} · " +
+                        $"Borrow pending {book.BorrowRequestPendingCopies} · Return pending {book.ReturnPendingCopies}";
+                    if (availability.StartsWith("Available", StringComparison.OrdinalIgnoreCase))
+                    {
+                        dgvBookReport.Rows[rowIndex].Cells["Availability"].Style.ForeColor = Color.FromArgb(22, 128, 61);
+                        dgvBookReport.Rows[rowIndex].Cells["Availability"].Style.Font = new Font("Segoe UI", 8.25F, FontStyle.Bold);
+                    }
+                    else if (availability.Contains("pending", StringComparison.OrdinalIgnoreCase) || availability == "Currently borrowed" || availability == "Queue active")
+                    {
+                        dgvBookReport.Rows[rowIndex].Cells["Availability"].Style.ForeColor = Color.FromArgb(180, 110, 0);
+                        dgvBookReport.Rows[rowIndex].Cells["Availability"].Style.Font = new Font("Segoe UI", 8.25F, FontStyle.Bold);
+                    }
+                    else if (availability == "Unavailable")
                     {
                         dgvBookReport.Rows[rowIndex].Cells["Availability"].Style.ForeColor = Color.FromArgb(182, 54, 42);
                         dgvBookReport.Rows[rowIndex].Cells["Availability"].Style.Font = new Font("Segoe UI", 8.25F, FontStyle.Bold);
@@ -235,18 +281,23 @@ namespace BOOKLAT.UI.Manage
                     return;
 
                 StringBuilder csv = new();
-                csv.AppendLine("ISBN,Title,Author,Section,Available / Total,Availability,Borrowed in Period,Active Queue");
-                foreach (ManageReportBook book in report.Books.Where(book => book.BorrowCount > 0))
+                csv.AppendLine("ISBN,Title,Author,Section,Date Received,Call Number,Edition,Volumes,Available / Total,Availability,Borrow Request Status,Borrowed in Period,Active Queue");
+                foreach (ManageReportBook book in report.Books)
                 {
-                    string availability = book.AvailableCopies > 0 ? "Available" : "Unavailable";
+                    string availability = book.AvailabilityStatus;
                     string[] fields =
                     {
-                        EscapeCsv(book.Isbn),
+                        EscapeCsv(BOOKLAT.Models.IsbnFormatter.FormatForDisplay(book.Isbn)),
                         EscapeCsv(book.Title),
                         EscapeCsv(book.Author),
                         EscapeCsv(book.Section),
+                        EscapeCsv(book.DateReceived?.ToString("yyyy-MM-dd") ?? "Not recorded"),
+                        EscapeCsv(string.IsNullOrWhiteSpace(book.CallNumber) ? "Not recorded" : book.CallNumber),
+                        EscapeCsv(string.IsNullOrWhiteSpace(book.Edition) ? "Not recorded" : book.Edition),
+                        EscapeCsv(book.Volumes > 0 ? book.Volumes.ToString() : string.Empty),
                         EscapeCsv($"{book.AvailableCopies} / {book.TotalCopies}"),
                         EscapeCsv(availability),
+                        EscapeCsv(book.BorrowRequestStatus),
                         EscapeCsv(book.BorrowCount.ToString()),
                         EscapeCsv(book.QueueCount.ToString())
                     };

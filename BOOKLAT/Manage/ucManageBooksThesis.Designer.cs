@@ -338,7 +338,7 @@ namespace BOOKLAT.UI.Manage
             gridCatalog.MultiSelect = false;
             gridCatalog.Name = "gridCatalog";
             gridCatalog.RowHeadersVisible = false;
-            gridCatalog.RowTemplate.Height = 40;
+            gridCatalog.RowTemplate.Height = 44;
             gridCatalog.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             gridCatalog.Size = new Size(958, 477);
             gridCatalog.TabIndex = 0;
@@ -407,7 +407,8 @@ namespace BOOKLAT.UI.Manage
             // 
             // colStatus
             // 
-            colStatus.FillWeight = 12F;
+            colStatus.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+            colStatus.FillWeight = 20F;
             colStatus.HeaderText = "Status";
             colStatus.Name = "colStatus";
             colStatus.ReadOnly = true;

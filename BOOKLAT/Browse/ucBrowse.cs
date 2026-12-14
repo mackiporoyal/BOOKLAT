@@ -254,13 +254,15 @@ namespace BOOKLAT.UI
                     b.Title,
                     b.Author,
                     b.SectionName,
-                    b.AvailableCopies,
                     b.TotalCopies,
-                    0,
+                    b.AvailableCopies,
+                    b.ReturnPendingCopies,
                     b.CategoryName,
                     b.Pages,
                     b.Publisher,
-                    b.YearPublished)).ToList();
+                    b.YearPublished,
+                    BorrowedCopies: b.BorrowedCopies,
+                    BorrowRequestPendingCopies: b.BorrowRequestPendingCopies)).ToList();
 
                 _theses = snapshot.Theses.ToList();
             }
@@ -405,7 +407,7 @@ namespace BOOKLAT.UI
                 int rowIndex = _catalogTreeGrid.Rows.Add(
                     $"    └ {book.Title}",
                     book.Author,
-                    book.Isbn,
+                    BOOKLAT.Models.IsbnFormatter.FormatForDisplay(book.Isbn),
                     book.Publisher,
                     book.YearPublished > 0 ? book.YearPublished.ToString() : "—",
                     book.Pages > 0 ? book.Pages.ToString() : "—",
@@ -501,11 +503,14 @@ namespace BOOKLAT.UI
                 string sec = string.IsNullOrWhiteSpace(b.SectionName) ? "General" : b.SectionName.Trim();
                 string lcc = DetectLccCategory(b);
                 string text = $"{b.Title} {b.Author} {b.SectionName} {b.ShelfOrRemarks}".ToLowerInvariant();
+                string compactQuery = BOOKLAT.Models.IsbnFormatter.GetCompactKey(query);
+                string compactIsbn = BOOKLAT.Models.IsbnFormatter.GetCompactKey(b.Isbn);
 
                 bool matchQuery = string.IsNullOrWhiteSpace(query) ||
                                  b.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                                  b.Author.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                                  b.Isbn.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                                 compactQuery.Length > 0 && compactIsbn.Contains(compactQuery, StringComparison.OrdinalIgnoreCase) ||
                                  sec.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                                  lcc.Contains(query, StringComparison.OrdinalIgnoreCase);
 

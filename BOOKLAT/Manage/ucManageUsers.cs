@@ -573,7 +573,7 @@ namespace BOOKLAT.UI.Manage
 
             lblCreditCaption.Text = user.AccountType == "Borrower" ? "CREDIT SCORE" : "ACCOUNT GROUP";
             lblCreditScore.Text = user.AccountType == "Borrower"
-                ? $"{user.CreditScore} · {(user.CreditScore >= 85 ? "Good standing" : "Watchlist")}"
+                ? $"{user.CreditScore} · {(user.CreditScore >= 80 ? "Good standing" : user.CreditScore >= 60 ? "Warning" : "Suspended") }"
                 : "Library staff";
             lblEmailStatusCaption.Text = user.AccountType == "Borrower" ? "VERIFICATION" : "ACCOUNT TYPE";
             lblEmailVerified.Text = user.AccountType == "Borrower"

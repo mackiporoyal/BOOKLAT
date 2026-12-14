@@ -1,5 +1,6 @@
 ﻿#nullable enable
 using System;
+using System.Collections.Generic;
 
 namespace BOOKLAT.Models
 {
@@ -36,5 +37,6 @@ namespace BOOKLAT.Models
         public Borrower? Borrower { get; set; }
         public Staff? ProcessedByStaff { get; set; }
         public Fine? Fine { get; set; }
+        public ICollection<ReturnHistory> ReturnHistory { get; set; } = new List<ReturnHistory>();
     }
 }

@@ -23,10 +23,19 @@ namespace BOOKLAT.UI.Manage
         string Notes,
         int? QueueId = null,
         int? TransactionId = null,
-        int? BorrowRequestId = null);
+        int? BorrowRequestId = null,
+        DateTime? DueDate = null,
+        decimal AmountDue = 0m);
 
     public sealed partial class ucManageRequests : UserControl
     {
+        private sealed record ReturnReviewInput(
+            string Condition,
+            decimal FineAmount,
+            decimal PaymentAmount,
+            string? PaymentMethod,
+            string? PaymentReference);
+
         private readonly List<SampleRequestItem> _requests = new();
         private readonly Dictionary<string, Button> _filterSwitchButtons = new();
         private readonly ManageRequestsService _requestService = new();
@@ -62,8 +71,8 @@ namespace BOOKLAT.UI.Manage
             pnlFilterSwitchHost.Controls.Clear();
             _filterSwitchButtons.Clear();
 
-            string[] labels = { "All", "Borrow req.", "Book queue", "New accounts", "Returns" };
-            string[] filterKeys = { "All", "Borrow Request", "Book Queue", "New Account", "Return Request" };
+            string[] labels = { "All", "Borrow req.", "Book queue", "New accounts", "Returns", "Fines" };
+            string[] filterKeys = { "All", "Borrow Request", "Book Queue", "New Account", "Returns", "Fine Payment" };
 
             int width = pnlFilterSwitchHost.Width > 0 ? pnlFilterSwitchHost.Width : 368;
             int height = pnlFilterSwitchHost.Height > 0 ? pnlFilterSwitchHost.Height : 34;
@@ -234,7 +243,9 @@ namespace BOOKLAT.UI.Manage
                     request.Notes,
                     request.QueueId,
                     request.TransactionId,
-                    request.BorrowRequestId)));
+                    request.BorrowRequestId,
+                    request.DueDate,
+                    request.AmountDue)));
                 ApplyFilter(_activeFilter);
             }
             catch (Exception ex)
@@ -332,7 +343,9 @@ namespace BOOKLAT.UI.Manage
 
             if (!string.Equals(filter, "All", StringComparison.OrdinalIgnoreCase))
             {
-                filtered = filtered.Where(r => r.RequestType.Equals(filter, StringComparison.OrdinalIgnoreCase));
+                filtered = string.Equals(filter, "Returns", StringComparison.OrdinalIgnoreCase)
+                    ? filtered.Where(request => request.RequestType is "Return Request" or "Return History")
+                    : filtered.Where(request => request.RequestType.Equals(filter, StringComparison.OrdinalIgnoreCase));
             }
 
             if (!string.IsNullOrWhiteSpace(query))
@@ -366,7 +379,7 @@ namespace BOOKLAT.UI.Manage
                 statusCell.Style.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
                 statusCell.Style.ForeColor = req.Status switch
                 {
-                    "Ready for pickup" or "Approved" => Color.FromArgb(24, 128, 68),
+                    "Ready for pickup" or "Approved" or "Returned" => Color.FromArgb(24, 128, 68),
                     "Rejected" or "Cancelled" => Color.FromArgb(182, 54, 42),
                     _ => Color.FromArgb(180, 110, 0)
                 };
@@ -374,7 +387,11 @@ namespace BOOKLAT.UI.Manage
             _isPopulatingGrid = false;
 
             int pendingCount = _requests.Count(r => string.Equals(r.Status, "Pending", StringComparison.OrdinalIgnoreCase));
-            lblPendingBadge.Text = $"{pendingCount} Pending";
+            int unpaidFineCount = _requests.Count(r => r.RequestType == "Fine Payment" &&
+                !string.Equals(r.Status, "Paid", StringComparison.OrdinalIgnoreCase));
+            lblPendingBadge.Text = unpaidFineCount == 0
+                ? $"{pendingCount} Pending"
+                : $"{pendingCount} Pending · {unpaidFineCount} Unpaid";
             PendingCountChanged?.Invoke(this, pendingCount);
 
             RenderCheckedRequestsList();
@@ -538,9 +555,11 @@ namespace BOOKLAT.UI.Manage
             bool isPending = selected.Count > 0 && selected.All(request => string.Equals(request.Status, "Pending", StringComparison.OrdinalIgnoreCase));
             string? type = oneCategory ? selected[0].RequestType : null;
             bool isReadyQueue = type == "Book Queue" && selected.All(request => string.Equals(request.Status, "Ready for pickup", StringComparison.OrdinalIgnoreCase));
+            bool isUnpaidFine = type == "Fine Payment" && selected.All(request =>
+                !string.Equals(request.Status, "Paid", StringComparison.OrdinalIgnoreCase));
             bool hasStaffSession = _currentStaffId > 0;
-            bool canApprove = oneCategory && (isPending || isReadyQueue) && hasStaffSession;
-            bool canReject = oneCategory && isPending && hasStaffSession;
+            bool canApprove = oneCategory && (isPending || isReadyQueue || isUnpaidFine) && hasStaffSession;
+            bool canReject = oneCategory && isPending && type != "Fine Payment" && hasStaffSession;
             btnApproveReq.Text = type switch
             {
                 "Book Queue" when isReadyQueue => "Check out copy",
@@ -548,6 +567,7 @@ namespace BOOKLAT.UI.Manage
                 "Borrow Request" => "Approve borrow",
                 "New Account" => "Verify account",
                 "Return Request" => "Accept return",
+                "Fine Payment" => "Record payment",
                 _ => "Approve"
             };
             btnRejectReq.Text = type switch
@@ -556,6 +576,7 @@ namespace BOOKLAT.UI.Manage
                 "Borrow Request" => "Reject borrow",
                 "New Account" => "Reject account",
                 "Return Request" => "Reject return",
+                "Fine Payment" => "Not available",
                 _ => "Reject"
             };
             bool isReturn = type == "Return Request";
@@ -616,9 +637,18 @@ namespace BOOKLAT.UI.Manage
             }
             bool isReadyQueue = selected[0].RequestType == "Book Queue" &&
                 selected.All(request => string.Equals(request.Status, "Ready for pickup", StringComparison.OrdinalIgnoreCase));
+            bool isFinePayment = selected[0].RequestType == "Fine Payment";
+            bool isUnpaidFine = isFinePayment && selected.All(request =>
+                !string.Equals(request.Status, "Paid", StringComparison.OrdinalIgnoreCase));
             bool canProcess = selected.All(request => string.Equals(request.Status, "Pending", StringComparison.OrdinalIgnoreCase)) ||
-                (approve && isReadyQueue);
+                (approve && (isReadyQueue || isUnpaidFine));
             if (!canProcess) return;
+            if (isFinePayment && (!approve || selected.Count != 1))
+            {
+                MessageBox.Show(this, "Record one fine payment at a time.", "Fine payment",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
 
             if (!approve && selected[0].RequestType == "New Account" &&
                 MessageBox.Show(this,
@@ -643,7 +673,9 @@ namespace BOOKLAT.UI.Manage
                 {
                     bool readyQueue = request.RequestType == "Book Queue" &&
                         string.Equals(request.Status, "Ready for pickup", StringComparison.OrdinalIgnoreCase);
-                    if (!string.Equals(request.Status, "Pending", StringComparison.OrdinalIgnoreCase) && !readyQueue) continue;
+                    bool unpaidFine = request.RequestType == "Fine Payment" &&
+                        !string.Equals(request.Status, "Paid", StringComparison.OrdinalIgnoreCase);
+                    if (!string.Equals(request.Status, "Pending", StringComparison.OrdinalIgnoreCase) && !readyQueue && !unpaidFine) continue;
                     switch (request.RequestType)
                     {
                         case "Book Queue" when request.QueueId.HasValue:
@@ -668,10 +700,20 @@ namespace BOOKLAT.UI.Manage
                             break;
                         case "Return Request" when request.TransactionId.HasValue:
                             if (approve)
+                            {
+                                ReturnReviewInput? review = PromptForReturnReview(
+                                    request,
+                                    cmbReturnCondition.SelectedItem?.ToString() ?? "Good");
+                                if (review is null) return;
                                 await _returnService.ProcessReturnAsync(
                                     request.TransactionId.Value,
-                                    cmbReturnCondition.SelectedItem?.ToString() ?? "Good",
-                                    _currentStaffId);
+                                    review.Condition,
+                                    _currentStaffId,
+                                    assessedFineAmount: review.FineAmount,
+                                    initialPaymentAmount: review.PaymentAmount,
+                                    paymentMethod: review.PaymentMethod,
+                                    paymentReference: review.PaymentReference);
+                            }
                             else
                             {
                                 string? reason = PromptForReturnRejectionReason();
@@ -682,12 +724,25 @@ namespace BOOKLAT.UI.Manage
                                     reason);
                             }
                             break;
+                        case "Fine Payment" when request.TransactionId.HasValue && approve:
+                            (string Method, string? Reference, decimal Amount)? payment = PromptForFinePayment(request);
+                            if (payment is null) return;
+                            await _returnService.RecordFinePaymentAsync(
+                                request.TransactionId.Value,
+                                _currentStaffId,
+                                payment.Value.Method,
+                                payment.Value.Reference,
+                                paymentAmount: payment.Value.Amount);
+                            break;
                         default:
                             throw new InvalidOperationException($"Unsupported request type '{request.RequestType}'.");
                     }
                     processedCount++;
-                    ActivityRecorded?.Invoke(this,
-                        $"{(approve ? "Processed" : "Rejected/removed")} {request.RequestType} for {request.BorrowerName} ({request.RequestId}).");
+                    if (request.RequestType != "Fine Payment")
+                    {
+                        ActivityRecorded?.Invoke(this,
+                            $"{(approve ? "Processed" : "Rejected/removed")} {request.RequestType} for {request.BorrowerName} ({request.RequestId}).");
+                    }
                 }
 
                 await LoadRequestsAsync();
@@ -704,6 +759,196 @@ namespace BOOKLAT.UI.Manage
                     "Request processing incomplete", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 await LoadRequestsAsync();
             }
+        }
+
+        private ReturnReviewInput? PromptForReturnReview(SampleRequestItem request, string condition)
+        {
+            using var dialog = new Form
+            {
+                Text = "Accept return and assess fine",
+                FormBorderStyle = FormBorderStyle.FixedDialog,
+                StartPosition = FormStartPosition.CenterParent,
+                MinimizeBox = false,
+                MaximizeBox = false,
+                ClientSize = new Size(480, 430)
+            };
+            decimal suggestedFine = _returnService.ComputeFineAmount(request.DueDate ?? DateTime.Today, DateTime.Today);
+            Label intro = new()
+            {
+                Text = $"{request.BorrowerName} · {request.ItemOrDetail}\nCondition: {condition}",
+                AutoSize = true,
+                Location = new Point(16, 16)
+            };
+            Label fineLabel = new() { Text = "FINE ASSESSED", AutoSize = true, Location = new Point(16, 66) };
+            NumericUpDown fineAmount = new()
+            {
+                Location = new Point(16, 88),
+                Size = new Size(180, 28),
+                DecimalPlaces = 2,
+                Minimum = 0m,
+                Maximum = ReturnService.MaximumFineAmount,
+                Increment = 1m,
+                Value = Math.Min(ReturnService.MaximumFineAmount, suggestedFine)
+            };
+            Label fineHint = new()
+            {
+                Text = $"Suggested late fee: {ReturnService.FinePerOverdueDay:C} per overdue day. Adjust this amount for damage/loss according to library policy; enter 0 to waive.",
+                AutoSize = false,
+                Location = new Point(16, 122),
+                Size = new Size(448, 38)
+            };
+            Label paymentLabel = new() { Text = "PAYMENT", AutoSize = true, Location = new Point(16, 170) };
+            ComboBox paymentChoice = new()
+            {
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Location = new Point(16, 192),
+                Size = new Size(220, 28)
+            };
+            paymentChoice.Items.AddRange(new object[] { "No payment now", "Pay full fine now", "Record partial payment" });
+            paymentChoice.SelectedIndex = 0;
+
+            Label paymentAmountLabel = new() { Text = "PARTIAL AMOUNT", AutoSize = true, Location = new Point(248, 170) };
+            NumericUpDown paymentAmount = new()
+            {
+                Location = new Point(248, 192),
+                Size = new Size(120, 28),
+                DecimalPlaces = 2,
+                Minimum = 0m,
+                Maximum = ReturnService.MaximumFineAmount,
+                Increment = 1m,
+                Enabled = false
+            };
+            Label methodLabel = new() { Text = "PAYMENT METHOD", AutoSize = true, Location = new Point(16, 232) };
+            ComboBox method = new()
+            {
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Location = new Point(16, 254),
+                Size = new Size(200, 28),
+                Enabled = false
+            };
+            method.Items.AddRange(new object[] { "Cash", "Card", "Bank transfer", "Other" });
+            method.SelectedIndex = 0;
+            Label referenceLabel = new()
+            {
+                Text = "RECEIPT / TRANSACTION REFERENCE (OPTIONAL)",
+                AutoSize = true,
+                Location = new Point(16, 294)
+            };
+            TextBox reference = new()
+            {
+                Location = new Point(16, 316),
+                Size = new Size(448, 28),
+                MaxLength = 100,
+                Enabled = false
+            };
+            paymentChoice.SelectedIndexChanged += (_, _) =>
+            {
+                bool paying = paymentChoice.SelectedIndex > 0;
+                paymentAmount.Enabled = paymentChoice.SelectedIndex == 2;
+                paymentAmountLabel.Enabled = paymentChoice.SelectedIndex == 2;
+                method.Enabled = paying;
+                reference.Enabled = paying;
+            };
+            Button accept = new() { Text = "Accept return", Location = new Point(238, 372), Size = new Size(110, 34) };
+            Button cancel = new() { Text = "Cancel", DialogResult = DialogResult.Cancel, Location = new Point(358, 372), Size = new Size(106, 34) };
+            ReturnReviewInput? result = null;
+            accept.Click += (_, _) =>
+            {
+                decimal totalFine = fineAmount.Value;
+                decimal paidNow = paymentChoice.SelectedIndex switch
+                {
+                    1 => totalFine,
+                    2 => paymentAmount.Value,
+                    _ => 0m
+                };
+                if (paidNow > totalFine || (paymentChoice.SelectedIndex == 2 && paidNow <= 0m))
+                {
+                    MessageBox.Show(dialog, "Payment must be greater than zero and cannot exceed the fine assessed.",
+                        "Invalid payment", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                result = new ReturnReviewInput(
+                    condition,
+                    totalFine,
+                    paidNow,
+                    paidNow > 0m ? method.SelectedItem?.ToString() ?? "Cash" : null,
+                    string.IsNullOrWhiteSpace(reference.Text) ? null : reference.Text.Trim());
+                dialog.DialogResult = DialogResult.OK;
+                dialog.Close();
+            };
+            dialog.Controls.AddRange(new Control[]
+            {
+                intro, fineLabel, fineAmount, fineHint, paymentLabel, paymentChoice,
+                paymentAmountLabel, paymentAmount, methodLabel, method, referenceLabel,
+                reference, accept, cancel
+            });
+            dialog.AcceptButton = accept;
+            dialog.CancelButton = cancel;
+            return dialog.ShowDialog(this) == DialogResult.OK ? result : null;
+        }
+
+        private (string Method, string? Reference, decimal Amount)? PromptForFinePayment(SampleRequestItem request)
+        {
+            using var dialog = new Form
+            {
+                Text = "Record fine payment",
+                FormBorderStyle = FormBorderStyle.FixedDialog,
+                StartPosition = FormStartPosition.CenterParent,
+                MinimizeBox = false,
+                MaximizeBox = false,
+                ClientSize = new Size(420, 280)
+            };
+            Label amount = new()
+            {
+                Text = $"{request.BorrowerName} · Outstanding: {request.AmountDue:C}",
+                AutoSize = true,
+                Location = new Point(16, 16)
+            };
+            Label paymentAmountLabel = new() { Text = "AMOUNT TO PAY", AutoSize = true, Location = new Point(16, 50) };
+            NumericUpDown paymentAmount = new()
+            {
+                Location = new Point(16, 72),
+                Size = new Size(180, 28),
+                DecimalPlaces = 2,
+                Minimum = 0.01m,
+                Maximum = Math.Max(0.01m, request.AmountDue),
+                Value = Math.Max(0.01m, request.AmountDue),
+                Increment = 1m
+            };
+            Label methodLabel = new() { Text = "PAYMENT METHOD", AutoSize = true, Location = new Point(16, 108) };
+            ComboBox method = new()
+            {
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Location = new Point(16, 130),
+                Size = new Size(388, 28)
+            };
+            method.Items.AddRange(new object[] { "Cash", "Card", "Bank transfer", "Other" });
+            method.SelectedIndex = 0;
+            Label referenceLabel = new()
+            {
+                Text = "RECEIPT / TRANSACTION REFERENCE (OPTIONAL)",
+                AutoSize = true,
+                Location = new Point(16, 166)
+            };
+            TextBox reference = new()
+            {
+                Location = new Point(16, 188),
+                Size = new Size(388, 28),
+                MaxLength = 100
+            };
+            Button accept = new() { Text = "Record payment", Location = new Point(176, 230), Size = new Size(136, 34) };
+            Button cancel = new() { Text = "Cancel", DialogResult = DialogResult.Cancel, Location = new Point(322, 230), Size = new Size(82, 34) };
+            accept.Click += (_, _) =>
+            {
+                dialog.DialogResult = DialogResult.OK;
+                dialog.Close();
+            };
+            dialog.Controls.AddRange(new Control[] { amount, paymentAmountLabel, paymentAmount, methodLabel, method, referenceLabel, reference, accept, cancel });
+            dialog.AcceptButton = accept;
+            dialog.CancelButton = cancel;
+            return dialog.ShowDialog(this) == DialogResult.OK
+                ? (method.SelectedItem?.ToString() ?? "Cash", string.IsNullOrWhiteSpace(reference.Text) ? null : reference.Text.Trim(), paymentAmount.Value)
+                : null;
         }
 
         private string? PromptForReturnRejectionReason()

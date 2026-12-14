@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -23,7 +24,11 @@ namespace BOOKLAT.Core.Return
         string Title,
         string Status,
         DateTime Date,
-        string? RejectReason);
+        string? RejectReason,
+        decimal FineAmount = 0m,
+        string? FineStatus = null,
+        decimal FinePaidAmount = 0m,
+        decimal FineOutstanding = 0m);
 
     public sealed record ReturnLookupResult(
         bool BorrowerFound,
@@ -40,11 +45,14 @@ namespace BOOKLAT.Core.Return
         int UpdatedCreditScore,
         string CopyStatus);
 
+    public sealed record FinePaymentResult(int TransactionId, decimal PaidAmount, DateTime PaidAt);
+
     public sealed class ReturnService : IReturnService
     {
         public const decimal FinePerOverdueDay = 10m;
+        public const decimal MaximumFineAmount = 99999999.99m;
         public const int OnTimeCreditScoreChange = 5;
-        public const int LateCreditScoreChange = -10;
+        public const int LateCreditScoreChangePerOverdueDay = -1;
         private const int MinimumCreditScore = 0;
         private const int MaximumCreditScore = 100;
 
@@ -120,20 +128,32 @@ namespace BOOKLAT.Core.Return
                     IsCopyReturnPending(t.CopyStatus) ? BorrowTransactionStatuses.ReturnPending : t.Status))
                 .ToArray();
 
-            ReturnHistoryDto[] history = transactions
-                .Where(t => IsHistoryStatus(t.Status) ||
-                    (IsCopyReturnPending(t.CopyStatus) && !IsActiveStatus(t.Status)) ||
-                    !string.IsNullOrWhiteSpace(t.RejectReason))
-                .Select(t => new ReturnHistoryDto(
-                    t.Title,
-                    !string.IsNullOrWhiteSpace(t.RejectReason)
-                        ? BorrowTransactionStatuses.Rejected
-                        : IsCopyReturnPending(t.CopyStatus) && !IsHistoryStatus(t.Status)
-                            ? BorrowTransactionStatuses.ReturnPending
-                            : t.Status,
-                    t.ReviewedAt ?? t.ReturnedAt ?? t.ReturnRequestedAt ?? t.DueDate,
-                    t.RejectReason))
-                .ToArray();
+            ReturnHistoryDto[] history = await db.ReturnHistories
+                .AsNoTracking()
+                .Where(historyItem => historyItem.BorrowTransaction.BorrowerId == borrower.SchoolId)
+                .OrderByDescending(historyItem => historyItem.OccurredAt)
+                .ThenByDescending(historyItem => historyItem.Id)
+                .Select(historyItem => new ReturnHistoryDto(
+                    historyItem.BorrowTransaction.BookCopy != null && historyItem.BorrowTransaction.BookCopy.BookMaster != null
+                        ? historyItem.BorrowTransaction.BookCopy.BookMaster.Title
+                        : "Unknown title",
+                    historyItem.Status,
+                    historyItem.OccurredAt,
+                    historyItem.Note,
+                    historyItem.Status == BorrowTransactionStatuses.Returned && historyItem.BorrowTransaction.Fine != null
+                        ? historyItem.BorrowTransaction.Fine.Amount
+                        : 0m,
+                    historyItem.Status == BorrowTransactionStatuses.Returned && historyItem.BorrowTransaction.Fine != null
+                        ? historyItem.BorrowTransaction.Fine.Status
+                        : null,
+                    historyItem.Status == BorrowTransactionStatuses.Returned && historyItem.BorrowTransaction.Fine != null
+                        ? historyItem.BorrowTransaction.Fine.Payments.Sum(payment => payment.Amount)
+                        : 0m,
+                    historyItem.Status == BorrowTransactionStatuses.Returned && historyItem.BorrowTransaction.Fine != null &&
+                        historyItem.BorrowTransaction.Fine.Amount > historyItem.BorrowTransaction.Fine.Payments.Sum(payment => payment.Amount)
+                        ? historyItem.BorrowTransaction.Fine.Amount - historyItem.BorrowTransaction.Fine.Payments.Sum(payment => payment.Amount)
+                        : 0m))
+                .ToArrayAsync(cancellationToken);
 
             return new ReturnLookupResult(
                 true,
@@ -195,6 +215,18 @@ namespace BOOKLAT.Core.Return
             return overdueDays * FinePerOverdueDay;
         }
 
+        private static int CountCreditPenaltyOverdueDays(DateTime dueDate, DateTime returnDate)
+        {
+            int overdueDays = 0;
+            for (DateTime date = dueDate.Date.AddDays(1); date <= returnDate.Date; date = date.AddDays(1))
+            {
+                if (date.DayOfWeek != DayOfWeek.Sunday)
+                    overdueDays++;
+            }
+
+            return overdueDays;
+        }
+
         public async Task<int> UpdateCreditScoreAsync(
             string borrowerId,
             bool isOnTime,
@@ -211,7 +243,11 @@ namespace BOOKLAT.Core.Return
                 .FirstOrDefaultAsync(b => b.SchoolId == normalizedId, cancellationToken)
                 ?? throw new InvalidOperationException($"Borrower '{normalizedId}' was not found.");
 
-            borrower.CreditScore = AdjustCreditScore(borrower.CreditScore ?? 0, isOnTime);
+            int adjustment = isOnTime ? OnTimeCreditScoreChange : LateCreditScoreChangePerOverdueDay;
+            borrower.CreditScore = Math.Clamp(
+                (borrower.CreditScore ?? 0) + adjustment,
+                MinimumCreditScore,
+                MaximumCreditScore);
             await db.SaveChangesAsync(cancellationToken);
             return borrower.CreditScore.Value;
         }
@@ -263,6 +299,13 @@ namespace BOOKLAT.Core.Return
                 transaction.ReturnRequestedAt = requestedAt;
                 transaction.ReturnNote = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
                 transaction.RejectReason = null;
+                db.ReturnHistories.Add(new ReturnHistory
+                {
+                    TransactionId = transaction.Id,
+                    Status = BorrowTransactionStatuses.ReturnPending,
+                    OccurredAt = requestedAt,
+                    Note = transaction.ReturnNote
+                });
                 if (transaction.BookCopy is not null)
                 {
                     transaction.BookCopy.Status = BookCopyStatuses.ReturnPending;
@@ -278,11 +321,23 @@ namespace BOOKLAT.Core.Return
             string copyCondition,
             int reviewedByStaffId,
             DateTime? returnDate = null,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            decimal? assessedFineAmount = null,
+            decimal initialPaymentAmount = 0m,
+            string? paymentMethod = null,
+            string? paymentReference = null)
         {
             if (transactionId <= 0) throw new ArgumentOutOfRangeException(nameof(transactionId));
             string normalizedCondition = NormalizeCondition(copyCondition);
             DateTime processedAt = returnDate ?? DateTime.Now;
+            if (assessedFineAmount < 0m) throw new ArgumentOutOfRangeException(nameof(assessedFineAmount));
+            if (initialPaymentAmount < 0m) throw new ArgumentOutOfRangeException(nameof(initialPaymentAmount));
+            if (initialPaymentAmount > 0m && string.IsNullOrWhiteSpace(paymentMethod))
+                throw new ArgumentException("A payment method is required when recording payment.", nameof(paymentMethod));
+            if (initialPaymentAmount > 0m && paymentMethod!.Trim().Length > 30)
+                throw new ArgumentException("Payment method cannot exceed 30 characters.", nameof(paymentMethod));
+            if ((paymentReference?.Trim().Length ?? 0) > 100)
+                throw new ArgumentException("Payment reference cannot exceed 100 characters.", nameof(paymentReference));
 
             await using BooklatDbContext db = _contextFactory();
             await using var dbTransaction = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -303,7 +358,9 @@ namespace BOOKLAT.Core.Return
                 .FirstOrDefaultAsync(s => s.Id == reviewedByStaffId && s.IsActive, cancellationToken)
                 ?? throw new InvalidOperationException($"Active staff member {reviewedByStaffId} was not found.");
 
-            decimal fineAmount = ComputeFineAmount(transaction.DueDate, processedAt);
+            decimal fineAmount = assessedFineAmount ?? ComputeFineAmount(transaction.DueDate, processedAt);
+            if (fineAmount > MaximumFineAmount)
+                throw new ArgumentOutOfRangeException(nameof(assessedFineAmount), $"Fine cannot exceed {MaximumFineAmount:C}.");
             transaction.ReturnedAt = processedAt;
             transaction.ConditionOnReturn = normalizedCondition;
             transaction.PenaltyFee = fineAmount;
@@ -311,6 +368,15 @@ namespace BOOKLAT.Core.Return
             transaction.ReviewedByStaffId = staff.Id;
             transaction.ReviewedAt = processedAt;
             transaction.RejectReason = null;
+            db.ReturnHistories.Add(new ReturnHistory
+            {
+                TransactionId = transaction.Id,
+                Status = BorrowTransactionStatuses.Returned,
+                OccurredAt = processedAt,
+                Note = transaction.ReturnNote,
+                Condition = normalizedCondition,
+                ReviewedByStaffId = staff.Id
+            });
 
             if (transaction.BookCopy is null)
             {
@@ -323,37 +389,49 @@ namespace BOOKLAT.Core.Return
                 _ => BookCopyStatuses.Available
             };
 
-            if (fineAmount > 0)
+            Fine? fine = await db.Fines
+                .Include(candidate => candidate.Payments)
+                .FirstOrDefaultAsync(candidate => candidate.TransactionId == transaction.Id, cancellationToken);
+            decimal previouslyPaid = fine?.Payments.Sum(payment => payment.Amount) ?? 0m;
+            if (initialPaymentAmount > fineAmount - previouslyPaid)
+                throw new ArgumentOutOfRangeException(nameof(initialPaymentAmount), "Payment cannot exceed the remaining fine balance.");
+            if (previouslyPaid > fineAmount)
+                throw new InvalidOperationException("The assessed fine cannot be lower than payments already recorded.");
+
+            if (fineAmount > 0m || fine is not null)
             {
-                Fine? fine = await db.Fines
-                    .FirstOrDefaultAsync(f => f.TransactionId == transaction.Id, cancellationToken);
-                if (fine is null)
+                fine ??= new Fine { TransactionId = transaction.Id };
+                fine.Amount = fineAmount;
+                decimal totalPaid = previouslyPaid + initialPaymentAmount;
+                fine.Status = fineAmount == 0m ? "Waived" :
+                    totalPaid >= fineAmount ? "Paid" : totalPaid > 0m ? "Partial" : "Unpaid";
+                if (fine.Id == 0) db.Fines.Add(fine);
+
+                if (initialPaymentAmount > 0m)
                 {
-                    db.Fines.Add(new Fine
+                    db.FinePayments.Add(new FinePayment
                     {
-                        TransactionId = transaction.Id,
-                        Amount = fineAmount,
-                        Status = "Unpaid"
+                        Fine = fine,
+                        Amount = initialPaymentAmount,
+                        PaidAt = processedAt,
+                        Method = paymentMethod!.Trim(),
+                        Reference = string.IsNullOrWhiteSpace(paymentReference) ? null : paymentReference.Trim(),
+                        ReceivedByStaffId = staff.Id
                     });
-                }
-                else
-                {
-                    fine.Amount = fineAmount;
-                    fine.Status = "Unpaid";
                 }
             }
 
             Borrower borrower = await db.Borrowers
                 .FirstOrDefaultAsync(b => b.SchoolId == transaction.BorrowerId, cancellationToken)
                 ?? throw new InvalidOperationException($"Borrower '{transaction.BorrowerId}' was not found.");
-            bool isOnTime = processedAt.Date <= transaction.DueDate.Date;
-            borrower.CreditScore = AdjustCreditScore(borrower.CreditScore ?? 0, isOnTime);
+            int overdueCreditDays = CountCreditPenaltyOverdueDays(transaction.DueDate, processedAt);
+            borrower.CreditScore = AdjustCreditScore(borrower.CreditScore ?? 0, overdueCreditDays);
 
             db.ActivityLogs.Add(new ActivityLog
             {
                 StaffId = staff.Id,
                 ActionType = "ReturnProcessed",
-                Details = $"Returned {transaction.AccessionNumber}; condition: {normalizedCondition}; fine: {fineAmount:0.00}.",
+                Details = $"Returned {transaction.AccessionNumber}; condition: {normalizedCondition}; fine assessed: {fineAmount:0.00}; payment received: {initialPaymentAmount:0.00}.",
                 Timestamp = processedAt
             });
 
@@ -403,6 +481,14 @@ namespace BOOKLAT.Core.Return
             transaction.ReviewedByStaffId = staff.Id;
             transaction.ReviewedAt = reviewedAt;
             transaction.RejectReason = normalizedReason;
+            db.ReturnHistories.Add(new ReturnHistory
+            {
+                TransactionId = transaction.Id,
+                Status = BorrowTransactionStatuses.Rejected,
+                OccurredAt = reviewedAt,
+                Note = normalizedReason,
+                ReviewedByStaffId = staff.Id
+            });
             db.ActivityLogs.Add(new ActivityLog
             {
                 StaffId = staff.Id,
@@ -415,22 +501,86 @@ namespace BOOKLAT.Core.Return
             await dbTransaction.CommitAsync(cancellationToken);
         }
 
+        public async Task<FinePaymentResult> RecordFinePaymentAsync(
+            int transactionId,
+            int receivedByStaffId,
+            string method,
+            string? reference = null,
+            CancellationToken cancellationToken = default,
+            decimal? paymentAmount = null)
+        {
+            if (transactionId <= 0) throw new ArgumentOutOfRangeException(nameof(transactionId));
+            if (receivedByStaffId <= 0) throw new ArgumentOutOfRangeException(nameof(receivedByStaffId));
+
+            string normalizedMethod = method?.Trim() ?? string.Empty;
+            if (normalizedMethod.Length is < 2 or > 30)
+                throw new ArgumentException("Payment method must be 2-30 characters.", nameof(method));
+            string? normalizedReference = string.IsNullOrWhiteSpace(reference) ? null : reference.Trim();
+            if ((normalizedReference?.Length ?? 0) > 100)
+                throw new ArgumentException("Payment reference cannot exceed 100 characters.", nameof(reference));
+
+            await using BooklatDbContext db = _contextFactory();
+            await using var dbTransaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+
+            Fine fine = await db.Fines
+                .Include(candidate => candidate.BorrowTransaction)
+                .FirstOrDefaultAsync(candidate => candidate.TransactionId == transactionId, cancellationToken)
+                ?? throw new InvalidOperationException("No fine exists for this borrow transaction.");
+            if (fine.Status == "Paid")
+                throw new InvalidOperationException("This fine has already been paid.");
+            if (fine.Amount <= 0m)
+                throw new InvalidOperationException("A fine must have a positive balance before payment can be recorded.");
+
+            Staff staff = await db.Staffs
+                .FirstOrDefaultAsync(candidate => candidate.Id == receivedByStaffId && candidate.IsActive, cancellationToken)
+                ?? throw new InvalidOperationException($"Active staff member {receivedByStaffId} was not found.");
+
+            decimal previouslyPaid = await db.FinePayments
+                .Where(payment => payment.FineId == fine.Id)
+                .SumAsync(payment => (decimal?)payment.Amount, cancellationToken) ?? 0m;
+            decimal balance = fine.Amount - previouslyPaid;
+            decimal amountToPay = paymentAmount ?? balance;
+            if (amountToPay <= 0m || amountToPay > balance)
+                throw new ArgumentOutOfRangeException(nameof(paymentAmount), "Payment must be greater than zero and cannot exceed the outstanding balance.");
+
+            DateTime paidAt = DateTime.Now;
+            decimal totalPaid = previouslyPaid + amountToPay;
+            fine.Status = totalPaid >= fine.Amount ? "Paid" : "Partial";
+            db.FinePayments.Add(new FinePayment
+            {
+                FineId = fine.Id,
+                Amount = amountToPay,
+                PaidAt = paidAt,
+                Method = normalizedMethod,
+                Reference = normalizedReference,
+                ReceivedByStaffId = staff.Id
+            });
+            db.ActivityLogs.Add(new ActivityLog
+            {
+                StaffId = staff.Id,
+                ActionType = "FinePaymentRecorded",
+                Details = $"Recorded {amountToPay:0.00} fine payment for {fine.BorrowTransaction.AccessionNumber} by {fine.BorrowTransaction.BorrowerId}; outstanding balance: {fine.Amount - totalPaid:0.00} ({normalizedMethod}{(normalizedReference is null ? string.Empty : $", reference {normalizedReference}")}).",
+                Timestamp = paidAt
+            });
+
+            await db.SaveChangesAsync(cancellationToken);
+            await dbTransaction.CommitAsync(cancellationToken);
+            return new FinePaymentResult(transactionId, amountToPay, paidAt);
+        }
+
         private static bool IsActiveStatus(string status) =>
             string.Equals(status, BorrowTransactionStatuses.Active, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(status, BorrowTransactionStatuses.Overdue, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(status, BorrowTransactionStatuses.ReturnPending, StringComparison.OrdinalIgnoreCase);
 
-        private static bool IsHistoryStatus(string status) =>
-            string.Equals(status, BorrowTransactionStatuses.ReturnPending, StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(status, BorrowTransactionStatuses.Returned, StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(status, BorrowTransactionStatuses.Rejected, StringComparison.OrdinalIgnoreCase);
-
         private static bool IsCopyReturnPending(string status) =>
             string.Equals(status, BookCopyStatuses.ReturnPending, StringComparison.OrdinalIgnoreCase);
 
-        private static int AdjustCreditScore(int currentScore, bool isOnTime)
+        private static int AdjustCreditScore(int currentScore, int overdueCreditDays)
         {
-            int adjustment = isOnTime ? OnTimeCreditScoreChange : LateCreditScoreChange;
+            int adjustment = overdueCreditDays == 0
+                ? OnTimeCreditScoreChange
+                : LateCreditScoreChangePerOverdueDay * overdueCreditDays;
             return Math.Clamp(currentScore + adjustment, MinimumCreditScore, MaximumCreditScore);
         }
 

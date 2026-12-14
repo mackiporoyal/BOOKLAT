@@ -177,9 +177,9 @@ namespace BOOKLAT.Core.Manage
                     transaction.BorrowedAt,
                     transaction.DueDate,
                     transaction.Status,
-                    PendingPenalty = transaction.Fine != null &&
-                        (transaction.Fine.Status == "Pending" || transaction.Fine.Status == "Unpaid")
-                        ? transaction.Fine.Amount
+                    PendingPenalty = transaction.Fine != null && transaction.Fine.Status != "Waived" &&
+                        transaction.Fine.Amount > transaction.Fine.Payments.Sum(payment => payment.Amount)
+                        ? transaction.Fine.Amount - transaction.Fine.Payments.Sum(payment => payment.Amount)
                         : 0m
                 })
                 .ToListAsync(cancellationToken);
@@ -335,7 +335,8 @@ namespace BOOKLAT.Core.Manage
 
             bool hasPendingPenalty = await db.Fines.AnyAsync(fine =>
                 fine.BorrowTransaction.BorrowerId == borrowerId &&
-                (fine.Status == "Pending" || fine.Status == "Unpaid"), cancellationToken);
+                fine.Status != "Waived" &&
+                fine.Amount > fine.Payments.Sum(payment => payment.Amount), cancellationToken);
             if (hasPendingPenalty)
                 throw new InvalidOperationException("This borrower has an unpaid fine. Resolve it before deactivation.");
 

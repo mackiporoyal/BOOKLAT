@@ -406,6 +406,9 @@ namespace BOOKLAT.UI.Scan
             SetManualEntryMode(isManual: false);
             lblBannerHeadline.Font = BooklatTheme.PageTitleFont;
             lblBannerHeadline.Text = result.NormalizedCode;
+            txtManualIsbn.Text = result.ScanKind.StartsWith("ISBN", StringComparison.OrdinalIgnoreCase)
+                ? result.NormalizedCode
+                : txtManualIsbn.Text;
             lblBannerSub.Text = "Looking up the scanned code in the catalog...";
 
             try

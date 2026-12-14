@@ -53,6 +53,7 @@ namespace BOOKLAT.UI.Manage
         private Panel _pnlSignInCard = null!;
 
         private bool _isSignedIn;
+        private int _currentStaffId;
         private string _currentUser = "bSales";
         private string _currentRole = "Librarian";
 
@@ -70,6 +71,11 @@ namespace BOOKLAT.UI.Manage
             WireChildViews();
 
             Controls.AddRange(new Control[] { _pnlManageWorkspace, _pnlManageLogin });
+            VisibleChanged += (_, _) =>
+            {
+                if (Visible && _isSignedIn && string.Equals(_activeSubTab, "Books & Thesis", StringComparison.Ordinal))
+                    _ = _manageBooksThesis.LoadCatalogAsync(_currentStaffId);
+            };
             ApplyState();
         }
 
@@ -466,6 +472,11 @@ namespace BOOKLAT.UI.Manage
             _manageActivityLog.Visible = isActivityLog;
             _lblPlaceholder.Visible = !isBooksThesis && !isUsers && !isRequests && !isReports && !isActivityLog;
 
+            if (isBooksThesis && _isSignedIn && _currentStaffId > 0)
+            {
+                _ = _manageBooksThesis.LoadCatalogAsync(_currentStaffId);
+            }
+
             if (!isBooksThesis && !isUsers && !isRequests && !isReports && !isActivityLog)
             {
                 _lblPlaceholder.Text = $"{tabKey} content placeholder";
@@ -533,6 +544,7 @@ namespace BOOKLAT.UI.Manage
             }
 
             _isSignedIn = true;
+            _currentStaffId = staffId;
             _manageActivityLog.SetCurrentStaffId(staffId);
 
             _txtPassword.Clear();
@@ -550,7 +562,6 @@ namespace BOOKLAT.UI.Manage
             _manageRequests.SetCurrentStaffId(staffId);
             SelectSubTab("Books & Thesis");
             ApplyState();
-            await _manageBooksThesis.LoadCatalogAsync(staffId);
             await _manageUsers.LoadUsersAsync();
         }
 

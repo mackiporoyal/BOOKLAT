@@ -351,12 +351,26 @@ namespace BOOKLAT.UI.Browse
             try
             {
                 IReadOnlyList<BorrowQueueEntryDto> entries = await _borrowingService.GetQueueEntriesAsync(book.Isbn);
+                ScannedBookDto? currentBook = await _borrowingService.LookupBookByScanCodeAsync(book.Isbn);
+                if (currentBook is null)
+                {
+                    throw new InvalidOperationException("This title is no longer available in the active catalog.");
+                }
                 if (IsDisposed || requestVersion != _queueLoadVersion ||
                     !string.Equals(_book?.Isbn, book.Isbn, StringComparison.OrdinalIgnoreCase))
                 {
                     return;
                 }
 
+                book = book with
+                {
+                    TotalCopies = currentBook.TotalCopies,
+                    AvailableCopies = currentBook.AvailableCopies,
+                    ReturnPendingCopies = currentBook.ReturnPendingCopies,
+                    BorrowedCopies = currentBook.BorrowedCopies,
+                    BorrowRequestPendingCopies = currentBook.BorrowRequestPendingCopies
+                };
+                _book = book;
                 _queue = entries.Select(entry => new BookQueueEntry(
                     entry.Position,
                     QueueEntry.Mask(entry.BorrowerFirstName, entry.BorrowerLastName),
@@ -548,11 +562,7 @@ namespace BOOKLAT.UI.Browse
                 _btnPrimaryAction.ForeColor = BooklatTheme.Primary;
                 _btnPrimaryAction.FlatAppearance.BorderColor = BooklatTheme.Primary;
                 _btnPrimaryAction.FlatAppearance.BorderSize = 1;
-
-                _lblAvailabilityBadge.BackColor = Color.FromArgb(222, 245, 231);
-                _lblAvailabilityBadge.ForeColor = BooklatTheme.Success;
-                _lblAvailabilityBadge.Text = "Available — request to borrow";
-                _lblCopiesBreakdown.Text = $"{available} of {total} copies on the shelf\nSubmit a borrow request for librarian approval";
+                UpdateAvailabilityPresentation(book, hasQueue: false);
 
                 _lblDetailPickupValue.Text = "Borrow request";
                 _lblDetailPickupSub.Text = "Librarian approval required";
@@ -571,24 +581,10 @@ namespace BOOKLAT.UI.Browse
             _btnPrimaryAction.FlatAppearance.BorderColor = BooklatTheme.Primary;
             _btnPrimaryAction.FlatAppearance.BorderSize = 1;
 
-            if (available > 0)
-            {
-                bool lastCopy = available == 1;
-                _lblAvailabilityBadge.BackColor = Color.FromArgb(254, 243, 199);
-                _lblAvailabilityBadge.ForeColor = BooklatTheme.Primary;
-                _lblAvailabilityBadge.Text = lastCopy ? "Last copy • Queue active" : "Queue active";
-                _lblCopiesBreakdown.Text = $"{available} of {total} copies on the shelf\n{_queue.Count} waiting in queue";
-            }
-            else
-            {
-                _lblAvailabilityBadge.BackColor = Color.FromArgb(254, 243, 199);
-                _lblAvailabilityBadge.ForeColor = BooklatTheme.Primary;
-                _lblAvailabilityBadge.Text = "Queue available";
-                _lblCopiesBreakdown.Text = $"0 of {total} copies on the shelf\nJoin queue to reserve next copy";
-            }
+            UpdateAvailabilityPresentation(book, hasQueue: true);
 
             _lblDetailPickupValue.Text = _queue.Count == 0
-                ? "Queue available"
+                ? GetPendingCopyStatus(book)
                 : _queue[0].IsReadyForPickup ? "Ready for pickup" : "FIFO order";
             _lblDetailPickupSub.Text = _queue.Count == 0
                 ? "Join to reserve the next copy"
@@ -596,6 +592,57 @@ namespace BOOKLAT.UI.Browse
 
             StyleLocateButton(highlight: false);
         }
+
+        private void UpdateAvailabilityPresentation(BookDisplayItem book, bool hasQueue)
+        {
+            int available = Math.Max(0, book.AvailableCopies);
+            int borrowed = Math.Max(0, book.BorrowedCopies);
+            int borrowPending = Math.Max(0, book.BorrowRequestPendingCopies);
+            int returnPending = Math.Max(0, book.ReturnPendingCopies);
+
+            if (available > 0)
+            {
+                _lblAvailabilityBadge.BackColor = Color.FromArgb(222, 245, 231);
+                _lblAvailabilityBadge.ForeColor = BooklatTheme.Success;
+                _lblAvailabilityBadge.Text = borrowPending > 0 || returnPending > 0
+                    ? "Available · Requests pending"
+                    : "Available — request to borrow";
+            }
+            else if (returnPending > 0)
+            {
+                _lblAvailabilityBadge.BackColor = Color.FromArgb(254, 243, 199);
+                _lblAvailabilityBadge.ForeColor = BooklatTheme.Primary;
+                _lblAvailabilityBadge.Text = "Return request pending";
+            }
+            else if (borrowPending > 0)
+            {
+                _lblAvailabilityBadge.BackColor = Color.FromArgb(254, 243, 199);
+                _lblAvailabilityBadge.ForeColor = BooklatTheme.Primary;
+                _lblAvailabilityBadge.Text = "Borrow request pending";
+            }
+            else if (borrowed > 0)
+            {
+                _lblAvailabilityBadge.BackColor = Color.FromArgb(254, 243, 199);
+                _lblAvailabilityBadge.ForeColor = BooklatTheme.Primary;
+                _lblAvailabilityBadge.Text = "Currently borrowed";
+            }
+            else
+            {
+                _lblAvailabilityBadge.BackColor = Color.FromArgb(254, 243, 199);
+                _lblAvailabilityBadge.ForeColor = BooklatTheme.Primary;
+                _lblAvailabilityBadge.Text = hasQueue ? "Queue active" : "Unavailable";
+            }
+
+            _lblCopiesBreakdown.Text =
+                $"{available} of {Math.Max(0, book.TotalCopies)} copies available\n" +
+                $"Borrowed {borrowed} · Borrow pending {borrowPending} · Return pending {returnPending}";
+        }
+
+        private static string GetPendingCopyStatus(BookDisplayItem book) =>
+            book.ReturnPendingCopies > 0 ? "Return request pending" :
+            book.BorrowRequestPendingCopies > 0 ? "Borrow request pending" :
+            book.BorrowedCopies > 0 ? "Currently borrowed" :
+            "Queue available";
 
         private async void BtnPrimaryAction_Click(object? sender, EventArgs e)
         {
@@ -621,14 +668,7 @@ namespace BOOKLAT.UI.Browse
                 if (form.ShowDialog(FindForm()) == DialogResult.OK &&
                     string.Equals(_book?.Isbn, requestedBook.Isbn, StringComparison.OrdinalIgnoreCase))
                 {
-                    if (scannedBook.AvailableCopies > 0 && scannedBook.QueueCount == 0)
-                    {
-                        LoadBook(requestedBook with { AvailableCopies = Math.Max(0, requestedBook.AvailableCopies - 1) });
-                    }
-                    else
-                    {
-                        await RefreshQueueAsync(requestedBook);
-                    }
+                    await RefreshQueueAsync(requestedBook);
                 }
             }
             catch (Exception ex)

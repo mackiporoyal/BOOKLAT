@@ -23,7 +23,9 @@ namespace BOOKLAT.Core.Manage
         string Notes,
         int? QueueId = null,
         int? TransactionId = null,
-        int? BorrowRequestId = null);
+        int? BorrowRequestId = null,
+        DateTime? DueDate = null,
+        decimal AmountDue = 0m);
 
     public sealed class ManageRequestsService
     {
@@ -111,6 +113,53 @@ namespace BOOKLAT.Core.Manage
                     "New borrower account awaiting identity verification."))
                 .ToListAsync(cancellationToken);
 
+            var finePaymentRequests = await db.Fines
+                .AsNoTracking()
+                .Where(fine => fine.Status != "Paid" && fine.Status != "Waived" &&
+                    fine.Amount > fine.Payments.Sum(payment => payment.Amount))
+                .Select(fine => new ManageRequestItem(
+                    $"FINE-{fine.TransactionId}",
+                    "Fine Payment",
+                    fine.BorrowTransaction.BorrowerId,
+                    fine.BorrowTransaction.Borrower != null
+                        ? $"{fine.BorrowTransaction.Borrower.FirstName} {fine.BorrowTransaction.Borrower.LastName}".Trim()
+                        : "Unknown borrower",
+                    fine.BorrowTransaction.BookCopy != null && fine.BorrowTransaction.BookCopy.BookMaster != null
+                        ? $"{fine.BorrowTransaction.BookCopy.BookMaster.Title} · {fine.BorrowTransaction.AccessionNumber}"
+                        : fine.BorrowTransaction.AccessionNumber,
+                    fine.BorrowTransaction.ReturnedAt,
+                    fine.Status,
+                    $"Assessed: {fine.Amount:C} · Paid: {fine.Payments.Sum(payment => payment.Amount):C} · Outstanding: {fine.Amount - fine.Payments.Sum(payment => payment.Amount):C}",
+                    null,
+                    fine.TransactionId,
+                    null,
+                    null,
+                    fine.Amount - fine.Payments.Sum(payment => payment.Amount)))
+                .ToListAsync(cancellationToken);
+
+            var returnHistory = await db.ReturnHistories
+                .AsNoTracking()
+                .Where(history => history.Status == BorrowTransactionStatuses.Returned ||
+                    history.Status == BorrowTransactionStatuses.Rejected)
+                .Select(history => new ManageRequestItem(
+                    $"RETURN-HISTORY-{history.Id}",
+                    "Return History",
+                    history.BorrowTransaction.BorrowerId,
+                    history.BorrowTransaction.Borrower != null
+                        ? $"{history.BorrowTransaction.Borrower.FirstName} {history.BorrowTransaction.Borrower.LastName}".Trim()
+                        : "Unknown borrower",
+                    history.BorrowTransaction.BookCopy != null && history.BorrowTransaction.BookCopy.BookMaster != null
+                        ? $"{history.BorrowTransaction.BookCopy.BookMaster.Title} · {history.BorrowTransaction.AccessionNumber}"
+                        : history.BorrowTransaction.AccessionNumber,
+                    history.OccurredAt,
+                    history.Status,
+                    $"{(string.IsNullOrWhiteSpace(history.Note) ? string.Empty : history.Note + " · ")}" +
+                    $"{(history.Condition == null ? string.Empty : $"Condition: {history.Condition} · ")}" +
+                    $"{(history.BorrowTransaction.Fine == null ? string.Empty : $"Fine assessed: {history.BorrowTransaction.Fine.Amount:C} · Paid: {history.BorrowTransaction.Fine.Payments.Sum(payment => payment.Amount):C} · Outstanding: {(history.BorrowTransaction.Fine.Amount > history.BorrowTransaction.Fine.Payments.Sum(payment => payment.Amount) ? history.BorrowTransaction.Fine.Amount - history.BorrowTransaction.Fine.Payments.Sum(payment => payment.Amount) : 0m):C} ({history.BorrowTransaction.Fine.Status})")}",
+                    null,
+                    null))
+                .ToListAsync(cancellationToken);
+
             var returnRequests = await db.BorrowTransactions
                 .AsNoTracking()
                 .Where(transaction =>
@@ -133,15 +182,20 @@ namespace BOOKLAT.Core.Manage
                     "Pending",
                     string.IsNullOrWhiteSpace(transaction.ReturnNote)
                         ? "Inspect the returned copy and record its condition."
-                        :                    transaction.ReturnNote,
+                        : transaction.ReturnNote,
                     null,
-                    transaction.Id))
+                    transaction.Id,
+                    null,
+                    transaction.DueDate))
+
                 .ToListAsync(cancellationToken);
 
             return queueRequests
                 .Concat(borrowRequests)
                 .Concat(accountRequests)
                 .Concat(returnRequests)
+                .Concat(returnHistory)
+                .Concat(finePaymentRequests)
                 .OrderByDescending(request => request.SubmittedAt ?? DateTime.MinValue)
                 .ThenBy(request => request.RequestId, StringComparer.Ordinal)
                 .ToList();
@@ -211,9 +265,7 @@ namespace BOOKLAT.Core.Manage
                 ?? throw new InvalidOperationException("The 12-hour pickup hold expired. The reserved copy was released to the next borrower.");
             if (!entry.Notified || entry.NotifiedAt == null || string.IsNullOrWhiteSpace(entry.AccessionNumber))
                 throw new InvalidOperationException("This queue entry does not have a reserved copy ready for checkout.");
-            if (!entry.Borrower.IsActive || !entry.Borrower.IsVerified || !entry.Borrower.IdVerificationStatus ||
-                (entry.Borrower.CreditScore ?? 0) < 60)
-                throw new InvalidOperationException("The borrower is no longer eligible to borrow this book.");
+            await BorrowerBorrowingRules.EnsureEligibleAsync(db, entry.Borrower, cancellationToken);
 
             BookCopy copy = await db.BookCopies
                 .Include(candidate => candidate.Section)
@@ -259,9 +311,7 @@ namespace BOOKLAT.Core.Manage
                 throw new InvalidOperationException("This borrow request has already been processed.");
             if (request.BookCopy.Status != BookCopyStatuses.BorrowRequestPending)
                 throw new InvalidOperationException("The reserved copy is no longer available for this request.");
-            if (!request.Borrower.IsActive || !request.Borrower.IsVerified || !request.Borrower.IdVerificationStatus ||
-                (request.Borrower.CreditScore ?? 0) < 60)
-                throw new InvalidOperationException("The borrower is no longer eligible to borrow this book.");
+            await BorrowerBorrowingRules.EnsureEligibleAsync(db, request.Borrower, cancellationToken);
 
             Staff staff = await db.Staffs.FirstOrDefaultAsync(candidate => candidate.Id == staffId && candidate.IsActive, cancellationToken)
                 ?? throw new InvalidOperationException("The reviewing staff account is no longer active.");

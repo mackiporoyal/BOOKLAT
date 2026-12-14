@@ -32,7 +32,14 @@ namespace BOOKLAT.Core.Manage
         string? FileLink,
         string Status,
         bool IsActive,
-        string AccessionNumbers = "");
+        string AccessionNumbers = "",
+        DateTime? DateReceived = null,
+        string CallNumber = "",
+        string Edition = "",
+        int Volumes = 0,
+        int ReturnPendingCopies = 0,
+        int BorrowedCopies = 0,
+        int BorrowRequestPendingCopies = 0);
 
     public sealed record ManageBookCommand(
         string Title,
@@ -50,7 +57,11 @@ namespace BOOKLAT.Core.Manage
         decimal Cost,
         string Synopsis,
         string Remarks,
-        string Status);
+        string Status,
+        DateTime? DateReceived = null,
+        string CallNumber = "",
+        string Edition = "",
+        int Volumes = 0);
 
     public sealed record ManageThesisCommand(
         string Title,
@@ -89,6 +100,10 @@ namespace BOOKLAT.Core.Manage
                     book.YearPublished,
                     book.Pages,
                     book.Synopsis,
+                    book.DateReceived,
+                    book.CallNumber,
+                    book.Edition,
+                    book.Volumes,
                     Copies = book.Copies.Select(copy => new
                     {
                         copy.AccessionNumber,
@@ -107,6 +122,12 @@ namespace BOOKLAT.Core.Manage
             {
                 var availableCopies = book.Copies.Count(copy =>
                     string.Equals(copy.Status, BookCopyStatuses.Available, StringComparison.OrdinalIgnoreCase));
+                var returnPendingCopies = book.Copies.Count(copy =>
+                    string.Equals(copy.Status, BookCopyStatuses.ReturnPending, StringComparison.OrdinalIgnoreCase));
+                var borrowedCopies = book.Copies.Count(copy =>
+                    string.Equals(copy.Status, BookCopyStatuses.Borrowed, StringComparison.OrdinalIgnoreCase));
+                var borrowRequestPendingCopies = book.Copies.Count(copy =>
+                    string.Equals(copy.Status, BookCopyStatuses.BorrowRequestPending, StringComparison.OrdinalIgnoreCase));
                 var firstCopy = book.Copies.FirstOrDefault();
                 result.Add(new ManageCatalogItem(
                     book.Isbn,
@@ -132,7 +153,14 @@ namespace BOOKLAT.Core.Manage
                     true,
                     string.Join(", ", book.Copies
                         .OrderBy(copy => copy.AccessionNumber)
-                        .Select(copy => copy.AccessionNumber))));
+                        .Select(copy => copy.AccessionNumber)),
+                    book.DateReceived,
+                    book.CallNumber,
+                    book.Edition,
+                    book.Volumes,
+                    returnPendingCopies,
+                    borrowedCopies,
+                    borrowRequestPendingCopies));
             }
 
             var theses = await db.Theses
@@ -168,7 +196,7 @@ namespace BOOKLAT.Core.Manage
                 thesis.Abstract,
                 string.Empty,
                 thesis.FileLink,
-                "Available",
+                "Archive only",
                 true)));
 
             return result;
@@ -180,8 +208,11 @@ namespace BOOKLAT.Core.Manage
             await using BooklatDbContext db = _contextFactory();
             await RequireActiveStaffAsync(db, staffId, cancellationToken);
 
-            string isbn = command.Isbn.Trim();
-            if (await db.BookMasters.AnyAsync(book => book.Isbn == isbn, cancellationToken))
+            string isbn = IsbnFormatter.NormalizeForStorage(command.Isbn);
+            string compactIsbn = IsbnFormatter.GetCompactKey(isbn);
+            if (await db.BookMasters.AnyAsync(book =>
+                    book.Isbn == isbn || book.Isbn.Replace("-", "").Replace(" ", "") == compactIsbn,
+                    cancellationToken))
                 throw new InvalidOperationException("A book with this ISBN already exists.");
 
             string categoryCode = await ResolveCategoryCodeAsync(db, command.CategoryCode, cancellationToken);
@@ -206,7 +237,11 @@ namespace BOOKLAT.Core.Manage
                 Synopsis = command.Synopsis.Trim(),
                 Publisher = command.Publisher.Trim(),
                 YearPublished = command.YearPublished,
-                Pages = command.Pages
+                Pages = command.Pages,
+                DateReceived = command.DateReceived?.Date,
+                CallNumber = command.CallNumber.Trim(),
+                Edition = command.Edition.Trim(),
+                Volumes = command.Volumes
             };
             db.BookMasters.Add(master);
 
@@ -229,6 +264,32 @@ namespace BOOKLAT.Core.Manage
                 });
             }
 
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        public async Task UpdateBookAsync(string isbn, ManageBookCommand command, int staffId, CancellationToken cancellationToken = default)
+        {
+            ValidateBook(command);
+            await using BooklatDbContext db = _contextFactory();
+            await RequireActiveStaffAsync(db, staffId, cancellationToken);
+            string compactIsbn = IsbnFormatter.GetCompactKey(isbn);
+            BookMaster book = await db.BookMasters.FirstOrDefaultAsync(
+                candidate => (candidate.Isbn == isbn || candidate.Isbn.Replace("-", "").Replace(" ", "") == compactIsbn) &&
+                    candidate.IsActive && candidate.DeletedByStaffId == null,
+                cancellationToken)
+                ?? throw new InvalidOperationException("Book not found in the active catalog.");
+
+            book.CategoryCode = await ResolveCategoryCodeAsync(db, command.CategoryCode, cancellationToken);
+            book.Title = command.Title.Trim();
+            book.Author = command.Author.Trim();
+            book.Synopsis = command.Synopsis.Trim();
+            book.Publisher = command.Publisher.Trim();
+            book.YearPublished = command.YearPublished;
+            book.Pages = command.Pages;
+            book.DateReceived = command.DateReceived?.Date;
+            book.CallNumber = command.CallNumber.Trim();
+            book.Edition = command.Edition.Trim();
+            book.Volumes = command.Volumes;
             await db.SaveChangesAsync(cancellationToken);
         }
 
@@ -273,12 +334,13 @@ namespace BOOKLAT.Core.Manage
             await RequireActiveStaffAsync(db, staffId, cancellationToken);
 
             string normalizedIsbn = isbn?.Trim() ?? string.Empty;
+            string compactIsbn = IsbnFormatter.GetCompactKey(normalizedIsbn);
             string normalizedTitle = title?.Trim() ?? string.Empty;
             BookMaster? book;
             if (!string.IsNullOrEmpty(normalizedIsbn))
             {
                 book = await db.BookMasters.FirstOrDefaultAsync(
-                    candidate => candidate.Isbn == normalizedIsbn && candidate.IsActive,
+                    candidate => (candidate.Isbn == normalizedIsbn || candidate.Isbn.Replace("-", "").Replace(" ", "") == compactIsbn) && candidate.IsActive,
                     cancellationToken);
             }
             else if (!string.IsNullOrEmpty(normalizedTitle))

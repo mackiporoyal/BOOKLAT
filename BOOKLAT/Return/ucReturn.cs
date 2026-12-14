@@ -25,7 +25,8 @@ namespace BOOKLAT.UI.Return
         string Title,
         ReturnRequestState State,
         DateTime Date,
-        string? Reason = null);
+        string? Reason = null,
+        string? FineDetails = null);
 
     public partial class ucReturn : UserControl
     {
@@ -401,6 +402,10 @@ namespace BOOKLAT.UI.Return
                     ReturnRequestState.Returned => "Returned",
                     _ => string.IsNullOrWhiteSpace(item.Reason) ? "Rejected" : $"Rejected\n{item.Reason}"
                 };
+                if (!string.IsNullOrWhiteSpace(item.FineDetails))
+                {
+                    status += $"\n{item.FineDetails}";
+                }
 
                 int index = dgvHistory.Rows.Add(item.Title, status, item.Date.ToString("MMM d"));
                 DataGridViewCell statusCell = dgvHistory.Rows[index].Cells[hColStatus.Index];
@@ -500,7 +505,10 @@ namespace BOOKLAT.UI.Return
                         _ => ReturnRequestState.Pending
                     },
                     item.Date,
-                    item.RejectReason)));
+                    item.RejectReason,
+                    item.FineStatus != null
+                        ? $"Fine assessed: {item.FineAmount:C} · Paid: {item.FinePaidAmount:C} · Outstanding: {item.FineOutstanding:C} ({item.FineStatus})"
+                        : null)));
             }
             catch (Exception ex)
             {

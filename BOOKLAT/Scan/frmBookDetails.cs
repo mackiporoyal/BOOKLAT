@@ -142,7 +142,7 @@ namespace BOOKLAT.UI.Browse
             lblYear.Text = _extra.Year;
             lblPages.Text = _extra.Pages;
             lblPublisher.Text = _extra.Publisher;
-            lblIsbn.Text = string.IsNullOrWhiteSpace(_book.Isbn) ? "—" : _book.Isbn;
+            lblIsbn.Text = string.IsNullOrWhiteSpace(_book.Isbn) ? "—" : BOOKLAT.Models.IsbnFormatter.FormatForDisplay(_book.Isbn);
             lblCallNo.Text = _extra.CallNumber;
             lblEdition.Text = _extra.Edition;
 

@@ -22,7 +22,9 @@ namespace BOOKLAT.UI.Common
         int Pages = 0,
         string Publisher = "",
         int YearPublished = 0,
-        string FileLink = "");
+        string FileLink = "",
+        int BorrowedCopies = 0,
+        int BorrowRequestPendingCopies = 0);
 
     public readonly record struct BookStatusPresentation(
         string Label,
@@ -228,7 +230,7 @@ namespace BOOKLAT.UI.Common
             BookStatusPresentation status = GetStatusPresentation(book);
 
             lblTitle.Text = book.Title;
-            lblMeta.Text = $"{book.Author}  •  {book.SectionName}  •  ISBN: {book.Isbn}";
+            lblMeta.Text = $"{book.Author}  •  {book.SectionName}  •  ISBN: {BOOKLAT.Models.IsbnFormatter.FormatForDisplay(book.Isbn)}";
 
             lblStatusBadge.Text = status.Label;
             lblStatusBadge.BackColor = status.BadgeBackColor;

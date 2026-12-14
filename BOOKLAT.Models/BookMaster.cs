@@ -13,6 +13,10 @@ public class BookMaster
     public string Publisher { get; set; } = string.Empty;
     public int YearPublished { get; set; }
     public int Pages { get; set; }
+    public DateTime? DateReceived { get; set; }
+    public string CallNumber { get; set; } = string.Empty;
+    public string Edition { get; set; } = string.Empty;
+    public int Volumes { get; set; }
 
     public Category Category { get; set; } = null!;
     public Staff AddedByStaff { get; set; } = null!;

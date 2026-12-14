@@ -25,12 +25,12 @@ namespace BOOKLAT.UI.Scan
             string compact = cleaned.Replace("-", string.Empty).Replace(" ", string.Empty);
 
             if (compact.Length == 13 && compact.All(char.IsDigit))
-                return new ScanInputResult(true, "ISBN-13", compact, "Hold the next barcode to scan another book.");
+                return new ScanInputResult(true, "ISBN-13", BOOKLAT.Models.IsbnFormatter.FormatForDisplay(compact), "Hold the next barcode to scan another book.");
 
             if (compact.Length == 10 &&
                 compact.Take(9).All(char.IsDigit) &&
                 (char.IsDigit(compact[9]) || compact[9] == 'X'))
-                return new ScanInputResult(true, "ISBN-10", compact, "Hold the next barcode to scan another book.");
+                return new ScanInputResult(true, "ISBN-10", BOOKLAT.Models.IsbnFormatter.FormatForDisplay(compact), "Hold the next barcode to scan another book.");
 
             return new ScanInputResult(false, "Invalid", cleaned, $"Unrecognized code format: \"{cleaned}\".");
         }

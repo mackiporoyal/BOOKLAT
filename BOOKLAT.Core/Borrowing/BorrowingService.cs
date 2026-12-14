@@ -19,7 +19,9 @@ namespace BOOKLAT.Core.Borrowing
         int AvailableCopies,
         int ReturnPendingCopies,
         string ShelfOrRemarks,
-        int QueueCount);
+        int QueueCount,
+        int BorrowedCopies = 0,
+        int BorrowRequestPendingCopies = 0);
 
     public sealed record QueueJoinResult(
         int QueuePosition,
@@ -115,6 +117,10 @@ namespace BOOKLAT.Core.Borrowing
                 string.Equals(copy.Status, BookCopyStatuses.Available, StringComparison.OrdinalIgnoreCase));
             int returnPending = bookData.Copies.Count(copy =>
                 string.Equals(copy.Status, BookCopyStatuses.ReturnPending, StringComparison.OrdinalIgnoreCase));
+            int borrowed = bookData.Copies.Count(copy =>
+                string.Equals(copy.Status, BookCopyStatuses.Borrowed, StringComparison.OrdinalIgnoreCase));
+            int borrowRequestPending = bookData.Copies.Count(copy =>
+                string.Equals(copy.Status, BookCopyStatuses.BorrowRequestPending, StringComparison.OrdinalIgnoreCase));
             string section = bookData.Copies.Select(copy => copy.SectionName).FirstOrDefault() ?? "Circulation";
             string remarks = bookData.Copies.Select(copy => copy.Remarks)
                 .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value)) ?? string.Empty;
@@ -129,7 +135,9 @@ namespace BOOKLAT.Core.Borrowing
                 available,
                 returnPending,
                 remarks,
-                bookData.QueueCount);
+                bookData.QueueCount,
+                borrowed,
+                borrowRequestPending);
         }
 
         public async Task<IReadOnlyList<BorrowQueueEntryDto>> GetQueueEntriesAsync(
@@ -212,10 +220,7 @@ namespace BOOKLAT.Core.Borrowing
                 .FirstOrDefaultAsync(candidate => candidate.SchoolId == normalizedBorrowerId, cancellationToken)
                 ?? throw new InvalidOperationException("No borrower was found with that school ID.");
 
-            if (!borrower.IsActive || !borrower.IsVerified || !borrower.IdVerificationStatus || (borrower.CreditScore ?? 0) < 60)
-            {
-                throw new InvalidOperationException("This borrower is not eligible to submit borrowing requests. Check account verification and credit standing.");
-            }
+            await BorrowerBorrowingRules.EnsureEligibleAsync(db, borrower, cancellationToken);
 
             bool bookExists = await db.BookMasters.AnyAsync(book =>
                 book.Isbn == normalizedIsbn && book.IsActive && book.DeletedByStaffId == null, cancellationToken);
@@ -288,8 +293,7 @@ namespace BOOKLAT.Core.Borrowing
             Borrower borrower = await db.Borrowers
                 .FirstOrDefaultAsync(candidate => candidate.SchoolId == normalizedBorrowerId, cancellationToken)
                 ?? throw new InvalidOperationException("No borrower was found with that school ID.");
-            if (!borrower.IsActive || !borrower.IsVerified || !borrower.IdVerificationStatus || (borrower.CreditScore ?? 0) < 60)
-                throw new InvalidOperationException("This borrower is not eligible to submit borrowing requests. Check account verification and credit standing.");
+            await BorrowerBorrowingRules.EnsureEligibleAsync(db, borrower, cancellationToken);
 
             bool bookExists = await db.BookMasters.AnyAsync(book =>
                 book.Isbn == normalizedIsbn && book.IsActive && book.DeletedByStaffId == null, cancellationToken);

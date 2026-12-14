@@ -28,6 +28,8 @@ namespace BOOKLAT.Database
         public DbSet<Borrower> Borrowers => Set<Borrower>();
         public DbSet<Category> Categories => Set<Category>();
         public DbSet<Fine> Fines => Set<Fine>();
+        public DbSet<FinePayment> FinePayments => Set<FinePayment>();
+        public DbSet<ReturnHistory> ReturnHistories => Set<ReturnHistory>();
         public DbSet<Section> Sections => Set<Section>();
         public DbSet<Staff> Staffs => Set<Staff>();
         public DbSet<Thesis> Theses => Set<Thesis>();
@@ -79,6 +81,8 @@ namespace BOOKLAT.Database
             modelBuilder.Entity<BookMaster>(entity =>
             {
                 entity.HasKey(e => e.Isbn);
+                entity.Property(e => e.CallNumber).HasMaxLength(64);
+                entity.Property(e => e.Edition).HasMaxLength(64);
                 entity.HasIndex(e => e.AddedByStaffId);
                 entity.HasIndex(e => e.CategoryCode);
                 entity.HasIndex(e => e.DeletedByStaffId);
@@ -199,6 +203,44 @@ namespace BOOKLAT.Database
                 entity.HasOne(e => e.BorrowTransaction)
                     .WithOne(t => t.Fine)
                     .HasForeignKey<Fine>(f => f.TransactionId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<FinePayment>(entity =>
+            {
+                entity.HasKey(payment => payment.Id);
+                entity.Property(payment => payment.Amount).HasColumnType("decimal(10,2)");
+                entity.Property(payment => payment.Method).IsRequired().HasMaxLength(30);
+                entity.Property(payment => payment.Reference).HasMaxLength(100);
+                entity.HasIndex(payment => payment.FineId);
+                entity.HasIndex(payment => payment.ReceivedByStaffId);
+
+                entity.HasOne(payment => payment.Fine)
+                    .WithMany(fine => fine.Payments)
+                    .HasForeignKey(payment => payment.FineId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(payment => payment.ReceivedByStaff)
+                    .WithMany(staff => staff.ReceivedFinePayments)
+                    .HasForeignKey(payment => payment.ReceivedByStaffId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<ReturnHistory>(entity =>
+            {
+                entity.HasKey(history => history.Id);
+                entity.Property(history => history.Status).IsRequired().HasMaxLength(24);
+                entity.Property(history => history.Note).HasMaxLength(500);
+                entity.Property(history => history.Condition).HasMaxLength(24);
+                entity.HasIndex(history => new { history.TransactionId, history.OccurredAt });
+                entity.HasIndex(history => history.ReviewedByStaffId);
+
+                entity.HasOne(history => history.BorrowTransaction)
+                    .WithMany(transaction => transaction.ReturnHistory)
+                    .HasForeignKey(history => history.TransactionId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(history => history.ReviewedByStaff)
+                    .WithMany(staff => staff.ReviewedReturns)
+                    .HasForeignKey(history => history.ReviewedByStaffId)
                     .OnDelete(DeleteBehavior.Restrict);
             });
 

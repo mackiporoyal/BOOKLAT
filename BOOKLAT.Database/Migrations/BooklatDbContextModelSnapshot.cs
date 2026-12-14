@@ -102,6 +102,11 @@ namespace BOOKLAT.Database.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("CallNumber")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<string>("CategoryCode")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
@@ -109,8 +114,16 @@ namespace BOOKLAT.Database.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("DateReceived")
+                        .HasColumnType("datetime2");
+
                     b.Property<int?>("DeletedByStaffId")
                         .HasColumnType("int");
+
+                    b.Property<string>("Edition")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
@@ -129,6 +142,9 @@ namespace BOOKLAT.Database.Migrations
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Volumes")
+                        .HasColumnType("int");
 
                     b.Property<int>("YearPublished")
                         .HasColumnType("int");
@@ -390,6 +406,83 @@ namespace BOOKLAT.Database.Migrations
                     b.ToTable("Fines");
                 });
 
+            modelBuilder.Entity("BOOKLAT.Models.FinePayment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<int>("FineId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime>("PaidAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ReceivedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FineId");
+
+                    b.HasIndex("ReceivedByStaffId");
+
+                    b.ToTable("FinePayments");
+                });
+
+            modelBuilder.Entity("BOOKLAT.Models.ReturnHistory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Condition")
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ReviewedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.Property<int>("TransactionId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReviewedByStaffId");
+
+                    b.HasIndex("TransactionId", "OccurredAt");
+
+                    b.ToTable("ReturnHistories");
+                });
+
             modelBuilder.Entity("BOOKLAT.Models.Section", b =>
                 {
                     b.Property<int>("Id")
@@ -638,6 +731,43 @@ namespace BOOKLAT.Database.Migrations
                     b.Navigation("BorrowTransaction");
                 });
 
+            modelBuilder.Entity("BOOKLAT.Models.FinePayment", b =>
+                {
+                    b.HasOne("BOOKLAT.Models.Fine", "Fine")
+                        .WithMany("Payments")
+                        .HasForeignKey("FineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BOOKLAT.Models.Staff", "ReceivedByStaff")
+                        .WithMany("ReceivedFinePayments")
+                        .HasForeignKey("ReceivedByStaffId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Fine");
+
+                    b.Navigation("ReceivedByStaff");
+                });
+
+            modelBuilder.Entity("BOOKLAT.Models.ReturnHistory", b =>
+                {
+                    b.HasOne("BOOKLAT.Models.Staff", "ReviewedByStaff")
+                        .WithMany("ReviewedReturns")
+                        .HasForeignKey("ReviewedByStaffId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("BOOKLAT.Models.BorrowTransaction", "BorrowTransaction")
+                        .WithMany("ReturnHistory")
+                        .HasForeignKey("TransactionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("BorrowTransaction");
+
+                    b.Navigation("ReviewedByStaff");
+                });
+
             modelBuilder.Entity("BOOKLAT.Models.Thesis", b =>
                 {
                     b.HasOne("BOOKLAT.Models.Staff", "AddedByStaff")
@@ -675,6 +805,8 @@ namespace BOOKLAT.Database.Migrations
             modelBuilder.Entity("BOOKLAT.Models.BorrowTransaction", b =>
                 {
                     b.Navigation("Fine");
+
+                    b.Navigation("ReturnHistory");
                 });
 
             modelBuilder.Entity("BOOKLAT.Models.Borrower", b =>
@@ -689,6 +821,11 @@ namespace BOOKLAT.Database.Migrations
             modelBuilder.Entity("BOOKLAT.Models.Category", b =>
                 {
                     b.Navigation("Books");
+                });
+
+            modelBuilder.Entity("BOOKLAT.Models.Fine", b =>
+                {
+                    b.Navigation("Payments");
                 });
 
             modelBuilder.Entity("BOOKLAT.Models.Section", b =>
@@ -707,6 +844,10 @@ namespace BOOKLAT.Database.Migrations
                     b.Navigation("ArchivedTheses");
 
                     b.Navigation("ProcessedTransactions");
+
+                    b.Navigation("ReceivedFinePayments");
+
+                    b.Navigation("ReviewedReturns");
 
                     b.Navigation("UploadedTheses");
                 });

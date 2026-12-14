@@ -27,7 +27,10 @@ namespace BOOKLAT.Core.Browse
         int TotalCopies,
         int Pages = 0,
         string Publisher = "",
-        int YearPublished = 0)
+        int YearPublished = 0,
+        int ReturnPendingCopies = 0,
+        int BorrowedCopies = 0,
+        int BorrowRequestPendingCopies = 0)
     {
         public bool IsAvailable => AvailableCopies > 0;
     }
@@ -90,6 +93,12 @@ namespace BOOKLAT.Core.Browse
                 int totalCopies = b.Copies.Count;
                 int availableCopies = b.Copies.Count(c =>
                     string.Equals(c.Status, BookCopyStatuses.Available, StringComparison.OrdinalIgnoreCase));
+                int returnPendingCopies = b.Copies.Count(c =>
+                    string.Equals(c.Status, BookCopyStatuses.ReturnPending, StringComparison.OrdinalIgnoreCase));
+                int borrowedCopies = b.Copies.Count(c =>
+                    string.Equals(c.Status, BookCopyStatuses.Borrowed, StringComparison.OrdinalIgnoreCase));
+                int borrowRequestPendingCopies = b.Copies.Count(c =>
+                    string.Equals(c.Status, BookCopyStatuses.BorrowRequestPending, StringComparison.OrdinalIgnoreCase));
 
                 books.Add(new BrowseBookItemDto(
                     b.Isbn,
@@ -101,7 +110,10 @@ namespace BOOKLAT.Core.Browse
                     totalCopies,
                     b.Pages,
                     b.Publisher,
-                    b.YearPublished));
+                    b.YearPublished,
+                    returnPendingCopies,
+                    borrowedCopies,
+                    borrowRequestPendingCopies));
             }
 
             var rawTheses = await db.Theses

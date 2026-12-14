@@ -22,7 +22,6 @@ internal static class Program
         using var db = new BooklatDbContext(options);
         BooklatDbSeeder.SeedAsync(db).GetAwaiter().GetResult();
 
-        _ = new DashboardService();
         Application.Run(new frmMain());
     }
 }

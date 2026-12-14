@@ -17,4 +17,6 @@ public class Staff
     public ICollection<BookMaster> AddedBooks { get; set; } = new List<BookMaster>();
     public ICollection<BookMaster> ArchivedBooks { get; set; } = new List<BookMaster>();
     public ICollection<BorrowTransaction> ProcessedTransactions { get; set; } = new List<BorrowTransaction>();
+    public ICollection<ReturnHistory> ReviewedReturns { get; set; } = new List<ReturnHistory>();
+    public ICollection<FinePayment> ReceivedFinePayments { get; set; } = new List<FinePayment>();
 }
